@@ -1,0 +1,19 @@
+name: Linux verification
+on:
+  push:
+    branches: [main, refactor/prey98-crossplatform]
+  pull_request:
+    branches: [main]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build/ci -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DPREY_FETCH_DEPS=OFF
+      - name: Build
+        run: cmake --build build/ci -j2
+      - name: Test
+        run: ctest --test-dir build/ci --output-on-failure
+      - name: Layout and map checks
+        run: python3 tests/verify_layout.py && python3 tests/test_map_pipeline.py
