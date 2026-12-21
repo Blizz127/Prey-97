@@ -1,0 +1,5 @@
+build*/
+outputs/
+work/prey/ghidra/
+assets/1995_original/
+.prey-frame.ppm
