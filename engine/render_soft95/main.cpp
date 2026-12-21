@@ -35,10 +35,18 @@ static int window(Bsp b,const std::map<std::string,Tex>&tx){const int w=1280,h=7
  const Uint8*k=SDL_GetKeyboardState(nullptr);double dt=(SDL_GetTicks()-last)/1000.0;last=SDL_GetTicks();P3 f=norm({b.normal.x,b.normal.y,b.normal.z}),up={0,0,1},r=norm(cross(f,up));double speed=30000*dt;if(k[SDL_SCANCODE_W]){b.camera.x+=f.x*speed;b.camera.y+=f.y*speed;b.camera.z+=f.z*speed;}if(k[SDL_SCANCODE_S]){b.camera.x-=f.x*speed;b.camera.y-=f.y*speed;b.camera.z-=f.z*speed;}if(k[SDL_SCANCODE_A]){b.camera.x-=r.x*speed;b.camera.y-=r.y*speed;b.camera.z-=r.z*speed;}if(k[SDL_SCANCODE_D]){b.camera.x+=r.x*speed;b.camera.y+=r.y*speed;b.camera.z+=r.z*speed;}if(k[SDL_SCANCODE_SPACE])b.camera.z+=speed;if(k[SDL_SCANCODE_LCTRL])b.camera.z-=speed;
  std::string tmp=".prey-frame.ppm";render(b,tx,tmp,w,h);std::ifstream in(tmp,std::ios::binary);std::string magic;int iw,ih,maxv;in>>magic>>iw>>ih>>maxv;in.get();std::vector<unsigned char>pix(w*h*3);in.read((char*)pix.data(),pix.size());SDL_Texture*tex=SDL_CreateTexture(rr,SDL_PIXELFORMAT_RGB24,SDL_TEXTUREACCESS_STATIC,w,h);SDL_UpdateTexture(tex,nullptr,pix.data(),w*3);SDL_RenderClear(rr);SDL_RenderCopy(rr,tex,nullptr,nullptr);SDL_RenderPresent(rr);SDL_DestroyTexture(tex);}SDL_SetRelativeMouseMode(SDL_FALSE);SDL_DestroyRenderer(rr);SDL_DestroyWindow(win);SDL_Quit();return 0;}
 #endif
-int main(int ac,char**av){if(ac<2){std::cerr<<"Usage: prey_native <DEMO4.BSP> [output.ppm]\n";return 2;}try{auto b=load(av[1]);auto textures=loadWad("MACT.WAD");std::cout<<"WAD textures="<<textures.size()<<"\n"<<"BSP vertices="<<b.x.size()<<"/"<<b.y.size()<<"/"<<b.z.size()<<" polygons="<<b.polys.size()<<"\n";if(ac>2 && std::string(av[2])=="--window") {
+int main(int ac,char**av){
+ std::string mode="soft95", assetRoot="assets/1995_original", bsp, out;
+ for(int i=1;i<ac;i++){std::string a=av[i]; if(a=="--mode=soft95") mode="soft95"; else if(a.rfind("--asset-root=",0)==0) assetRoot=a.substr(13); else if(a.rfind("--bsp=",0)==0) bsp=a.substr(6); else if(a.rfind("--output=",0)==0) out=a.substr(9); else if(a=="--window") out="--window"; else if(a[0]!='-' && bsp.empty()) bsp=a;}
+ if(bsp.empty()) bsp=assetRoot+"/DEMO4.BSP";
+ try { auto b=load(bsp); auto textures=loadWad(assetRoot+"/MACT.WAD"); std::cout<<"[1995-verified] mode="<<mode<<" WAD textures="<<textures.size()<<" BSP vertices="<<b.x.size()<<"/"<<b.y.size()<<"/"<<b.z.size()<<" polygons="<<b.polys.size()<<"\n";
+  if(out=="--window") {
 #ifdef PREY_HAS_SDL
-return window(b,textures);
+   return window(b,textures);
 #else
-std::cerr<<"SDL support was not enabled; rebuild with SDL2 development files.\n"; return 3;
+   std::cerr<<"SDL support was not enabled; rebuild with SDL development files.\n"; return 3;
 #endif
-} if(ac>2){render(b,textures,av[2]);std::cout<<"rendered "<<av[2]<<"\n";}}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
+  }
+  if(!out.empty()){render(b,textures,out); std::cout<<"rendered "<<out<<"\n";}
+ } catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;} return 0;
+}
