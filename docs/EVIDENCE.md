@@ -22,7 +22,9 @@ These were read through a summarising tool, so check the original page before re
 | Ledge grab | Up to 9 ft: hang, shuffle, pull up [Design 5] | Missing |
 | Sprint cost | Long sprints drain health [Design 5] | Missing |
 | Geometry | Rooms of about 2,000 to 3,000 faces; enemies use stairs [Design 5] | Convex brushes, slopes and stairs. The 0.45 m step and 45 degree limit are our choice |
-| Lighting | Radiosity and ray-traced light maps, several per face, plus Gouraud dynamic lights and limited dynamic shadows [Design 5] | Per-vertex direct light with ray-traced shadows. **Light maps and bounced light missing** |
+| Lighting | Radiosity and ray-traced light maps, several per face, plus Gouraud dynamic lights and limited dynamic shadows [Design 5] | One light map per face: ray-traced lamps plus bounced light. Creatures are Gouraud lit. **Switchable lights (several maps per face), dynamic lights and dynamic shadows missing** |
+| Light through portals | Not found | Our choice: lamps shine through up to two portals, bounces through up to six |
+| Light map detail | Not found | Our choice: a sample every 0.25 m, three bounces, brightness set by eye |
 | Textures | 16-bit, 9 mip levels, which implies 256x256 [Design 5] | 64x64 stand-ins. The older note in this repository saying "low resolution" is not supported |
 | Output | 16-bit colour on 3Dfx; up to about 800x600 [Interviews] | 16-bit with dithering by default; `--internal-height=600` |
 | Mirrors | Reflective floors [Footage] | Done |

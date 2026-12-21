@@ -13,6 +13,8 @@ A level needs:
 - one `info_player_start`, and some `light` entities.
 - `prey_portal` slabs in linked pairs, lying on a side of a sector.
 
+Walls between a bright and a dark room should be at least 16 units thick. Light samples are 8 units apart, so thinner walls let a faint line of light through at their foot.
+
 Then convert and play it:
 
     python3 tools/map2portal/map2portal.py mylevel.map mylevel.p98map

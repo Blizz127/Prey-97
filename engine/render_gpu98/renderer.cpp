@@ -28,9 +28,9 @@ struct SurfaceUniform { float fog[4], params[4]; };
 
 }  // namespace
 
-Renderer::Renderer(SDL_Window* window, const World& world) : window_(window) {
+Renderer::Renderer(SDL_Window* window, const World& world, LightOptions light) : window_(window) {
   try {
-    createResources(world);
+    createResources(world, light);
   } catch (...) {
     release();
     throw;
@@ -48,7 +48,8 @@ void Renderer::release() {
   SDL_ReleaseGPUGraphicsPipeline(device_, capturePost_);
   SDL_ReleaseGPUSampler(device_, textureSampler_);
   SDL_ReleaseGPUSampler(device_, sceneSampler_);
-  for (auto* t : {textures_, color_, depth_}) SDL_ReleaseGPUTexture(device_, t);
+  SDL_ReleaseGPUSampler(device_, lightSampler_);
+  for (auto* t : {textures_, lightMap_, color_, depth_}) SDL_ReleaseGPUTexture(device_, t);
   for (auto* b : {staticVertices_, creatureVertices_}) SDL_ReleaseGPUBuffer(device_, b);
   if (window_) SDL_ReleaseWindowFromGPUDevice(device_, window_);
   SDL_DestroyGPUDevice(device_);
@@ -82,12 +83,13 @@ SDL_GPUGraphicsPipeline* Renderer::worldPipeline(Pass pass, bool flipped) {
   info.vertex_shader = shader(SDL_GPU_SHADERSTAGE_VERTEX, shaders::world_vert_spv, sizeof shaders::world_vert_spv,
                               shaders::world_vert_msl, 0, 1);
   info.fragment_shader = shader(SDL_GPU_SHADERSTAGE_FRAGMENT, shaders::world_frag_spv, sizeof shaders::world_frag_spv,
-                                shaders::world_frag_msl, 1, 1);
+                                shaders::world_frag_msl, 2, 1);
   SDL_GPUVertexBufferDescription buffer{};
   buffer.pitch = sizeof(Vertex);
-  SDL_GPUVertexAttribute attributes[3]{};
+  SDL_GPUVertexAttribute attributes[4]{};
   for (Uint32 i = 0; i < 3; ++i) attributes[i] = {i, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, i * 12};
-  info.vertex_input_state = {&buffer, 1, attributes, 3};
+  attributes[3] = {3, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, 36};
+  info.vertex_input_state = {&buffer, 1, attributes, 4};
   info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
   info.rasterizer_state.cull_mode = pass == kDepthReset ? SDL_GPU_CULLMODE_NONE : SDL_GPU_CULLMODE_BACK;
   // A mirrored view reverses screen-space winding.
@@ -147,7 +149,7 @@ SDL_GPUGraphicsPipeline* Renderer::postPipeline(SDL_GPUTextureFormat format) {
   return need(p, "create post pipeline");
 }
 
-void Renderer::createResources(const World& world) {
+void Renderer::createResources(const World& world, LightOptions light) {
   // DXIL is deliberately not requested: there is no DXIL bytecode in the tree
   // yet, so on Windows SDL picks its Vulkan driver instead of D3D12.
   device_ = need(SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_MSL,
@@ -171,17 +173,20 @@ void Renderer::createResources(const World& world) {
   sampler.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_LINEAR;
   sampler.max_lod = 16;
   textureSampler_ = need(SDL_CreateGPUSampler(device_, &sampler), "create sampler");
+  sampler.max_lod = 0;
+  sampler.address_mode_u = sampler.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+  lightSampler_ = need(SDL_CreateGPUSampler(device_, &sampler), "create sampler");
   sampler = {};
   sceneSampler_ = need(SDL_CreateGPUSampler(device_, &sampler), "create sampler");
 
-  scene_ = buildScene(world.map);
+  scene_.emplace(buildScene(world.map, light));
   std::vector<Vertex> creatures;
-  for (const auto& c : world.map.creatures) appendCreature(creatures, world.map, c, 0);
+  for (const auto& c : world.map.creatures) appendCreature(creatures, scene_->lighting, c, 0);
   creatureCapacity_ = uint32_t(std::max<size_t>(creatures.size(), 1) * sizeof(Vertex));
 
   SDL_GPUBufferCreateInfo buffer{};
   buffer.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
-  buffer.size = uint32_t(scene_.vertices.size() * sizeof(Vertex));
+  buffer.size = uint32_t(scene_->vertices.size() * sizeof(Vertex));
   staticVertices_ = need(SDL_CreateGPUBuffer(device_, &buffer), "create vertex buffer");
   buffer.size = creatureCapacity_;
   creatureVertices_ = need(SDL_CreateGPUBuffer(device_, &buffer), "create creature buffer");
@@ -197,16 +202,26 @@ void Renderer::createResources(const World& world) {
   texture.num_levels = Uint32(levels);
   textures_ = need(SDL_CreateGPUTexture(device_, &texture), "create texture array");
 
+  const Lighting& baked = scene_->lighting;
+  texture.type = SDL_GPU_TEXTURETYPE_2D;
+  texture.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+  texture.width = Uint32(baked.width());
+  texture.height = Uint32(baked.height());
+  texture.layer_count_or_depth = texture.num_levels = 1;
+  lightMap_ = need(SDL_CreateGPUTexture(device_, &texture), "create light map");
+
   auto* cmd = need(SDL_AcquireGPUCommandBuffer(device_), "acquire command buffer");
-  upload(cmd, staticVertices_, scene_.vertices.data(), uint32_t(scene_.vertices.size() * sizeof(Vertex)), false);
+  upload(cmd, staticVertices_, scene_->vertices.data(), uint32_t(scene_->vertices.size() * sizeof(Vertex)), false);
   constexpr uint32_t layerBytes = kTextureSize * kTextureSize * 4;
-  SDL_GPUTransferBufferCreateInfo staging{SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, layerBytes * kLayerCount, 0};
+  SDL_GPUTransferBufferCreateInfo staging{SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD,
+                                          layerBytes * kLayerCount + uint32_t(baked.pixels().size()), 0};
   auto* transfer = need(SDL_CreateGPUTransferBuffer(device_, &staging), "create transfer buffer");
   auto* mapped = static_cast<uint8_t*>(need(SDL_MapGPUTransferBuffer(device_, transfer, false), "map transfer buffer"));
   for (int i = 0; i < kLayerCount; ++i) {
     auto pixels = buildTexture(i);
     std::copy(pixels.begin(), pixels.end(), mapped + uint32_t(i) * layerBytes);
   }
+  std::copy(baked.pixels().begin(), baked.pixels().end(), mapped + layerBytes * kLayerCount);
   SDL_UnmapGPUTransferBuffer(device_, transfer);
   auto* copy = SDL_BeginGPUCopyPass(cmd);
   for (Uint32 i = 0; i < kLayerCount; ++i) {
@@ -218,6 +233,13 @@ void Renderer::createResources(const World& world) {
     to.d = 1;
     SDL_UploadToGPUTexture(copy, &from, &to, false);
   }
+  SDL_GPUTextureTransferInfo from{transfer, layerBytes * kLayerCount, 0, 0};
+  SDL_GPUTextureRegion to{};
+  to.texture = lightMap_;
+  to.w = Uint32(baked.width());
+  to.h = Uint32(baked.height());
+  to.d = 1;
+  SDL_UploadToGPUTexture(copy, &from, &to, false);
   SDL_EndGPUCopyPass(copy);
   SDL_ReleaseGPUTransferBuffer(device_, transfer);
   SDL_GenerateMipmapsForGPUTexture(cmd, textures_);
@@ -290,8 +312,8 @@ void Renderer::draw(Pass pass, const View& view, SDL_GPUBuffer* buffer, Range ra
   SDL_BindGPUGraphicsPipeline(pass_, pipelines_[pass][view.flipped]);
   SDL_GPUBufferBinding vertices{buffer, 0};
   SDL_BindGPUVertexBuffers(pass_, 0, &vertices, 1);
-  SDL_GPUTextureSamplerBinding texture{textures_, textureSampler_};
-  SDL_BindGPUFragmentSamplers(pass_, 0, &texture, 1);
+  SDL_GPUTextureSamplerBinding textures[2]{{textures_, textureSampler_}, {lightMap_, lightSampler_}};
+  SDL_BindGPUFragmentSamplers(pass_, 0, textures, 2);
   SDL_SetGPUStencilReference(pass_, Uint8(view.level));
   CameraUniform camera{view.viewProj, view.view};
   SDL_PushGPUVertexUniformData(cmd_, 0, &camera, sizeof camera);
@@ -307,7 +329,7 @@ void Renderer::drawThrough(const World& world, const View& outer, const View& in
   draw(kMaskPush, outer, staticVertices_, mask);
   View reset;
   reset.level = inner.level;
-  draw(kDepthReset, reset, staticVertices_, scene_.fullscreen);
+  draw(kDepthReset, reset, staticVertices_, scene_->fullscreen);
   drawView(world, inner);
   setScissor(inner.bounds);
   View seal = outer;
@@ -320,10 +342,10 @@ void Renderer::drawView(const World& world, const View& view) {
   ++views_;
   const Map& map = world.map;
   setScissor(view.bounds);
-  draw(kOpaque, view, staticVertices_, scene_.rooms[view.sector]);
+  draw(kOpaque, view, staticVertices_, scene_->rooms[view.sector]);
   for (size_t i = 0; i < map.walls.size(); ++i)
     if (map.walls[i].sector == view.sector && world.wallHealth[i] > 0)
-      draw(kOpaque, view, staticVertices_, scene_.walls[i], 1, 0.4f + 0.6f * float(world.wallHealth[i]) / kWallHealth);
+      draw(kOpaque, view, staticVertices_, scene_->walls[i], 1, 0.4f + 0.6f * float(world.wallHealth[i]) / kWallHealth);
   for (size_t i = 0; i < map.creatures.size(); ++i)
     if (map.creatures[i].sector == view.sector) draw(kOpaque, view, creatureVertices_, creatures_[i]);
 
@@ -350,7 +372,7 @@ void Renderer::drawView(const World& world, const View& view) {
       inner.eye = point(p.through, view.eye);
       inner.view = view.view * exit.through;  // exit.through is the inverse of p.through
       finish(inner, -exit.frame.normal, exit.frame.center);
-      drawThrough(world, view, inner, scene_.portalMasks[i]);
+      drawThrough(world, view, inner, scene_->portalMasks[i]);
     }
   }
   for (size_t i = 0; i < map.mirrors.size(); ++i) {
@@ -369,11 +391,11 @@ void Renderer::drawView(const World& world, const View& view) {
       inner.eye = point(reflect, view.eye);
       inner.view = view.view * reflect;
       finish(inner, {0, 0, 1}, b.min);
-      drawThrough(world, view, inner, scene_.mirrorFloors[i]);
+      drawThrough(world, view, inner, scene_->mirrorFloors[i]);
       alpha = 1 - m.reflectivity;
     }
     // Past the recursion limit the floor is simply opaque.
-    draw(kMirrorBlend, view, staticVertices_, scene_.mirrorFloors[i], alpha);
+    draw(kMirrorBlend, view, staticVertices_, scene_->mirrorFloors[i], alpha);
   }
 }
 
@@ -387,7 +409,7 @@ void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const 
   creatures_.clear();
   for (const auto& c : world.map.creatures) {
     uint32_t first = uint32_t(creatures.size());
-    appendCreature(creatures, world.map, c, world.time);
+    appendCreature(creatures, scene_->lighting, c, world.time);
     creatures_.push_back({first, uint32_t(creatures.size()) - first});
   }
   if (!creatures.empty())

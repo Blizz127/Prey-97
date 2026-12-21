@@ -2,7 +2,7 @@
 
 Clean-room, native reimplementation. The protected prototype is never copied into Git.
 
-- `prey_gpu98` is the 1998-style runtime: brush levels with ramps and stairs, seamless recursive portals on walls, floors and ceilings, per-room gravity, mirror floors, shadowed vertex lighting, fog and 16-bit dithered output. Textures and the creature are original procedural stand-ins, not recovered assets.
+- `prey_gpu98` is the 1998-style runtime: brush levels with ramps and stairs, seamless recursive portals on walls, floors and ceilings, per-room gravity, mirror floors, light maps with bounced light, fog and 16-bit dithered output. Textures and the creature are original procedural stand-ins, not recovered assets.
 - `prey_soft95` is the compatibility loader for the 1995 prototype: `prey_soft95 --asset-root=/path/to/assets/1995_original --output=frame.ppm`.
 
 ## Build and run

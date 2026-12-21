@@ -3,6 +3,7 @@
 #pragma once
 #include <SDL3/SDL.h>
 
+#include <optional>
 #include <vector>
 
 #include "scene.hpp"
@@ -19,7 +20,7 @@ struct RenderOptions {
 class Renderer {
  public:
   // window may be null for offscreen capture. Throws std::runtime_error.
-  Renderer(SDL_Window* window, const World& world);
+  Renderer(SDL_Window* window, const World& world, LightOptions light = {});
   ~Renderer();
   Renderer(const Renderer&) = delete;
   Renderer& operator=(const Renderer&) = delete;
@@ -27,6 +28,7 @@ class Renderer {
   void drawToWindow(const World& world, const RenderOptions& options);
   SDL_Surface* capture(const World& world, const RenderOptions& options, int width, int height);
   const char* driver() const;
+  const Lighting& lighting() const { return scene_->lighting; }
   int viewsLastFrame() const { return views_; }
 
  private:
@@ -41,7 +43,7 @@ class Renderer {
   enum Pass { kOpaque, kMaskPush, kDepthReset, kMaskPop, kMirrorBlend, kPassCount };
 
   void release();
-  void createResources(const World& world);
+  void createResources(const World& world, LightOptions light);
   SDL_GPUShader* shader(SDL_GPUShaderStage stage, const uint32_t* spirv, size_t bytes, const char* msl,
                         int samplers, int uniforms);
   SDL_GPUGraphicsPipeline* worldPipeline(Pass pass, bool flipped);
@@ -62,10 +64,10 @@ class Renderer {
   SDL_GPUTextureFormat depthFormat_{};
   SDL_GPUGraphicsPipeline* pipelines_[kPassCount][2]{};
   SDL_GPUGraphicsPipeline *windowPost_{}, *capturePost_{};
-  SDL_GPUSampler *textureSampler_{}, *sceneSampler_{};
-  SDL_GPUTexture *textures_{}, *color_{}, *depth_{};
+  SDL_GPUSampler *textureSampler_{}, *sceneSampler_{}, *lightSampler_{};
+  SDL_GPUTexture *textures_{}, *lightMap_{}, *color_{}, *depth_{};
   SDL_GPUBuffer *staticVertices_{}, *creatureVertices_{};
-  SceneGeometry scene_;
+  std::optional<SceneGeometry> scene_;
   std::vector<Range> creatures_;
   uint32_t creatureCapacity_{};
   int targetWidth_{}, targetHeight_{};

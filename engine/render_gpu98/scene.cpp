@@ -1,11 +1,14 @@
 #include "scene.hpp"
 
 #include <algorithm>
+#include <array>
+#include <utility>
 
 namespace prey {
 namespace {
 
-constexpr float kCell = 0.5f;       // lighting tessellation
+constexpr float kCell = 2.0f;       // large faces are split on this grid
+constexpr float kAmbient = 0.25f;   // what is left once real bounces do the work
 constexpr float kTrimWidth = 0.12f; // glowing rim around portals
 constexpr float kMaskDepth = 0.08f; // must exceed the near-plane corner distance
 
@@ -20,24 +23,17 @@ Theme themeOf(const std::string& name) {
   return {{.65f, .8f, 1}, {.7f, .8f, 1}, {.06f, .08f, .13f}, {.3f, .6f, 1}, kPanel};  // blue
 }
 
-bool inShadow(const Map& map, int sector, V3 p, V3 source) {
-  for (const Brush& b : map.brushes)
-    if (b.sector == sector && (penetrates(b.solid, {}, p, 0) || sweep(b.solid, {}, p, source - p).t < 1)) return true;
-  return false;
-}
-
-V3 light(const Map& map, int sector, V3 p, V3 n) {
-  V3 sum = themeOf(map.sectors[sector].theme).ambient;
-  for (const Light& l : map.lights) {
-    if (l.sector != sector) continue;
-    V3 d = l.position - p;
-    float r = length(d), f = 1 - (r * r) / (l.radius * l.radius);
-    if (f <= 0 || inShadow(map, sector, p + n * 0.02f, l.position)) continue;
-    // Wrapped diffuse keeps grazing walls readable with vertex-only lighting.
-    float wrap = std::max(0.0f, dot(normalize(d), n) * 0.7f + 0.3f);
-    sum = sum + l.color * (f * wrap * 1.1f);
-  }
-  return sum;
+// Surfaces bounce their own colour: the theme tint times the average texel.
+V3 reflectance(V3 tint, Layer layer) {
+  static const std::array<float, kLayerCount> mean = [] {
+    std::array<float, kLayerCount> m{};
+    for (int l = 0; l < kLayerCount; ++l) {
+      auto px = buildTexture(l);
+      for (size_t i = 0; i < px.size(); i += 4) m[size_t(l)] += float(px[i]) / 255.0f / float(px.size() / 4);
+    }
+    return m;
+  }();
+  return tint * mean[layer];
 }
 
 void quad(std::vector<Vertex>& out, const Vertex& a, const Vertex& b, const Vertex& c, const Vertex& d) {
@@ -55,8 +51,9 @@ std::vector<float> gridLines(float lo, float hi, std::vector<float> extra) {
 }
 
 // One face of a box, wound counter-clockwise as seen from the +n side.
-void face(std::vector<Vertex>& out, const Map& map, int sector, const Box& b, int axis, bool maxSide, V3 n,
-          V3 tint, Layer layer, V3 trim, const std::vector<const Portal*>& holes) {
+// It is a side of the sector itself if `shell` is set, and of a breakable wall otherwise.
+void face(SceneGeometry& g, bool shell, int sector, const Box& b, int axis, bool maxSide, V3 n, V3 tint, Layer layer,
+          V3 trim, const std::vector<const Portal*>& holes) {
   int ua = axis == 0 ? 1 : 0, va = axis == 2 ? 1 : 2;
   std::vector<float> us, vs;
   for (const Portal* p : holes)
@@ -67,6 +64,16 @@ void face(std::vector<Vertex>& out, const Map& map, int sector, const Box& b, in
       }
   us = gridLines(b.min[ua], b.max[ua], us);
   vs = gridLines(b.min[va], b.max[va], vs);
+
+  LightSurface surface{sector, {}, n, reflectance(tint, layer)};
+  for (auto [u, v] : {std::pair{b.min[ua], b.min[va]}, {b.max[ua], b.min[va]}, {b.max[ua], b.max[va]}, {b.min[ua], b.max[va]}}) {
+    V3 p;
+    p[axis] = maxSide ? b.max[axis] : b.min[axis];
+    p[ua] = u;
+    p[va] = v;
+    surface.polygon.push_back(p);
+  }
+  int id = shell ? g.lighting.addShell(surface, axis, maxSide) : g.lighting.addOther(surface);
 
   V3 du, dv;
   du[ua] = 1;
@@ -87,13 +94,13 @@ void face(std::vector<Vertex>& out, const Map& map, int sector, const Box& b, in
         p[axis] = maxSide ? b.max[axis] : b.min[axis];
         p[ua] = u;
         p[va] = v;
-        V3 color = rim ? trim * 0.5f : mul(light(map, sector, p, n), tint);
-        return Vertex{p, {u * 0.5f, -v * 0.5f, float(rim ? kTrim : layer)}, color};
+        return Vertex{p, {u * 0.5f, -v * 0.5f, float(rim ? kTrim : layer)}, rim ? trim * 0.5f : tint,
+                      rim ? Lighting::kFullyLit : g.lighting.uv(id, p)};
       };
       Vertex p00 = make(us[i], vs[j]), p10 = make(us[i + 1], vs[j]);
       Vertex p11 = make(us[i + 1], vs[j + 1]), p01 = make(us[i], vs[j + 1]);
-      if (flip) quad(out, p00, p01, p11, p10);
-      else quad(out, p00, p10, p11, p01);
+      if (flip) quad(g.vertices, p00, p01, p11, p10);
+      else quad(g.vertices, p00, p10, p11, p01);
     }
 }
 
@@ -117,7 +124,8 @@ void splitOnGrid(const std::vector<V3>& poly, int axis, std::vector<std::vector<
   if (!rest.empty()) splitOnGrid(rest, axis + 1, out);
 }
 
-void brush(std::vector<Vertex>& out, const Map& map, const Brush& b) {
+void brush(SceneGeometry& g, const Map& map, int index) {
+  const Brush& b = map.brushes[size_t(index)];
   const Sector& sector = map.sectors[b.sector];
   Theme t = themeOf(sector.theme);
   for (size_t f = 0; f < b.solid.faces.size(); ++f) {
@@ -130,6 +138,12 @@ void brush(std::vector<Vertex>& out, const Map& map, const Brush& b) {
       poly = clipPolygon(poly, -axis, -sector.box.min[i]);
     }
     if (poly.size() < 3) continue;
+    // Faces lying against the outside of the room can never be seen.
+    V3 above = poly[0] + n * 0.01f;
+    bool visible = true;
+    for (int i = 0; i < 3; ++i)
+      if (std::abs(n[i]) > 0.999f) visible = above[i] > sector.box.min[i] && above[i] < sector.box.max[i];
+    if (!visible) continue;
 
     const std::string& m = b.materials[f];
     bool ground = n.z > 0.7f;
@@ -139,15 +153,17 @@ void brush(std::vector<Vertex>& out, const Map& map, const Brush& b) {
     int drop = std::abs(n.z) > 0.7f ? 2 : std::abs(n.x) > std::abs(n.y) ? 0 : 1;
     int ua = drop == 0 ? 1 : 0, va = drop == 2 ? 1 : 2;
 
+    int id = g.lighting.addBrushFace({b.sector, poly, n, reflectance(tint, layer)}, index, int(f));
+    bool glows = layer == kTrim;
     std::vector<std::vector<V3>> cells;
     splitOnGrid(poly, 0, cells);
     for (const auto& cell : cells) {
       std::vector<Vertex> v;
       for (V3 p : cell)
         v.push_back({p, {p[ua] * 0.5f, -p[va] * 0.5f, float(layer)},
-                     layer == kTrim ? t.trim * 0.5f : mul(light(map, b.sector, p, n), tint)});
+                     glows ? t.trim * 0.5f : tint, glows ? Lighting::kFullyLit : g.lighting.uv(id, p)});
       for (size_t i = 1; i + 1 < v.size(); ++i)
-        for (const Vertex* q : {&v[0], &v[i], &v[i + 1]}) out.push_back(*q);
+        for (const Vertex* q : {&v[0], &v[i], &v[i + 1]}) g.vertices.push_back(*q);
     }
   }
 }
@@ -157,7 +173,7 @@ void brush(std::vector<Vertex>& out, const Map& map, const Brush& b) {
 void portalMask(std::vector<Vertex>& out, const Portal& p) {
   auto at = [&](float r, float u, float n) {
     return Vertex{p.frame.center + p.frame.right * (r * p.half) + p.frame.up * (u * p.half) +
-                      p.frame.normal * (n * kMaskDepth), {}, {}};
+                      p.frame.normal * (n * kMaskDepth), {}, {}, {}};
   };
   const float ring[5][2] = {{1, -1}, {-1, -1}, {-1, 1}, {1, 1}, {1, -1}};
   quad(out, at(1, -1, 1), at(-1, -1, 1), at(-1, 1, 1), at(1, 1, 1));
@@ -170,7 +186,7 @@ void portalMask(std::vector<Vertex>& out, const Portal& p) {
 struct Bone { V3 p; float r; };
 
 // Smooth-shaded tube through the bones; local space is forward=+x, up=+z.
-void tube(std::vector<Vertex>& out, const Map& map, int sector, const M4& place, const std::vector<Bone>& bones,
+void tube(std::vector<Vertex>& out, const Lighting& lighting, int sector, V3 soft, const M4& place, const std::vector<Bone>& bones,
           V3 tint, Layer layer) {
   constexpr int kSides = 8;
   std::vector<std::array<Vertex, kSides + 1>> rings;
@@ -183,7 +199,7 @@ void tube(std::vector<Vertex>& out, const Map& map, int sector, const M4& place,
       V3 n = side * std::cos(a) + up * std::sin(a);
       V3 world = point(place, bones[i].p + n * bones[i].r), wn = direction(place, n);
       ring[s] = {world, {float(s) / kSides * 2, float(i) * 0.3f, float(layer)},
-                 mul(light(map, sector, world, wn), tint)};
+                 mul(soft + lighting.direct(sector, world, wn), tint), Lighting::kFullyLit};
     }
     rings.push_back(ring);
   }
@@ -210,8 +226,10 @@ float noise(float x, float y, int cells, int seed) {
 
 }  // namespace
 
-SceneGeometry buildScene(const Map& map) {
-  SceneGeometry g;
+SceneGeometry buildScene(const Map& map, LightOptions options) {
+  std::vector<V3> ambient;
+  for (const Sector& s : map.sectors) ambient.push_back(themeOf(s.theme).ambient * kAmbient);
+  SceneGeometry g{Lighting(map, ambient, options), {}, {}, {}, {}, {}, {}};
   auto record = [&](auto&& emit) {
     Range r{uint32_t(g.vertices.size()), 0};
     emit();
@@ -226,7 +244,7 @@ SceneGeometry buildScene(const Map& map) {
   };
   auto floorOf = [&](int s) {
     Theme t = themeOf(map.sectors[s].theme);
-    face(g.vertices, map, s, map.sectors[s].box, 2, false, {0, 0, 1}, t.floor, kFloor, t.trim, holesIn(s, 2, false));
+    face(g, true, s, map.sectors[s].box, 2, false, {0, 0, 1}, t.floor, kFloor, t.trim, holesIn(s, 2, false));
   };
   for (int s = 0; s < int(map.sectors.size()); ++s) {
     const Sector& sector = map.sectors[s];
@@ -237,12 +255,12 @@ SceneGeometry buildScene(const Map& map) {
         for (bool maxSide : {false, true}) {
           V3 n;
           n[axis] = maxSide ? -1.0f : 1.0f;
-          face(g.vertices, map, s, sector.box, axis, maxSide, n, t.wall, t.wallLayer, t.trim, holesIn(s, axis, maxSide));
+          face(g, true, s, sector.box, axis, maxSide, n, t.wall, t.wallLayer, t.trim, holesIn(s, axis, maxSide));
         }
-      face(g.vertices, map, s, sector.box, 2, true, {0, 0, -1}, t.wall, kCeiling, t.trim, holesIn(s, 2, true));
+      face(g, true, s, sector.box, 2, true, {0, 0, -1}, t.wall, kCeiling, t.trim, holesIn(s, 2, true));
       if (!mirrored) floorOf(s);
-      for (const Brush& b : map.brushes)
-        if (b.sector == s) brush(g.vertices, map, b);
+      for (size_t b = 0; b < map.brushes.size(); ++b)
+        if (map.brushes[b].sector == s) brush(g, map, int(b));
     }));
   }
   for (const MirrorFloor& m : map.mirrors) g.mirrorFloors.push_back(record([&] { floorOf(m.sector); }));
@@ -252,17 +270,18 @@ SceneGeometry buildScene(const Map& map) {
         for (bool maxSide : {false, true}) {
           V3 n;
           n[axis] = maxSide ? 1.0f : -1.0f;
-          face(g.vertices, map, w.sector, w.box, axis, maxSide, n, {1, 1, 1}, kCrate, {}, {});
+          face(g, false, w.sector, w.box, axis, maxSide, n, {1, 1, 1}, kCrate, {}, {});
         }
     }));
   for (const Portal& p : map.portals) g.portalMasks.push_back(record([&] { portalMask(g.vertices, p); }));
   g.fullscreen = record([&] {
-    for (V3 p : {V3{-1, -1, 1}, V3{3, -1, 1}, V3{-1, 3, 1}}) g.vertices.push_back({p, {}, {}});
+    for (V3 p : {V3{-1, -1, 1}, V3{3, -1, 1}, V3{-1, 3, 1}}) g.vertices.push_back({p, {}, {}, {}});
   });
+  g.lighting.bake();
   return g;
 }
 
-void appendCreature(std::vector<Vertex>& out, const Map& map, const CreatureSpawn& c, float t) {
+void appendCreature(std::vector<Vertex>& out, const Lighting& lighting, const CreatureSpawn& c, float t) {
   // Patrol a circle. Leg phase follows distance walked so the feet do not skate.
   float r = std::max(c.patrolRadius, 0.01f), walked = t * 0.9f, around = walked / r;
   V3 p = c.position + V3{std::cos(around) * r, std::sin(around) * r, 0};
@@ -273,6 +292,7 @@ void appendCreature(std::vector<Vertex>& out, const Map& map, const CreatureSpaw
   place.at(0, 3) = p.x; place.at(1, 3) = p.y; place.at(2, 3) = p.z;
 
   float stride = walked * 5.0f, bob = std::sin(stride * 2) * 0.03f;
+  V3 soft = lighting.ambient(c.sector) + lighting.bouncedBelow(c.sector, p + V3{0, 0, 0.5f});
   const V3 hide{.95f, .85f, .7f}, dark{.55f, .45f, .45f};
 
   std::vector<Bone> spine;
@@ -282,7 +302,7 @@ void appendCreature(std::vector<Vertex>& out, const Map& map, const CreatureSpaw
     float sway = std::sin(stride - float(i) * 0.6f) * 0.05f * float(std::abs(i - 4)) / 4;
     spine.push_back({{-0.95f + float(i) * 0.2f, sway, height[i] + bob}, girth[i]});
   }
-  tube(out, map, c.sector, place, spine, hide, kSkin);
+  tube(out, lighting, c.sector, soft, place, spine, hide, kSkin);
 
   for (int leg = 0; leg < 4; ++leg) {
     float side = leg & 1 ? 1.0f : -1.0f, x = leg & 2 ? 0.02f : -0.5f;
@@ -290,11 +310,11 @@ void appendCreature(std::vector<Vertex>& out, const Map& map, const CreatureSpaw
     float swing = std::sin(phase) * 0.18f, lift = std::max(0.0f, std::cos(phase)) * 0.12f;
     V3 hip{x, side * .15f, .88f + bob}, foot{x + swing + .05f, side * .3f, .04f + lift};
     V3 knee = (hip + foot) * 0.5f + V3{-.12f, side * .12f, .1f};
-    tube(out, map, c.sector, place, {{hip, .1f}, {knee, .06f}, {foot, .035f}, {foot + V3{.12f, 0, -.02f}, .015f}}, dark, kSkin);
+    tube(out, lighting, c.sector, soft, place, {{hip, .1f}, {knee, .06f}, {foot, .035f}, {foot + V3{.12f, 0, -.02f}, .015f}}, dark, kSkin);
   }
   for (float side : {-1.0f, 1.0f}) {
     float wave = std::sin(t * 3 + side) * 0.08f;
-    tube(out, map, c.sector, place,
+    tube(out, lighting, c.sector, soft, place,
          {{{.5f, side * .06f, 1.28f + bob}, .035f},
           {{.62f, side * .18f, 1.48f + bob}, .022f},
           {{.86f, side * .2f + wave, 1.5f + bob + wave}, .005f}}, dark, kSkin);

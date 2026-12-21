@@ -22,6 +22,7 @@ const char* kUsage = R"(usage: prey_gpu98 [options]
   --map=FILE          load a .p98map file directly
   --check             validate the map and exit; needs no GPU
   --portal-depth=N    portal and mirror recursion limit, 0-8 (default 3)
+  --light-bounces=N   bounced light passes, 0-8 (default 3)
   --internal-height=N render at N lines and upscale, e.g. 480
   --no-dither16       full colour instead of 16-bit output with 4x4 Bayer dithering
   --capture=FILE.bmp  render one frame offscreen and exit
@@ -36,7 +37,7 @@ controls: WASD run, shift sprint (no firing), alt walk, mouse look, space jump,
 struct Options {
   std::string scene{"e3_97"}, map, capture, pose, push;
   bool check{}, dither{true};
-  int portalDepth{3}, internalHeight{0}, width{1280}, height{720};
+  int portalDepth{3}, bounces{3}, internalHeight{0}, width{1280}, height{720};
   float walk{};
 };
 
@@ -67,6 +68,7 @@ Options parseArgs(int argc, char** argv) {
     else if (a == "--push") o.push = value;
     else if (a == "--walk") o.walk = float(integer(value, 0, 600, "--walk"));
     else if (a == "--portal-depth") o.portalDepth = integer(value, 0, 8, "--portal-depth");
+    else if (a == "--light-bounces") o.bounces = integer(value, 0, 8, "--light-bounces");
     else if (a == "--internal-height") o.internalHeight = integer(value, 16, 8192, "--internal-height");
     else if (a == "--size") {
       size_t x = value.find('x');
@@ -123,10 +125,23 @@ struct SdlSession {
   ~SdlSession() { SDL_Quit(); }
 };
 
+prey::LightOptions lightOptions(const Options& o) {
+  prey::LightOptions l;
+  l.bounces = o.bounces;
+  return l;
+}
+
+void printLighting(const prey::Renderer& r) {
+  const prey::Lighting& l = r.lighting();
+  std::cout << "light maps: " << l.luxels() << " luxels in " << l.width() << "x" << l.height() << ", baked in "
+            << int(l.bakeSeconds() * 1000) << " ms\n";
+}
+
 int captureFrame(prey::World& world, const Options& o, prey::RenderOptions render) {
   SdlSession sdl(true);
   render.crosshair = false;
-  prey::Renderer renderer(nullptr, world);
+  prey::Renderer renderer(nullptr, world, lightOptions(o));
+  printLighting(renderer);
   SDL_Surface* frame = renderer.capture(world, render, o.width, o.height);
   bool ok = SDL_SaveBMP(frame, o.capture.c_str());
   SDL_DestroySurface(frame);
@@ -136,14 +151,15 @@ int captureFrame(prey::World& world, const Options& o, prey::RenderOptions rende
   return 0;
 }
 
-int play(prey::World& world, prey::RenderOptions render) {
+int play(prey::World& world, const Options& o, prey::RenderOptions render) {
   SdlSession sdl(false);
   struct Window {
     SDL_Window* w = SDL_CreateWindow("Prey 1997-98", 1280, 720, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
     ~Window() { SDL_DestroyWindow(w); }
   } window;
   if (!window.w) throw std::runtime_error(std::string("create window: ") + SDL_GetError());
-  prey::Renderer renderer(window.w, world);
+  prey::Renderer renderer(window.w, world, lightOptions(o));
+  printLighting(renderer);
   std::cout << "renderer: SDL_GPU/" << renderer.driver() << "\n";
   SDL_SetWindowRelativeMouseMode(window.w, true);
 
@@ -203,7 +219,7 @@ int main(int argc, char** argv) {
     render.portalDepth = o.portalDepth;
     render.internalHeight = o.internalHeight;
     render.dither16 = o.dither;
-    return o.capture.empty() ? play(world, render) : captureFrame(world, o, render);
+    return o.capture.empty() ? play(world, o, render) : captureFrame(world, o, render);
 #else
     std::cerr << "error: built without SDL3, so nothing can be drawn. Install SDL3 or configure with "
                  "-DPREY_FETCH_DEPS=ON. --check works without it.\n";
