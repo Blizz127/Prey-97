@@ -1,2 +1,2 @@
 # map2portal
-[reconstructed] Converts a deliberately small TrenchBroom `.map` metadata subset into deterministic `.p98map` text. The converter preserves `sector`, `portal`, `mirror_floor`, `light`, `spawn`, `trigger`, and `destructible_wall` entities.
+[reconstructed] Copies the `.p98map` entity lines out of a text file and drops everything else. It does not read TrenchBroom brush geometry yet.

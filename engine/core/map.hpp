@@ -1,0 +1,76 @@
+// .p98map loader. The format is documented in docs/P98MAP.md.
+#pragma once
+#include <istream>
+#include <string>
+#include <vector>
+
+#include "math.hpp"
+
+namespace prey {
+
+struct Box {
+  V3 min, max;
+};
+inline bool overlaps(const Box& a, const Box& b) {
+  for (int i = 0; i < 3; ++i)
+    if (a.min[i] >= b.max[i] || a.max[i] <= b.min[i]) return false;
+  return true;
+}
+
+struct Sector {
+  std::string name, theme;
+  Box box;
+};
+struct Portal {
+  std::string name;
+  int from{}, to{}, link{-1};
+  PortalFrame frame;
+  float half{1};
+  int axis{};        // world axis of the normal: 0=x, 1=y
+  bool maxSide{};    // on the sector's max face for that axis
+  M4 through;        // this room -> linked room
+};
+struct MirrorFloor {
+  int sector{};
+  float reflectivity{};
+};
+struct Light {
+  int sector{};
+  V3 position, color;
+  float radius{};
+};
+struct Trigger {
+  std::string name;
+  int sector{};
+  Box box;
+};
+struct DestructibleWall {
+  std::string name;
+  int sector{};
+  Box box;
+};
+struct CreatureSpawn {
+  int sector{};
+  V3 position;
+  float patrolRadius{};
+};
+struct Map {
+  std::vector<Sector> sectors;
+  std::vector<Portal> portals;
+  std::vector<MirrorFloor> mirrors;
+  std::vector<Light> lights;
+  std::vector<Trigger> triggers;
+  std::vector<DestructibleWall> walls;
+  std::vector<CreatureSpawn> creatures;
+  int spawnSector{-1};
+  V3 spawnEye;
+  float spawnYaw{};
+
+  int findSector(const std::string& name) const;
+};
+
+// Both throw std::runtime_error with "<source>:<line>: message".
+Map parseMap(std::istream& in, const std::string& source);
+Map loadMap(const std::string& path);
+
+}  // namespace prey

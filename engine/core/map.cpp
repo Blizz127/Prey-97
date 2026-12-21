@@ -1,0 +1,219 @@
+#include "map.hpp"
+
+#include <fstream>
+#include <sstream>
+#include <stdexcept>
+
+namespace prey {
+namespace {
+
+struct LineReader {
+  std::istringstream in;
+  std::string where;
+
+  [[noreturn]] void fail(const std::string& why) const { throw std::runtime_error(where + ": " + why); }
+  std::string word(const char* what) {
+    std::string s;
+    if (!(in >> s)) fail(std::string("expected ") + what);
+    return s;
+  }
+  float number(const char* what) {
+    float f;
+    if (!(in >> f) || !std::isfinite(f)) fail(std::string("expected number for ") + what);
+    return f;
+  }
+  V3 vec(const char* what) {
+    V3 v;
+    v.x = number(what);
+    v.y = number(what);
+    v.z = number(what);
+    return v;
+  }
+  Box box(const char* what) {
+    Box b;
+    b.min = vec(what);
+    b.max = vec(what);
+    for (int i = 0; i < 3; ++i)
+      if (b.min[i] >= b.max[i]) fail(std::string(what) + " has min >= max");
+    return b;
+  }
+  bool more() { return !(in >> std::ws).eof(); }
+  void done() {
+    if (more()) fail("unexpected trailing fields");
+  }
+};
+
+bool inside(const Box& outer, V3 p) {
+  for (int i = 0; i < 3; ++i)
+    if (p[i] < outer.min[i] - 1e-3f || p[i] > outer.max[i] + 1e-3f) return false;
+  return true;
+}
+
+Portal readPortal(LineReader& r, const Map& map, int from, int to, std::string name) {
+  Portal p;
+  p.name = std::move(name);
+  p.from = from;
+  p.to = to;
+  p.frame.center = r.vec("portal center");
+  p.frame.right = r.vec("portal right");
+  p.frame.up = r.vec("portal up");
+  if (r.number("portal flags") != 0) r.fail("portal flags are reserved and must be 0");
+  p.half = r.number("portal size") * 0.5f;
+  if (p.half <= 0) r.fail("portal size must be positive");
+  r.done();
+
+  // Player gravity is always -Z, so only upright wall portals are supported.
+  if (length(p.frame.up - V3{0, 0, 1}) > 1e-4f) r.fail("portal up must be 0 0 1 (wall portals only)");
+  p.frame.normal = cross(p.frame.right, p.frame.up);
+  p.axis = std::abs(p.frame.normal.x) > 0.5f ? 0 : 1;
+  float n = p.frame.normal[p.axis];
+  if (std::abs(std::abs(n) - 1) > 1e-4f || std::abs(p.frame.normal[1 - p.axis]) > 1e-4f)
+    r.fail("portal right must be a unit horizontal axis");
+  p.maxSide = n > 0;
+
+  const Box& room = map.sectors[from].box;
+  float face = p.maxSide ? room.max[p.axis] : room.min[p.axis];
+  if (std::abs(face - p.frame.center[p.axis]) > 1e-3f)
+    r.fail("portal must lie on the wall its normal (right x up) points out of");
+  V3 extent = (p.frame.right + p.frame.up) * p.half;
+  if (!inside(room, p.frame.center + extent) || !inside(room, p.frame.center - extent))
+    r.fail("portal aperture extends past the wall");
+  return p;
+}
+
+// The nth portal X->Y pairs with the nth portal Y->X. Portals from a sector to
+// itself pair up consecutively.
+void linkPortals(Map& map, const std::string& source) {
+  auto fail = [&](const Portal& p, const char* why) {
+    throw std::runtime_error(source + ": portal " + p.name + ": " + why);
+  };
+  for (size_t i = 0; i < map.portals.size(); ++i) {
+    Portal& a = map.portals[i];
+    if (a.link >= 0) continue;
+    for (size_t j = i + 1; j < map.portals.size() && a.link < 0; ++j) {
+      Portal& b = map.portals[j];
+      if (b.link >= 0 || b.from != a.to || b.to != a.from) continue;
+      if (std::abs(a.half - b.half) > 1e-4f) fail(a, "linked portals differ in size");
+      a.link = int(j);
+      b.link = int(i);
+      a.through = portalTransform(a.frame, b.frame);
+      b.through = portalTransform(b.frame, a.frame);
+    }
+    if (a.link < 0) fail(a, "has no return portal");
+  }
+}
+
+}  // namespace
+
+int Map::findSector(const std::string& name) const {
+  for (size_t i = 0; i < sectors.size(); ++i)
+    if (sectors[i].name == name) return int(i);
+  return -1;
+}
+
+Map parseMap(std::istream& in, const std::string& source) {
+  Map map;
+  bool versioned = false;
+  std::string line;
+  for (int number = 1; std::getline(in, line); ++number) {
+    line.resize(std::min(line.size(), line.find('#')));
+    LineReader r{std::istringstream(line), source + ":" + std::to_string(number)};
+    if (!r.more()) continue;
+    std::string kind = r.word("entity");
+
+    auto sector = [&] {
+      std::string name = r.word("sector name");
+      int s = map.findSector(name);
+      if (s < 0) r.fail("unknown sector " + name);
+      return s;
+    };
+    auto within = [&](int s, V3 p, const char* what) {
+      if (!inside(map.sectors[s].box, p)) r.fail(std::string(what) + " is outside its sector");
+    };
+
+    if (kind == "version") {
+      if (r.word("version") != "1") r.fail("unsupported version");
+      versioned = true;
+      continue;
+    }
+    if (!versioned) r.fail("first entity must be 'version 1'");
+
+    if (kind == "sector") {
+      Sector s;
+      s.name = r.word("sector name");
+      if (map.findSector(s.name) >= 0) r.fail("duplicate sector " + s.name);
+      s.theme = r.word("theme");
+      if (s.theme != "green" && s.theme != "amber" && s.theme != "blue" && s.theme != "alien")
+        r.fail("unknown theme " + s.theme);
+      s.box = r.box("sector");
+      map.sectors.push_back(s);
+    } else if (kind == "portal") {
+      std::string name = r.word("portal name");
+      int from = sector(), to = sector();
+      map.portals.push_back(readPortal(r, map, from, to, name));
+    } else if (kind == "mirror_floor") {
+      MirrorFloor m;
+      m.sector = sector();
+      const Box& room = map.sectors[m.sector].box;
+      V3 lo = r.vec("mirror corner");
+      float x1 = r.number("mirror corner"), y1 = r.number("mirror corner");
+      if (length(lo - room.min) > 1e-3f || std::abs(x1 - room.max.x) > 1e-3f ||
+          std::abs(y1 - room.max.y) > 1e-3f)
+        r.fail("mirror_floor must cover the whole sector floor");
+      m.reflectivity = r.number("reflectivity");
+      if (m.reflectivity <= 0 || m.reflectivity > 1) r.fail("reflectivity must be in (0,1]");
+      map.mirrors.push_back(m);
+    } else if (kind == "light") {
+      Light l;
+      l.sector = sector();
+      l.position = r.vec("light position");
+      within(l.sector, l.position, "light");
+      l.color = r.vec("light color");
+      l.radius = r.number("light radius");
+      if (l.radius <= 0) r.fail("light radius must be positive");
+      map.lights.push_back(l);
+    } else if (kind == "spawn") {
+      if (map.spawnSector >= 0) r.fail("duplicate spawn");
+      map.spawnSector = sector();
+      map.spawnEye = r.vec("spawn eye");
+      within(map.spawnSector, map.spawnEye, "spawn");
+      if (r.more()) map.spawnYaw = r.number("spawn yaw") * 0.01745329252f;
+    } else if (kind == "trigger" || kind == "destructible_wall") {
+      std::string first = r.word("name"), second = r.word("name");
+      // trigger: <name> <sector>; destructible_wall: <sector> <name>
+      bool trigger = kind == "trigger";
+      const std::string& name = trigger ? first : second;
+      const std::string& room = trigger ? second : first;
+      int s = map.findSector(room);
+      if (s < 0) r.fail("unknown sector " + room);
+      Box b = r.box(kind.c_str());
+      within(s, b.min, kind.c_str());
+      within(s, b.max, kind.c_str());
+      if (trigger) map.triggers.push_back({name, s, b});
+      else map.walls.push_back({name, s, b});
+    } else if (kind == "creature") {
+      CreatureSpawn c;
+      c.sector = sector();
+      c.position = r.vec("creature position");
+      c.patrolRadius = r.number("patrol radius");
+      float reach = c.patrolRadius + 0.9f;
+      within(c.sector, c.position - V3{reach, reach, 0}, "creature patrol");
+      within(c.sector, c.position + V3{reach, reach, 0}, "creature patrol");
+      map.creatures.push_back(c);
+    } else {
+      r.fail("unknown entity " + kind);
+    }
+    r.done();
+  }
+  if (map.spawnSector < 0) throw std::runtime_error(source + ": map has no spawn");
+  linkPortals(map, source);
+  return map;
+}
+
+Map loadMap(const std::string& path) {
+  std::ifstream f(path);
+  if (!f) throw std::runtime_error("cannot open map " + path);
+  return parseMap(f, path);
+}
+
+}  // namespace prey

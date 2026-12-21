@@ -9,3 +9,4 @@ light room_a 4 4 3 0 1 1 6
 light room_b 16 4 4 1 0.2 0.05 8
 spawn room_a 2 2 1.7
 trigger abduction room_a 7 2 0 9 8 3
+creature room_a 5 7 0 1.2

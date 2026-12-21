@@ -12,16 +12,8 @@
 #include <cstring>
 #include <cstdint>
 
-struct V{double x{},y{},z{};}; struct Poly{std::vector<int> v; std::string tex; double tu=0,tv=0; V to{};}; struct Tex{int w=0,h=0; std::vector<unsigned char> px;};
-struct Bsp { V camera,normal; double angle{}; std::vector<double>x,y,z; std::vector<Poly> polys; };
-static std::map<std::string,Tex> loadWad(const std::string&p){std::ifstream f(p,std::ios::binary);std::map<std::string,Tex> out;if(!f)return out;char id[4];f.read(id,4);uint32_t n,dir;f.read((char*)&n,4);f.read((char*)&dir,4);f.seekg(dir);for(uint32_t i=0;i<n;i++){uint32_t o,sz,tag;char name[9]{};f.read((char*)&o,4);f.read((char*)&sz,4);f.read((char*)&tag,4);f.read(name,8);std::string nm(name);if(nm=="COLORMAP"||sz<4)continue;f.seekg(o);uint16_t w,h;f.read((char*)&w,2);f.read((char*)&h,2);if(w&&h&&uint32_t(w)*h<=sz-4){Tex t;t.w=w;t.h=h;t.px.resize(size_t(w)*h);f.read((char*)t.px.data(),t.px.size());out[nm]=std::move(t);}f.seekg(dir+20*(i+1));}return out;}
-static Bsp load(const std::string&p){std::ifstream f(p); if(!f) throw std::runtime_error("cannot open "+p); Bsp b; std::string l; int mode=0; Poly cur;
- while(std::getline(f,l)){std::istringstream s(l); std::string k; if(!(s>>k))continue;
-  if(k=="xcomponents"){size_t n;s>>n; b.x.reserve(n);mode=1;continue;} if(k=="ycomponents"){size_t n;s>>n;b.y.reserve(n);mode=2;continue;} if(k=="zcomponents"){size_t n;s>>n;b.z.reserve(n);mode=3;continue;}
-  if(mode && (k[0]=='-'||std::isdigit((unsigned char)k[0]))){double q=std::stod(k);(mode==1?b.x:mode==2?b.y:b.z).push_back(q);continue;} mode=0;
-  if(k=="viewpoint")s>>b.camera.x>>b.camera.y>>b.camera.z; else if(k=="viewnormal")s>>b.normal.x>>b.normal.y>>b.normal.z; else if(k=="viewangle")s>>b.angle;
-  else if(k=="polygon"){if(!cur.v.empty())b.polys.push_back(cur);cur=Poly{};} else if(k=="verts"){int n;while(s>>n)cur.v.push_back(n);} else if(k=="tname")s>>cur.tex; else if(k=="tu")s>>cur.tu>>cur.tv>>cur.to.x; else if(k=="tv")s>>cur.tv>>cur.to.y>>cur.to.z; else if(k=="to")s>>cur.to.x>>cur.to.y>>cur.to.z; }
- if(!cur.v.empty())b.polys.push_back(cur); return b; }
+#include "formats.hpp"
+
 static void put(std::vector<unsigned char>&im,int w,int h,int x,int y,unsigned char r,unsigned char g,unsigned char bl){if(x>=0&&x<w&&y>=0&&y<h){auto i=(y*w+x)*3;im[i]=r;im[i+1]=g;im[i+2]=bl;}}
 static void line(std::vector<unsigned char>&im,int w,int h,int x0,int y0,int x1,int y1,unsigned char rr=180,unsigned char gg=210,unsigned char bb=255){int dx=abs(x1-x0),sx=x0<x1?1:-1,dy=-abs(y1-y0),sy=y0<y1?1:-1,e=dx+dy;for(;;){put(im,w,h,x0,y0,rr,gg,bb);if(x0==x1&&y0==y1)break;int e2=2*e;if(e2>=dy){e+=dy;x0+=sx;}if(e2<=dx){e+=dx;y0+=sy;}}}
 struct P3{double x,y,z;};

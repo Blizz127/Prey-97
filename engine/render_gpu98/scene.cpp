@@ -1,0 +1,282 @@
+#include "scene.hpp"
+
+#include <algorithm>
+
+namespace prey {
+namespace {
+
+constexpr float kCell = 0.5f;       // lighting tessellation
+constexpr float kTrimWidth = 0.12f; // glowing rim around portals
+constexpr float kMaskDepth = 0.08f; // must exceed the near-plane corner distance
+
+struct Theme {
+  V3 wall, floor, ambient, trim;
+  Layer wallLayer;
+};
+Theme themeOf(const std::string& name) {
+  if (name == "green") return {{.55f, 1, .7f}, {.6f, .9f, .75f}, {.05f, .10f, .08f}, {.2f, 1, .8f}, kPanel};
+  if (name == "amber") return {{1, .75f, .45f}, {1, .7f, .5f}, {.11f, .06f, .04f}, {1, .5f, .1f}, kPanel};
+  if (name == "alien") return {{.95f, .6f, .6f}, {.8f, .6f, .65f}, {.10f, .05f, .07f}, {1, .25f, .5f}, kOrganic};
+  return {{.65f, .8f, 1}, {.7f, .8f, 1}, {.06f, .08f, .13f}, {.3f, .6f, 1}, kPanel};  // blue
+}
+
+V3 light(const Map& map, int sector, V3 p, V3 n) {
+  V3 sum = themeOf(map.sectors[sector].theme).ambient;
+  for (const Light& l : map.lights) {
+    if (l.sector != sector) continue;
+    V3 d = l.position - p;
+    float r = length(d), f = 1 - (r * r) / (l.radius * l.radius);
+    if (f <= 0) continue;
+    // Wrapped diffuse keeps grazing walls readable with vertex-only lighting.
+    float wrap = std::max(0.0f, dot(normalize(d), n) * 0.7f + 0.3f);
+    sum = sum + l.color * (f * wrap * 1.1f);
+  }
+  return sum;
+}
+
+void quad(std::vector<Vertex>& out, const Vertex& a, const Vertex& b, const Vertex& c, const Vertex& d) {
+  for (const Vertex* v : {&a, &b, &c, &a, &c, &d}) out.push_back(*v);
+}
+
+std::vector<float> gridLines(float lo, float hi, std::vector<float> extra) {
+  int n = std::max(1, int(std::ceil((hi - lo) / kCell - 1e-4f)));
+  for (int i = 0; i <= n; ++i) extra.push_back(lo + (hi - lo) * float(i) / float(n));
+  std::sort(extra.begin(), extra.end());
+  std::vector<float> lines;
+  for (float v : extra)
+    if (v >= lo - 1e-4f && v <= hi + 1e-4f && (lines.empty() || v - lines.back() > 1e-3f)) lines.push_back(v);
+  return lines;
+}
+
+// One face of a box, wound counter-clockwise as seen from the +n side.
+void face(std::vector<Vertex>& out, const Map& map, int sector, const Box& b, int axis, bool maxSide, V3 n,
+          V3 tint, Layer layer, V3 trim, const std::vector<const Portal*>& holes) {
+  int ua = axis == 0 ? 1 : 0, va = axis == 2 ? 1 : 2;
+  std::vector<float> us, vs;
+  for (const Portal* p : holes)
+    for (float e : {p->half, p->half + kTrimWidth})
+      for (float s : {-e, e}) {
+        us.push_back(p->frame.center[ua] + s);
+        vs.push_back(p->frame.center[va] + s);
+      }
+  us = gridLines(b.min[ua], b.max[ua], us);
+  vs = gridLines(b.min[va], b.max[va], vs);
+
+  V3 du, dv;
+  du[ua] = 1;
+  dv[va] = 1;
+  bool flip = dot(cross(du, dv), n) < 0;
+  for (size_t i = 0; i + 1 < us.size(); ++i)
+    for (size_t j = 0; j + 1 < vs.size(); ++j) {
+      float cu = (us[i] + us[i + 1]) / 2, cv = (vs[j] + vs[j + 1]) / 2;
+      bool open = false, rim = false;
+      for (const Portal* p : holes) {
+        float d = std::max(std::abs(cu - p->frame.center[ua]), std::abs(cv - p->frame.center[va]));
+        open |= d < p->half;
+        rim |= d < p->half + kTrimWidth;
+      }
+      if (open) continue;
+      auto make = [&](float u, float v) {
+        V3 p;
+        p[axis] = maxSide ? b.max[axis] : b.min[axis];
+        p[ua] = u;
+        p[va] = v;
+        V3 color = rim ? trim * 0.5f : mul(light(map, sector, p, n), tint);
+        return Vertex{p, {u * 0.5f, -v * 0.5f, float(rim ? kTrim : layer)}, color};
+      };
+      Vertex p00 = make(us[i], vs[j]), p10 = make(us[i + 1], vs[j]);
+      Vertex p11 = make(us[i + 1], vs[j + 1]), p01 = make(us[i], vs[j + 1]);
+      if (flip) quad(out, p00, p01, p11, p10);
+      else quad(out, p00, p10, p11, p01);
+    }
+}
+
+// A shallow open box sunk behind the aperture. Its silhouette is exactly the
+// aperture, but it survives the near plane while the eye crosses the portal.
+void portalMask(std::vector<Vertex>& out, const Portal& p) {
+  auto at = [&](float r, float u, float n) {
+    return Vertex{p.frame.center + p.frame.right * (r * p.half) + p.frame.up * (u * p.half) +
+                      p.frame.normal * (n * kMaskDepth), {}, {}};
+  };
+  const float ring[5][2] = {{1, -1}, {-1, -1}, {-1, 1}, {1, 1}, {1, -1}};
+  quad(out, at(1, -1, 1), at(-1, -1, 1), at(-1, 1, 1), at(1, 1, 1));
+  for (int i = 0; i < 4; ++i) {
+    const float *a = ring[i], *b = ring[i + 1];
+    quad(out, at(a[0], a[1], 0), at(b[0], b[1], 0), at(b[0], b[1], 1), at(a[0], a[1], 1));
+  }
+}
+
+struct Bone { V3 p; float r; };
+
+// Smooth-shaded tube through the bones; local space is forward=+x, up=+z.
+void tube(std::vector<Vertex>& out, const Map& map, int sector, const M4& place, const std::vector<Bone>& bones,
+          V3 tint, Layer layer) {
+  constexpr int kSides = 8;
+  std::vector<std::array<Vertex, kSides + 1>> rings;
+  for (size_t i = 0; i < bones.size(); ++i) {
+    V3 t = normalize(bones[std::min(i + 1, bones.size() - 1)].p - bones[i ? i - 1 : 0].p);
+    V3 side = normalize(cross(std::abs(t.z) > 0.9f ? V3{1, 0, 0} : V3{0, 0, 1}, t)), up = cross(t, side);
+    std::array<Vertex, kSides + 1> ring;
+    for (int s = 0; s <= kSides; ++s) {
+      float a = float(s) / kSides * 6.283185307f;
+      V3 n = side * std::cos(a) + up * std::sin(a);
+      V3 world = point(place, bones[i].p + n * bones[i].r), wn = direction(place, n);
+      ring[s] = {world, {float(s) / kSides * 2, float(i) * 0.3f, float(layer)},
+                 mul(light(map, sector, world, wn), tint)};
+    }
+    rings.push_back(ring);
+  }
+  for (size_t i = 0; i + 1 < rings.size(); ++i)
+    for (int s = 0; s < kSides; ++s)
+      quad(out, rings[i][s], rings[i][s + 1], rings[i + 1][s + 1], rings[i + 1][s]);
+}
+
+float hash(int x, int y, int seed) {
+  uint32_t h = uint32_t(x) * 374761393u + uint32_t(y) * 668265263u + uint32_t(seed) * 2246822519u;
+  h = (h ^ (h >> 13)) * 1274126177u;
+  return float((h ^ (h >> 16)) & 0xffff) / 65535.0f;
+}
+// Tileable value noise; `cells` must divide the texture size.
+float noise(float x, float y, int cells, int seed) {
+  float fx = x / kTextureSize * float(cells), fy = y / kTextureSize * float(cells);
+  int ix = int(std::floor(fx)), iy = int(std::floor(fy));
+  float u = fx - float(ix), v = fy - float(iy);
+  u = u * u * (3 - 2 * u);
+  v = v * v * (3 - 2 * v);
+  auto h = [&](int a, int b) { return hash((a + cells) % cells, (b + cells) % cells, seed); };
+  return (h(ix, iy) * (1 - u) + h(ix + 1, iy) * u) * (1 - v) + (h(ix, iy + 1) * (1 - u) + h(ix + 1, iy + 1) * u) * v;
+}
+
+}  // namespace
+
+SceneGeometry buildScene(const Map& map) {
+  SceneGeometry g;
+  auto record = [&](auto&& emit) {
+    Range r{uint32_t(g.vertices.size()), 0};
+    emit();
+    r.count = uint32_t(g.vertices.size()) - r.first;
+    return r;
+  };
+  auto floorOf = [&](int s) {
+    Theme t = themeOf(map.sectors[s].theme);
+    face(g.vertices, map, s, map.sectors[s].box, 2, false, {0, 0, 1}, t.floor, kFloor, t.trim, {});
+  };
+  for (int s = 0; s < int(map.sectors.size()); ++s) {
+    const Sector& sector = map.sectors[s];
+    Theme t = themeOf(sector.theme);
+    bool mirrored = std::any_of(map.mirrors.begin(), map.mirrors.end(), [&](auto& m) { return m.sector == s; });
+    g.rooms.push_back(record([&] {
+      for (int axis = 0; axis < 2; ++axis)
+        for (bool maxSide : {false, true}) {
+          std::vector<const Portal*> holes;
+          for (const Portal& p : map.portals)
+            if (p.from == s && p.axis == axis && p.maxSide == maxSide) holes.push_back(&p);
+          V3 n;
+          n[axis] = maxSide ? -1.0f : 1.0f;
+          face(g.vertices, map, s, sector.box, axis, maxSide, n, t.wall, t.wallLayer, t.trim, holes);
+        }
+      face(g.vertices, map, s, sector.box, 2, true, {0, 0, -1}, t.wall, kCeiling, t.trim, {});
+      if (!mirrored) floorOf(s);
+    }));
+  }
+  for (const MirrorFloor& m : map.mirrors) g.mirrorFloors.push_back(record([&] { floorOf(m.sector); }));
+  for (const DestructibleWall& w : map.walls)
+    g.walls.push_back(record([&] {
+      for (int axis = 0; axis < 3; ++axis)
+        for (bool maxSide : {false, true}) {
+          V3 n;
+          n[axis] = maxSide ? 1.0f : -1.0f;
+          face(g.vertices, map, w.sector, w.box, axis, maxSide, n, {1, 1, 1}, kCrate, {}, {});
+        }
+    }));
+  for (const Portal& p : map.portals) g.portalMasks.push_back(record([&] { portalMask(g.vertices, p); }));
+  g.fullscreen = record([&] {
+    for (V3 p : {V3{-1, -1, 1}, V3{3, -1, 1}, V3{-1, 3, 1}}) g.vertices.push_back({p, {}, {}});
+  });
+  return g;
+}
+
+void appendCreature(std::vector<Vertex>& out, const Map& map, const CreatureSpawn& c, float t) {
+  // Patrol a circle. Leg phase follows distance walked so the feet do not skate.
+  float r = std::max(c.patrolRadius, 0.01f), walked = t * 0.9f, around = walked / r;
+  V3 p = c.position + V3{std::cos(around) * r, std::sin(around) * r, 0};
+  float yaw = around + 1.5707963f;
+  M4 place;
+  place.at(0, 0) = std::cos(yaw); place.at(0, 1) = -std::sin(yaw);
+  place.at(1, 0) = std::sin(yaw); place.at(1, 1) = std::cos(yaw);
+  place.at(0, 3) = p.x; place.at(1, 3) = p.y; place.at(2, 3) = p.z;
+
+  float stride = walked * 5.0f, bob = std::sin(stride * 2) * 0.03f;
+  const V3 hide{.95f, .85f, .7f}, dark{.55f, .45f, .45f};
+
+  std::vector<Bone> spine;
+  const float height[] = {.62f, .72f, .86f, .92f, .88f, .98f, 1.18f, 1.22f, 1.12f};
+  const float girth[] = {.02f, .07f, .16f, .21f, .22f, .13f, .13f, .15f, .03f};
+  for (int i = 0; i < 9; ++i) {
+    float sway = std::sin(stride - float(i) * 0.6f) * 0.05f * float(std::abs(i - 4)) / 4;
+    spine.push_back({{-0.95f + float(i) * 0.2f, sway, height[i] + bob}, girth[i]});
+  }
+  tube(out, map, c.sector, place, spine, hide, kSkin);
+
+  for (int leg = 0; leg < 4; ++leg) {
+    float side = leg & 1 ? 1.0f : -1.0f, x = leg & 2 ? 0.02f : -0.5f;
+    float phase = stride + ((leg == 0 || leg == 3) ? 0 : 3.14159265f);
+    float swing = std::sin(phase) * 0.18f, lift = std::max(0.0f, std::cos(phase)) * 0.12f;
+    V3 hip{x, side * .15f, .88f + bob}, foot{x + swing + .05f, side * .3f, .04f + lift};
+    V3 knee = (hip + foot) * 0.5f + V3{-.12f, side * .12f, .1f};
+    tube(out, map, c.sector, place, {{hip, .1f}, {knee, .06f}, {foot, .035f}, {foot + V3{.12f, 0, -.02f}, .015f}}, dark, kSkin);
+  }
+  for (float side : {-1.0f, 1.0f}) {
+    float wave = std::sin(t * 3 + side) * 0.08f;
+    tube(out, map, c.sector, place,
+         {{{.5f, side * .06f, 1.28f + bob}, .035f},
+          {{.62f, side * .18f, 1.48f + bob}, .022f},
+          {{.86f, side * .2f + wave, 1.5f + bob + wave}, .005f}}, dark, kSkin);
+  }
+}
+
+std::vector<uint8_t> buildTexture(int layer) {
+  std::vector<uint8_t> px(size_t(kTextureSize * kTextureSize * 4));
+  for (int y = 0; y < kTextureSize; ++y)
+    for (int x = 0; x < kTextureSize; ++x) {
+      float fx = float(x), fy = float(y);
+      float grain = hash(x, y, layer) * 0.08f, cloud = noise(fx, fy, 4, layer) * 0.18f + noise(fx, fy, 16, layer + 9) * 0.1f;
+      auto seam = [](int v, int period) { int m = v % period; return m == 0 ? -0.3f : m == 1 ? 0.14f : 0.0f; };
+      float v = 0.5f;
+      switch (layer) {
+        case kPanel: {
+          int col = x % 32, row = y % 32;
+          bool rivet = (col == 5 || col == 27) && (row == 5 || row == 27);
+          v = .5f + cloud + grain + seam(x, 32) + seam(y, 32) + (rivet ? .25f : 0) - (y % 32 > 26 ? .06f : 0);
+          break;
+        }
+        case kFloor: {
+          bool tread = ((x + y) % 16 < 3 && (x / 8 + y / 8) % 2) || ((x - y + 64) % 16 < 3 && !((x / 8 + y / 8) % 2));
+          v = .42f + cloud + grain + (tread ? .14f : 0) + seam(x, 64) + seam(y, 64);
+          break;
+        }
+        case kCeiling: v = .36f + cloud + grain + seam(x, 16) * .6f + seam(y, 64); break;
+        case kOrganic: {
+          float n = noise(fx, fy, 4, 31) + noise(fx, fy, 8, 32) * .5f;
+          float vein = 1 - std::min(1.0f, std::abs(n - .75f) * 9);
+          v = .34f + noise(fx, fy, 8, 33) * .3f + vein * .3f + grain;
+          break;
+        }
+        case kCrate: {
+          int edge = std::min({x, y, 63 - x, 63 - y});
+          bool brace = std::abs(x - y) < 4 || std::abs(x + y - 63) < 4;
+          v = .45f + cloud + grain + (edge < 6 || brace ? .16f : 0) - (edge == 6 ? .25f : 0);
+          break;
+        }
+        case kTrim: v = .8f + ((x + y) % 16 < 8 ? .15f : 0); break;
+        case kSkin: v = .45f + noise(fx, fy, 8, 51) * .35f + (noise(fx, fy, 16, 52) > .62f ? -.18f : 0) + grain; break;
+      }
+      uint8_t c = uint8_t(std::clamp(v, 0.0f, 1.0f) * 255);
+      size_t i = size_t(y * kTextureSize + x) * 4;
+      px[i] = px[i + 1] = px[i + 2] = c;
+      px[i + 3] = 255;
+    }
+  return px;
+}
+
+}  // namespace prey

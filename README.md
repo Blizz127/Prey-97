@@ -1,5 +1,36 @@
 # Prey 1997-98 Restoration
 
-Clean-room, cross-platform native reimplementation targeting Windows 11 D3D12, Linux/Bazzite Vulkan, and macOS Metal. Default runtime mode is `gpu98`. The protected prototype is never copied into Git. Use `--mode=soft95 --asset-root=/path/to/assets/1995_original` for the compatibility loader.
+Clean-room, native reimplementation. The protected prototype is never copied into Git.
 
-Research source notes are retained in the originating archive's `outputs/` directory and summarized in `docs/`.
+- `prey_gpu98` is the 1998-style runtime: walkable rooms, seamless recursive portals, mirror floors, vertex lighting, fog and optional RGB565 dithering. Textures and the creature are original procedural stand-ins, not recovered assets.
+- `prey_soft95` is the compatibility loader for the 1995 prototype: `prey_soft95 --asset-root=/path/to/assets/1995_original --output=frame.ppm`.
+
+## Build and run
+
+Needs CMake 3.24, Ninja, a C++20 compiler and SDL3 3.2 or newer. Add `-DPREY_FETCH_DEPS=ON` to download and build SDL3 instead.
+
+    cmake --preset linux-clang
+    cmake --build --preset linux-clang
+    ./build/linux-clang/prey_gpu98                      # E3 Green Room
+    ./build/linux-clang/prey_gpu98 --scene=portal_lab   # recursion and turning portals
+    ./build/linux-clang/prey_gpu98 --help
+
+WASD moves, the mouse looks, Space jumps, left mouse fires, F1 toggles dithering, Esc quits.
+
+## Test
+
+    ctest --test-dir build/linux-clang --output-on-failure
+
+Configure with `-DPREY_GPU_TESTS=ON` to also render frames and check them; a software Vulkan driver is enough. Set `PREY_GPU_DEBUG=1` for the GPU validation layers and `PREY_ASSET_ROOT` to check the loaders against the original 1995 files.
+
+After editing a shader, run `tools/compile_shaders.py`.
+
+## Platform status
+
+| Platform | State |
+|---|---|
+| Linux, Vulkan | Tested on a software driver (llvmpipe). Not yet run on a real GPU |
+| Windows | Should run through Vulkan, untested. No D3D12: DXIL shaders are not built yet |
+| macOS, Metal | Shaders are translated but have never been compiled or run |
+
+Map format: [docs/P98MAP.md](docs/P98MAP.md). Research notes stay in the originating archive's `outputs/` directory and are summarized in `docs/`.

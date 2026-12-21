@@ -1,0 +1,79 @@
+// [reconstructed] SDL_GPU renderer: stencil-recursive portals, mirror floors,
+// vertex lighting, linear fog and optional RGB565 dithering.
+#pragma once
+#include <SDL3/SDL.h>
+
+#include <vector>
+
+#include "scene.hpp"
+
+namespace prey {
+
+struct RenderOptions {
+  int portalDepth{3};
+  int internalHeight{0};  // 0 = same as output; otherwise nearest-neighbour upscaled
+  bool dither16{};
+  bool crosshair{true};
+};
+
+class Renderer {
+ public:
+  // window may be null for offscreen capture. Throws std::runtime_error.
+  Renderer(SDL_Window* window, const World& world);
+  ~Renderer();
+  Renderer(const Renderer&) = delete;
+  Renderer& operator=(const Renderer&) = delete;
+
+  void drawToWindow(const World& world, const RenderOptions& options);
+  SDL_Surface* capture(const World& world, const RenderOptions& options, int width, int height);
+  const char* driver() const;
+  int viewsLastFrame() const { return views_; }
+
+ private:
+  struct Rect { float x0{-1}, y0{-1}, x1{1}, y1{1}; };  // NDC
+  struct View {
+    M4 view, viewProj;
+    V3 eye;
+    int sector{}, level{};
+    bool flipped{};
+    Rect bounds;
+  };
+  enum Pass { kOpaque, kMaskPush, kDepthReset, kMaskPop, kMirrorBlend, kPassCount };
+
+  void release();
+  void createResources(const World& world);
+  SDL_GPUShader* shader(SDL_GPUShaderStage stage, const uint32_t* spirv, size_t bytes, const char* msl,
+                        int samplers, int uniforms);
+  SDL_GPUGraphicsPipeline* worldPipeline(Pass pass, bool flipped);
+  SDL_GPUGraphicsPipeline* postPipeline(SDL_GPUTextureFormat format);
+  void upload(SDL_GPUCommandBuffer* cmd, SDL_GPUBuffer* buffer, const void* data, uint32_t size, bool cycle);
+  void ensureTargets(int width, int height);
+  void renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const RenderOptions& options,
+                   SDL_GPUTexture* output, SDL_GPUGraphicsPipeline* post, int width, int height);
+
+  void drawView(const World& world, const View& view);
+  void drawThrough(const World& world, const View& outer, const View& inner, Range mask);
+  void draw(Pass pass, const View& view, SDL_GPUBuffer* buffer, Range range, float alpha = 1, float brightness = 1);
+  void setScissor(const Rect& r);
+  static bool projectBounds(const View& view, const V3 (&corners)[4], Rect& out);
+
+  SDL_Window* window_{};
+  SDL_GPUDevice* device_{};
+  SDL_GPUTextureFormat depthFormat_{};
+  SDL_GPUGraphicsPipeline* pipelines_[kPassCount][2]{};
+  SDL_GPUGraphicsPipeline *windowPost_{}, *capturePost_{};
+  SDL_GPUSampler *textureSampler_{}, *sceneSampler_{};
+  SDL_GPUTexture *textures_{}, *color_{}, *depth_{};
+  SDL_GPUBuffer *staticVertices_{}, *creatureVertices_{};
+  SceneGeometry scene_;
+  std::vector<Range> creatures_;
+  uint32_t creatureCapacity_{};
+  int targetWidth_{}, targetHeight_{};
+
+  SDL_GPUCommandBuffer* cmd_{};
+  SDL_GPURenderPass* pass_{};
+  M4 projection_;
+  int maxDepth_{}, views_{};
+};
+
+}  // namespace prey

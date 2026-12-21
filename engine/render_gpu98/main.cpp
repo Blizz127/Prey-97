@@ -1,50 +1,202 @@
-// [reconstructed] PreyTech 1998 SDL3 SDL_GPU renderer.
-// The fixed-function-era rules are intentional: low-resolution bilinear textures,
-// 2x colored lighting, linear fog, stencil portals, and RGB565 ordered dithering.
-#include <cmath>
+// [reconstructed] PreyTech 1998 runtime entry point.
+#include <charconv>
+#include <cstdlib>
+#include <filesystem>
 #include <iostream>
-#include <string>
-#include <vector>
-#include <algorithm>
-#include <array>
-#include <fstream>
 #include <sstream>
+#include <stdexcept>
+#include <string>
+
+#include "../core/world.hpp"
 #ifdef PREY_HAS_SDL3
-#include <SDL3/SDL.h>
-#include <SDL3/SDL_gpu.h>
+#include <SDL3/SDL_main.h>
+
+#include "renderer.hpp"
 #endif
-namespace prey98 {
-struct V3 { float x{},y{},z{}; V3 operator+(V3 b)const{return{x+b.x,y+b.y,z+b.z};} V3 operator-(V3 b)const{return{x-b.x,y-b.y,z-b.z};} V3 operator*(float s)const{return{x*s,y*s,z*s};} };
-static float dot(V3 a,V3 b){return a.x*b.x+a.y*b.y+a.z*b.z;} static float len(V3 a){return std::sqrt(dot(a,a));}
-static V3 norm(V3 a){float n=len(a);return n? a*(1.0f/n):V3{0,0,1};}
-struct Quat { float w{1},x{},y{},z{}; };
-struct Portal { V3 origin,normal,right{1,0,0},up{0,0,1}; };
-static V3 portalPoint(const Portal&a,const Portal&b,V3 p){V3 d=p-a.origin;return b.origin+b.right*dot(d,a.right)+b.up*dot(d,a.up)+b.normal*dot(d,a.normal)*-1.0f;}
-static V3 portalVector(const Portal&a,const Portal&b,V3 v){return b.right*dot(v,a.right)+b.up*dot(v,a.up)+b.normal*dot(v,a.normal)*-1.0f;}
-struct Camera { V3 position{0,0,1.7f},forward{0,1,0},velocity{}; float yaw{},pitch{}; };
-struct Aabb { V3 min{-0.35f,-0.35f,0},max{0.35f,0.35f,1.8f}; };
-struct Scene { Portal a{{0,3,1.2f},{0,1,0}}, b{{8,8,1.2f},{-1,0,0}}; V3 creature{2,5,0}; float creaturePhase{}; bool wallPortal{true}; };
-struct Renderer { bool dither16{}; int recursionDepth{2}; Scene scene{}; Camera camera{}; Aabb player{}; std::string mapPath{};
- bool loadMap(const std::string& path){std::ifstream f(path); if(!f)return false; mapPath=path; std::string line; while(std::getline(f,line)){std::istringstream q(line); std::string kind; q>>kind; if(kind=="mirror_floor") scene.wallPortal=true; if(kind=="spawn") q>>kind>>camera.position.x>>camera.position.y>>camera.position.z;} return true;}
- void update(float dt,float forward,float strafe,float mouseX,float mouseY){ camera.yaw+=mouseX*.002f; camera.pitch=std::clamp(camera.pitch+mouseY*.002f,-1.4f,1.4f); V3 f{std::cos(camera.yaw),std::sin(camera.yaw),0},r{-f.y,f.x,0}; V3 wish=norm(f*forward+r*strafe)*3.0f; camera.velocity=camera.velocity*.82f+wish*.18f; V3 next=camera.position+camera.velocity*dt; next.z=std::clamp(next.z,0.9f,3.0f); camera.position=next; if(scene.wallPortal && dot(camera.position-scene.a.origin,scene.a.normal)>0 && dot(camera.position-scene.a.origin,scene.a.normal)<.25f){camera.position=portalPoint(scene.a,scene.b,camera.position);camera.velocity=portalVector(scene.a,scene.b,camera.velocity);camera.yaw+=1.5707963f;}}
- void animateCreature(float dt){scene.creaturePhase+=dt*3.0f; scene.creature.z=.15f+std::abs(std::sin(scene.creaturePhase))*.08f;}
- void renderGraphDescription()const{std::cout<<"passes=opaque,portal_stencil_recursive[depth="<<recursionDepth<<"],mirror_portal,creature_gouraud,ui,dither16\n";}
+
+namespace {
+
+const char* kUsage = R"(usage: prey_gpu98 [options]
+  --scene=NAME        map from game/maps (e3_97, ch01_earth_opening, portal_lab)
+  --map=FILE          load a .p98map file directly
+  --check             validate the map and exit; needs no GPU
+  --portal-depth=N    portal and mirror recursion limit, 0-8 (default 3)
+  --internal-height=N render at N lines and upscale, e.g. 480
+  --dither16          RGB565 output with 4x4 Bayer dithering
+  --capture=FILE.bmp  render one frame offscreen and exit
+    --size=WxH        capture size (default 1280x720)
+    --pose=SECTOR,X,Y,Z,YAW,PITCH   eye position in metres, angles in degrees
+    --walk=SECONDS    simulate holding forward before the capture
+controls: WASD move, mouse look, space jump, left mouse fire, F1 dither, Esc quit
+)";
+
+struct Options {
+  std::string scene{"e3_97"}, map, capture, pose;
+  bool check{}, dither{};
+  int portalDepth{3}, internalHeight{0}, width{1280}, height{720};
+  float walk{};
 };
+
+int integer(const std::string& s, int lo, int hi, const char* what) {
+  int v = 0;
+  auto [end, error] = std::from_chars(s.data(), s.data() + s.size(), v);
+  if (error != std::errc() || end != s.data() + s.size() || v < lo || v > hi)
+    throw std::runtime_error(std::string("bad value for ") + what + ": " + s);
+  return v;
 }
+
+Options parseArgs(int argc, char** argv) {
+  Options o;
+  for (int i = 1; i < argc; ++i) {
+    std::string a = argv[i], value;
+    size_t eq = a.find('=');
+    if (eq != std::string::npos) {
+      value = a.substr(eq + 1);
+      a.resize(eq);
+    }
+    if (a == "--scene") o.scene = value;
+    else if (a == "--map") o.map = value;
+    else if (a == "--check") o.check = true;
+    else if (a == "--dither16") o.dither = true;
+    else if (a == "--capture") o.capture = value;
+    else if (a == "--pose") o.pose = value;
+    else if (a == "--walk") o.walk = float(integer(value, 0, 600, "--walk"));
+    else if (a == "--portal-depth") o.portalDepth = integer(value, 0, 8, "--portal-depth");
+    else if (a == "--internal-height") o.internalHeight = integer(value, 16, 8192, "--internal-height");
+    else if (a == "--size") {
+      size_t x = value.find('x');
+      if (x == std::string::npos) throw std::runtime_error("--size needs WxH");
+      o.width = integer(value.substr(0, x), 16, 8192, "--size");
+      o.height = integer(value.substr(x + 1), 16, 8192, "--size");
+    } else if (a == "--run") {  // accepted for old scripts; running is the default
+    } else if (a == "--help") {
+      std::cout << kUsage;
+      std::exit(0);
+    } else {
+      throw std::runtime_error("unknown option " + a + "\n" + kUsage);
+    }
+  }
+  return o;
+}
+
+std::string scenePath(const std::string& scene, const char* argv0) {
+  namespace fs = std::filesystem;
+  fs::path file = fs::path("game/maps") / (scene + ".p98map");
+  std::error_code ignored;
+  for (fs::path root : {fs::path("."), fs::absolute(argv0, ignored).parent_path(), fs::path(PREY_SOURCE_DIR)})
+    if (fs::exists(root / file, ignored)) return (root / file).string();
+  throw std::runtime_error("unknown scene: " + scene);
+}
+
+[[maybe_unused]] void applyPose(prey::World& world, const std::string& pose) {
+  std::istringstream in(pose);
+  std::string sector;
+  std::getline(in, sector, ',');
+  float v[5];
+  char comma;
+  for (int i = 0; i < 5; ++i)
+    if (!(in >> v[i]) || (i < 4 && !(in >> comma))) throw std::runtime_error("--pose needs SECTOR,X,Y,Z,YAW,PITCH");
+  int s = world.map.findSector(sector);
+  if (s < 0) throw std::runtime_error("--pose: unknown sector " + sector);
+  world.player.sector = s;
+  world.player.feet = prey::V3{v[0], v[1], v[2] - prey::kEyeHeight};
+  world.player.yaw = v[3] * 0.01745329252f;
+  world.player.pitch = v[4] * 0.01745329252f;
+}
+
+[[maybe_unused]] void printEvents(prey::World& world) {
+  for (const auto& e : world.events) std::cout << "[event] " << e << std::endl;
+  world.events.clear();
+}
+
 #ifdef PREY_HAS_SDL3
-static int runSDL(prey98::Renderer& r){ if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)) return 2; SDL_Window*w=SDL_CreateWindow("Prey 1997-98 | E3 Green Room",1280,720,SDL_WINDOW_RESIZABLE); if(!w)return 3; SDL_GPUDevice*d=SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV|SDL_GPU_SHADERFORMAT_DXIL|SDL_GPU_SHADERFORMAT_MSL,true,nullptr); if(!d)return 4; SDL_ClaimWindowForGPUDevice(d,w); bool run=true; Uint64 last=SDL_GetTicks(); SDL_SetWindowRelativeMouseMode(w,true); while(run){SDL_Event e; float mx=0,my=0,forward=0,strafe=0; while(SDL_PollEvent(&e)){if(e.type==SDL_EVENT_QUIT)run=false; if(e.type==SDL_EVENT_KEY_DOWN&&e.key.key==SDLK_ESCAPE)run=false; if(e.type==SDL_EVENT_MOUSE_MOTION){mx=e.motion.xrel;my=e.motion.yrel;} if(e.type==SDL_EVENT_KEY_DOWN&&e.key.key==SDLK_F1)r.dither16=!r.dither16;} const bool*k=SDL_GetKeyboardState(nullptr); if(k[SDL_SCANCODE_W])forward+=1;if(k[SDL_SCANCODE_S])forward-=1;if(k[SDL_SCANCODE_D])strafe+=1;if(k[SDL_SCANCODE_A])strafe-=1; Uint64 now=SDL_GetTicks();float dt=float(now-last)/1000.f;last=now;r.update(dt,forward,strafe,mx,my);r.animateCreature(dt); SDL_GPUCommandBuffer*cb=SDL_AcquireGPUCommandBuffer(d); SDL_GPUTexture*swap=nullptr; Uint32 wpx,hpx; SDL_AcquireGPUSwapchainTexture(cb,w,&swap,&wpx,&hpx); if(swap){SDL_GPUColorTargetInfo target{};target.texture=swap;target.clear_color={0.02f,.08f,.08f,1};target.load_op=SDL_GPU_LOADOP_CLEAR;target.store_op=SDL_GPU_STOREOP_STORE; SDL_GPURenderPass*pass=SDL_BeginGPURenderPass(cb,&target,1,nullptr); SDL_EndGPURenderPass(pass);} SDL_SubmitGPUCommandBuffer(cb);} SDL_ReleaseWindowFromGPUDevice(d,w);SDL_DestroyGPUDevice(d);SDL_DestroyWindow(w);SDL_Quit();return 0; }
+struct SdlSession {
+  explicit SdlSession(bool offscreen) {
+    if (offscreen) SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "offscreen");
+    if (!SDL_Init(SDL_INIT_VIDEO)) throw std::runtime_error(std::string("SDL_Init: ") + SDL_GetError());
+  }
+  ~SdlSession() { SDL_Quit(); }
+};
+
+int captureFrame(prey::World& world, const Options& o, prey::RenderOptions render) {
+  SdlSession sdl(true);
+  render.crosshair = false;
+  prey::Renderer renderer(nullptr, world);
+  SDL_Surface* frame = renderer.capture(world, render, o.width, o.height);
+  bool ok = SDL_SaveBMP(frame, o.capture.c_str());
+  SDL_DestroySurface(frame);
+  if (!ok) throw std::runtime_error(std::string("save capture: ") + SDL_GetError());
+  std::cout << "captured " << o.capture << " driver=" << renderer.driver() << " views=" << renderer.viewsLastFrame()
+            << "\n";
+  return 0;
+}
+
+int play(prey::World& world, prey::RenderOptions render) {
+  SdlSession sdl(false);
+  struct Window {
+    SDL_Window* w = SDL_CreateWindow("Prey 1997-98", 1280, 720, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+    ~Window() { SDL_DestroyWindow(w); }
+  } window;
+  if (!window.w) throw std::runtime_error(std::string("create window: ") + SDL_GetError());
+  prey::Renderer renderer(window.w, world);
+  std::cout << "renderer: SDL_GPU/" << renderer.driver() << "\n";
+  SDL_SetWindowRelativeMouseMode(window.w, true);
+
+  Uint64 last = SDL_GetTicksNS();
+  for (bool running = true; running;) {
+    prey::Input input;
+    SDL_Event e;
+    while (SDL_PollEvent(&e)) {
+      if (e.type == SDL_EVENT_QUIT) running = false;
+      if (e.type == SDL_EVENT_MOUSE_MOTION) world.look(e.motion.xrel, e.motion.yrel);
+      if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT) world.fire();
+      if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
+        if (e.key.key == SDLK_ESCAPE) running = false;
+        if (e.key.key == SDLK_F1) render.dither16 = !render.dither16;
+      }
+    }
+    const bool* k = SDL_GetKeyboardState(nullptr);
+    input.forward = float(k[SDL_SCANCODE_W]) - float(k[SDL_SCANCODE_S]);
+    input.strafe = float(k[SDL_SCANCODE_D]) - float(k[SDL_SCANCODE_A]);
+    input.jump = k[SDL_SCANCODE_SPACE];
+    Uint64 now = SDL_GetTicksNS();
+    world.step(float(double(now - last) * 1e-9), input);
+    last = now;
+    printEvents(world);
+    renderer.drawToWindow(world, render);
+  }
+  return 0;
+}
 #endif
-int main(int argc,char**argv){
- prey98::Renderer r; std::string scene="e3_97", mapPath; bool launch=false;
- for(int i=1;i<argc;i++){std::string a=argv[i]; if(a.rfind("--scene=",0)==0)scene=a.substr(8); if(a=="--dither16")r.dither16=true; if(a=="--run")launch=true; if(a.rfind("--map=",0)==0)mapPath=a.substr(6);}
- if(scene!="e3_97"){std::cerr<<"unknown scene: "<<scene<<"\n";return 2;} if(!mapPath.empty() && !r.loadMap(mapPath)){std::cerr<<"cannot load map: "<<mapPath<<"\n";return 3;}
- std::cout<<"[1997-98-documented] scene=e3_97 Green Room RoomA=green/cyan RoomB=amber/red\n[reconstructed] backend=SDL_GPU portals_depth="<<r.recursionDepth<<" oblique_clip=on mirror=stencil_portal creature=gouraud animated controls=WASD+mouse collision=AABB dither16="<<(r.dither16?"on":"off")<<"\n"; if(!mapPath.empty())std::cout<<"map="<<mapPath<<" loaded\n"; r.renderGraphDescription();
- if(launch){
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  try {
+    Options o = parseArgs(argc, argv);
+    std::string path = o.map.empty() ? scenePath(o.scene, argv[0]) : o.map;
+    prey::World world(prey::loadMap(path));
+    const prey::Map& m = world.map;
+    std::cout << "map " << path << ": " << m.sectors.size() << " sectors, " << m.portals.size() << " portals, "
+              << m.mirrors.size() << " mirrors, " << m.lights.size() << " lights, " << m.walls.size() << " walls, "
+              << m.triggers.size() << " triggers, " << m.creatures.size() << " creatures\n";
+    if (o.check) return 0;
 #ifdef PREY_HAS_SDL3
-  return runSDL(r);
+    if (!o.pose.empty()) applyPose(world, o.pose);
+    for (int i = 0; i < int(o.walk * 60); ++i) world.step(1 / 60.f, {1, 0, false});
+    printEvents(world);
+    prey::RenderOptions render;
+    render.portalDepth = o.portalDepth;
+    render.internalHeight = o.internalHeight;
+    render.dither16 = o.dither;
+    return o.capture.empty() ? play(world, render) : captureFrame(world, o, render);
 #else
-  std::cout<<"SDL3 unavailable, headless frame validated\n";
+    std::cerr << "error: built without SDL3, so nothing can be drawn. Install SDL3 or configure with "
+                 "-DPREY_FETCH_DEPS=ON. --check works without it.\n";
+    return 3;
 #endif
- }
- return 0;
+  } catch (const std::exception& e) {
+    std::cerr << "error: " << e.what() << "\n";
+    return 1;
+  }
 }
