@@ -2,7 +2,7 @@
 
 Clean-room, native reimplementation. The protected prototype is never copied into Git.
 
-- `prey_gpu98` is the 1998-style runtime: walkable rooms, seamless recursive portals, mirror floors, vertex lighting, fog and optional RGB565 dithering. Textures and the creature are original procedural stand-ins, not recovered assets.
+- `prey_gpu98` is the 1998-style runtime: walkable rooms, seamless recursive portals on walls, floors and ceilings, gravity that turns with the player, mirror floors, vertex lighting, fog and optional RGB565 dithering. Textures and the creature are original procedural stand-ins, not recovered assets.
 - `prey_soft95` is the compatibility loader for the 1995 prototype: `prey_soft95 --asset-root=/path/to/assets/1995_original --output=frame.ppm`.
 
 ## Build and run
@@ -13,6 +13,7 @@ Needs CMake 3.24, Ninja, a C++20 compiler and SDL3 3.2 or newer. Add `-DPREY_FET
     cmake --build --preset linux-clang
     ./build/linux-clang/prey_gpu98                      # E3 Green Room
     ./build/linux-clang/prey_gpu98 --scene=portal_lab   # recursion and turning portals
+    ./build/linux-clang/prey_gpu98 --scene=gravity_lab  # wall walking, sideways and endless falls
     ./build/linux-clang/prey_gpu98 --help
 
 WASD moves, the mouse looks, Space jumps, left mouse fires, F1 toggles dithering, Esc quits.

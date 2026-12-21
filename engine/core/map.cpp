@@ -49,6 +49,16 @@ bool inside(const Box& outer, V3 p) {
   return true;
 }
 
+// The index of the world axis v points along, or -1 if it is not +-1 on one axis.
+int worldAxis(V3 v) {
+  for (int i = 0; i < 3; ++i) {
+    V3 unit;
+    unit[i] = v[i] < 0 ? -1.0f : 1.0f;
+    if (length(v - unit) < 1e-4f) return i;
+  }
+  return -1;
+}
+
 Portal readPortal(LineReader& r, const Map& map, int from, int to, std::string name) {
   Portal p;
   p.name = std::move(name);
@@ -62,22 +72,29 @@ Portal readPortal(LineReader& r, const Map& map, int from, int to, std::string n
   if (p.half <= 0) r.fail("portal size must be positive");
   r.done();
 
-  // Player gravity is always -Z, so only upright wall portals are supported.
-  if (length(p.frame.up - V3{0, 0, 1}) > 1e-4f) r.fail("portal up must be 0 0 1 (wall portals only)");
+  // Axis-aligned frames keep the player's box axis-aligned through any portal.
+  int rightAxis = worldAxis(p.frame.right), upAxis = worldAxis(p.frame.up);
+  if (rightAxis < 0 || upAxis < 0 || rightAxis == upAxis)
+    r.fail("portal right and up must be perpendicular unit axes");
   p.frame.normal = cross(p.frame.right, p.frame.up);
-  p.axis = std::abs(p.frame.normal.x) > 0.5f ? 0 : 1;
+  p.axis = 3 - rightAxis - upAxis;
   float n = p.frame.normal[p.axis];
-  if (std::abs(std::abs(n) - 1) > 1e-4f || std::abs(p.frame.normal[1 - p.axis]) > 1e-4f)
-    r.fail("portal right must be a unit horizontal axis");
   p.maxSide = n > 0;
 
   const Box& room = map.sectors[from].box;
   float face = p.maxSide ? room.max[p.axis] : room.min[p.axis];
   if (std::abs(face - p.frame.center[p.axis]) > 1e-3f)
-    r.fail("portal must lie on the wall its normal (right x up) points out of");
+    r.fail("portal must lie on the face its normal (right x up) points out of");
   V3 extent = (p.frame.right + p.frame.up) * p.half;
   if (!inside(room, p.frame.center + extent) || !inside(room, p.frame.center - extent))
-    r.fail("portal aperture extends past the wall");
+    r.fail("portal aperture extends past the face");
+  for (const Portal& q : map.portals) {
+    if (q.from != from || q.axis != p.axis || q.maxSide != p.maxSide) continue;
+    V3 d = p.frame.center - q.frame.center;
+    float reach = p.half + q.half - 1e-3f;
+    if (std::abs(d.x) < reach && std::abs(d.y) < reach && std::abs(d.z) < reach)
+      r.fail("portal overlaps portal " + q.name);
+  }
   return p;
 }
 

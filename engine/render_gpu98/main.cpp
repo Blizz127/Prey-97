@@ -17,7 +17,8 @@
 namespace {
 
 const char* kUsage = R"(usage: prey_gpu98 [options]
-  --scene=NAME        map from game/maps (e3_97, ch01_earth_opening, portal_lab)
+  --scene=NAME        map from game/maps (e3_97, ch01_earth_opening, portal_lab,
+                      gravity_lab)
   --map=FILE          load a .p98map file directly
   --check             validate the map and exit; needs no GPU
   --portal-depth=N    portal and mirror recursion limit, 0-8 (default 3)
@@ -26,12 +27,13 @@ const char* kUsage = R"(usage: prey_gpu98 [options]
   --capture=FILE.bmp  render one frame offscreen and exit
     --size=WxH        capture size (default 1280x720)
     --pose=SECTOR,X,Y,Z,YAW,PITCH   eye position in metres, angles in degrees
+    --push=X,Y,Z      then move the player that far, through any portal
     --walk=SECONDS    simulate holding forward before the capture
 controls: WASD move, mouse look, space jump, left mouse fire, F1 dither, Esc quit
 )";
 
 struct Options {
-  std::string scene{"e3_97"}, map, capture, pose;
+  std::string scene{"e3_97"}, map, capture, pose, push;
   bool check{}, dither{};
   int portalDepth{3}, internalHeight{0}, width{1280}, height{720};
   float walk{};
@@ -60,6 +62,7 @@ Options parseArgs(int argc, char** argv) {
     else if (a == "--dither16") o.dither = true;
     else if (a == "--capture") o.capture = value;
     else if (a == "--pose") o.pose = value;
+    else if (a == "--push") o.push = value;
     else if (a == "--walk") o.walk = float(integer(value, 0, 600, "--walk"));
     else if (a == "--portal-depth") o.portalDepth = integer(value, 0, 8, "--portal-depth");
     else if (a == "--internal-height") o.internalHeight = integer(value, 16, 8192, "--internal-height");
@@ -99,7 +102,7 @@ std::string scenePath(const std::string& scene, const char* argv0) {
   int s = world.map.findSector(sector);
   if (s < 0) throw std::runtime_error("--pose: unknown sector " + sector);
   world.player.sector = s;
-  world.player.feet = prey::V3{v[0], v[1], v[2] - prey::kEyeHeight};
+  world.player.eye = {v[0], v[1], v[2]};
   world.player.yaw = v[3] * 0.01745329252f;
   world.player.pitch = v[4] * 0.01745329252f;
 }
@@ -183,6 +186,13 @@ int main(int argc, char** argv) {
     if (o.check) return 0;
 #ifdef PREY_HAS_SDL3
     if (!o.pose.empty()) applyPose(world, o.pose);
+    if (!o.push.empty()) {
+      std::istringstream in(o.push);
+      prey::V3 d;
+      char c1, c2;
+      if (!(in >> d.x >> c1 >> d.y >> c2 >> d.z)) throw std::runtime_error("--push needs X,Y,Z");
+      world.push(d);
+    }
     for (int i = 0; i < int(o.walk * 60); ++i) world.step(1 / 60.f, {1, 0, false});
     printEvents(world);
     prey::RenderOptions render;

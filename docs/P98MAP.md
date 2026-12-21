@@ -14,7 +14,19 @@
 | `destructible_wall` | sector, name, min xyz, max xyz. Takes three hits |
 | `creature` | sector, position xyz, patrol radius |
 
-`right` x `up` must point out of the room, through the portal. Every portal needs a return portal of the same size. The nth portal X to Y links to the nth portal Y to X; portals from a sector to itself link in consecutive pairs.
+`right` and `up` must each point along a world axis, and `right` x `up` must point out of the room, through the portal. Any wall, floor or ceiling works; apertures on one face may not overlap. Every portal needs a return portal of the same size. The nth portal X to Y links to the nth portal Y to X; portals from a sector to itself link in consecutive pairs.
+
+## Gravity
+
+[reconstructed] Gravity belongs to the player, starts as -Z and is rotated by every portal crossed. The view therefore never jumps, and a level designer turns gravity by choosing the two apertures. The `up` of one side becomes the `up` of the other, so:
+
+- A wall portal linked to a floor portal puts the player on the wall next to that floor. Place the floor portal against the wall that lies opposite its `up`, or the player will drop the remaining distance.
+- A floor portal linked to a wall portal makes the player fall sideways across the room.
+- A floor portal linked to a ceiling portal with the same `up` keeps gravity unchanged.
+
+The same portal pair in reverse undoes the turn. How the 1997-98 engine handled this is not documented in our notes, so this rule is our design choice.
+
+`gravity_lab` contains one of each.
 
 ## Interpretations to confirm
 
@@ -25,4 +37,4 @@ The first two maps predate this document, and two fields had no written meaning.
 
 ## Current limits
 
-Sectors are axis-aligned boxes and portals are upright wall squares. Floor and ceiling portals are rejected because they need player gravity that can change direction. Walls broken by the player do not leave debris, and triggers only log an event.
+Sectors are axis-aligned boxes and portals are axis-aligned squares. Creatures ignore portals and always use -Z as down. Walls broken by the player do not leave debris, and triggers only log an event.

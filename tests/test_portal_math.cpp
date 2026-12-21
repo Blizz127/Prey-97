@@ -31,7 +31,7 @@ int main() {
   CHECK_NEAR(transform(proj, {0, 0, 0.02f, 1}).z, 0, 1e-5);
   V4 far = transform(proj, {0, 0, 200, 1});
   CHECK_NEAR(far.z / far.w, 1, 1e-5);
-  V4 right = transform(proj * viewMatrix({0, 0, 0}, 0, 0), {5, -1, 0, 1});
+  V4 right = transform(proj * viewMatrix({0, 0, 0}, {1, 0, 0}, {0, -1, 0}), {5, -1, 0, 1});
   CHECK(right.x > 0 && right.w > 0);
 
   // Oblique clipping: zero on the plane, negative behind it, at most w beyond.

@@ -412,8 +412,8 @@ void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const 
   projection_ = projection(kFovY, float(width) / float(height), kNear, kFar);
   View view;
   view.sector = world.player.sector;
-  view.eye = world.player.eye();
-  view.view = viewMatrix(view.eye, world.player.yaw, world.player.pitch);
+  view.eye = world.player.eye;
+  view.view = viewMatrix(view.eye, world.player.forward(), world.player.right());
   view.viewProj = projection_ * view.view;
   drawView(world, view);
   SDL_EndGPURenderPass(pass_);

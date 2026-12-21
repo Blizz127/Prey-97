@@ -157,9 +157,15 @@ SceneGeometry buildScene(const Map& map) {
     r.count = uint32_t(g.vertices.size()) - r.first;
     return r;
   };
+  auto holesIn = [&](int s, int axis, bool maxSide) {
+    std::vector<const Portal*> holes;
+    for (const Portal& p : map.portals)
+      if (p.from == s && p.axis == axis && p.maxSide == maxSide) holes.push_back(&p);
+    return holes;
+  };
   auto floorOf = [&](int s) {
     Theme t = themeOf(map.sectors[s].theme);
-    face(g.vertices, map, s, map.sectors[s].box, 2, false, {0, 0, 1}, t.floor, kFloor, t.trim, {});
+    face(g.vertices, map, s, map.sectors[s].box, 2, false, {0, 0, 1}, t.floor, kFloor, t.trim, holesIn(s, 2, false));
   };
   for (int s = 0; s < int(map.sectors.size()); ++s) {
     const Sector& sector = map.sectors[s];
@@ -168,14 +174,11 @@ SceneGeometry buildScene(const Map& map) {
     g.rooms.push_back(record([&] {
       for (int axis = 0; axis < 2; ++axis)
         for (bool maxSide : {false, true}) {
-          std::vector<const Portal*> holes;
-          for (const Portal& p : map.portals)
-            if (p.from == s && p.axis == axis && p.maxSide == maxSide) holes.push_back(&p);
           V3 n;
           n[axis] = maxSide ? -1.0f : 1.0f;
-          face(g.vertices, map, s, sector.box, axis, maxSide, n, t.wall, t.wallLayer, t.trim, holes);
+          face(g.vertices, map, s, sector.box, axis, maxSide, n, t.wall, t.wallLayer, t.trim, holesIn(s, axis, maxSide));
         }
-      face(g.vertices, map, s, sector.box, 2, true, {0, 0, -1}, t.wall, kCeiling, t.trim, {});
+      face(g.vertices, map, s, sector.box, 2, true, {0, 0, -1}, t.wall, kCeiling, t.trim, holesIn(s, 2, true));
       if (!mirrored) floorOf(s);
     }));
   }

@@ -30,26 +30,50 @@ def changed(a, b, threshold=24):
     return sum(max(abs(p - q) for p, q in zip(m, n)) > threshold for m, n in zip(a, b)) / len(a)
 
 
+def jumped(a, b, threshold=24):
+    """Like changed(), but an edge that moved by one pixel does not count."""
+    def close(p, q):
+        return max(abs(m - n) for m, n in zip(p, q)) <= threshold
+
+    def moved(i):
+        x, y = i % W, i // W
+        return not any(close(a[i], b[v * W + u]) for v in range(max(y - 1, 0), min(y + 2, H))
+                       for u in range(max(x - 1, 0), min(x + 2, W)))
+    return sum(not close(a[i], b[i]) and moved(i) for i in range(len(a))) / len(a)
+
+
 def mean(img, x0, y0, x1, y1):
     px = [img[y * W + x] for y in range(y0, y1) for x in range(x0, x1)]
     return [sum(c) / len(px) for c in zip(*px)]
 
 
-# Crossing a portal must be invisible: 1 mm before and 1 mm after the plane give
-# the same picture, whichever way the player looks. (name, turn added by portal)
-E = 0.001
+# Crossing a portal must be invisible: just before and just after the plane give the
+# same picture, whichever way the player looks. The gap is tiny and the angles are odd
+# so that the wall around the aperture, seen edge-on, does not land on a pixel centre.
+E = 0.0001
 crossings = [
     ('e3_97', ('room_a', 10 - E, 4.3, 1.7), ('room_b', 12 + E, 4.3, 1.7), 0, 0),
     ('portal_lab', ('hall', 6.2, 6 - E, 1.7), ('vault', 20 + E, 3.8, 1.7), 90, -90),
     ('ch01_earth_opening', ('talon_opening', 14 - E, 6, 1.7), ('holding_chamber', 18 + E, 6, 1.7), 0, 0),
 ]
 for scene, before, after, facing, turn in crossings:
-    for yaw in (0, 50, -75, 180, 140):
+    for yaw in (0, 50, -73, 180, 143):
         for pitch in (0, -40):
             a = render(scene, (*before, facing + yaw, pitch), '--portal-depth=5')
             b = render(scene, (*after, facing + yaw + turn, pitch), '--portal-depth=5')
-            f = changed(a, b)
-            assert f < 0.005, f'{scene}: yaw {yaw} pitch {pitch}: {f:.2%} of pixels jump at the portal'
+            f = jumped(a, b)
+            assert f < 0.001, f'{scene}: yaw {yaw} pitch {pitch}: {f:.3%} of pixels jump at the portal'
+
+# The same through floors and ceilings, using the engine's own crossing code: the
+# view must not jump even though gravity turns. (start, step through)
+for start, step in ((('lobby', 3, 8, E), (0, 0, -2 * E)), (('lobby', 10 - E, 5, 1.7), (2 * E, 0, 0)),
+                    (('shaft', 44, 4, E), (0, 0, -2 * E)), (('shaft', 44, 4, 8 - E), (0, 0, 2 * E))):
+    for yaw in (0, 65, 200):
+        for pitch in (-85, -30, 40):
+            a = render('gravity_lab', (*start, yaw, pitch), '--portal-depth=5')
+            b = render('gravity_lab', (*start, yaw, pitch), '--portal-depth=5', '--push=' + ','.join(map(str, step)))
+            f = jumped(a, b)
+            assert f < 0.001, f'{start}: yaw {yaw} pitch {pitch}: {f:.3%} of pixels jump at the portal'
 
 # The Green Room portal shows the red room, and nothing when recursion is off.
 pose = ('room_a', 7, 4, 1.7, 0, -10)

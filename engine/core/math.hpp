@@ -65,10 +65,9 @@ inline V3 forwardFrom(float yaw, float pitch) {
   return {std::cos(yaw) * std::cos(pitch), std::sin(yaw) * std::cos(pitch), std::sin(pitch)};
 }
 
-inline M4 viewMatrix(V3 eye, float yaw, float pitch) {
-  V3 f = forwardFrom(yaw, pitch);
-  V3 r{std::sin(yaw), -std::cos(yaw), 0};
-  V3 u = cross(r, f);
+// `forward` and `right` must be unit length and perpendicular.
+inline M4 viewMatrix(V3 eye, V3 forward, V3 right) {
+  V3 f = forward, r = right, u = cross(r, f);
   M4 v;
   V3 axes[3] = {r, u, f};
   for (int i = 0; i < 3; ++i) {

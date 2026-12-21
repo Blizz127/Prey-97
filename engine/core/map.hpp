@@ -26,7 +26,7 @@ struct Portal {
   int from{}, to{}, link{-1};
   PortalFrame frame;
   float half{1};
-  int axis{};        // world axis of the normal: 0=x, 1=y
+  int axis{};        // world axis of the normal: 0=x, 1=y, 2=z
   bool maxSide{};    // on the sector's max face for that axis
   M4 through;        // this room -> linked room
 };
