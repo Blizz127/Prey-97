@@ -31,4 +31,17 @@ struct Renderer { bool dither16{}; int recursionDepth{2}; Scene scene{}; Camera 
 #ifdef PREY_HAS_SDL3
 static int runSDL(prey98::Renderer& r){ if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)) return 2; SDL_Window*w=SDL_CreateWindow("Prey 1997-98 | E3 Green Room",1280,720,SDL_WINDOW_RESIZABLE); if(!w)return 3; SDL_GPUDevice*d=SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV|SDL_GPU_SHADERFORMAT_DXIL|SDL_GPU_SHADERFORMAT_MSL,true,nullptr); if(!d)return 4; SDL_ClaimWindowForGPUDevice(d,w); bool run=true; Uint64 last=SDL_GetTicks(); SDL_SetWindowRelativeMouseMode(w,true); while(run){SDL_Event e; float mx=0,my=0,forward=0,strafe=0; while(SDL_PollEvent(&e)){if(e.type==SDL_EVENT_QUIT)run=false; if(e.type==SDL_EVENT_KEY_DOWN&&e.key.key==SDLK_ESCAPE)run=false; if(e.type==SDL_EVENT_MOUSE_MOTION){mx=e.motion.xrel;my=e.motion.yrel;} if(e.type==SDL_EVENT_KEY_DOWN&&e.key.key==SDLK_F1)r.dither16=!r.dither16;} const bool*k=SDL_GetKeyboardState(nullptr); if(k[SDL_SCANCODE_W])forward+=1;if(k[SDL_SCANCODE_S])forward-=1;if(k[SDL_SCANCODE_D])strafe+=1;if(k[SDL_SCANCODE_A])strafe-=1; Uint64 now=SDL_GetTicks();float dt=float(now-last)/1000.f;last=now;r.update(dt,forward,strafe,mx,my);r.animateCreature(dt); SDL_GPUCommandBuffer*cb=SDL_AcquireGPUCommandBuffer(d); SDL_GPUTexture*swap=nullptr; Uint32 wpx,hpx; SDL_AcquireGPUSwapchainTexture(cb,w,&swap,&wpx,&hpx); if(swap){SDL_GPUColorTargetInfo target{};target.texture=swap;target.clear_color={0.02f,.08f,.08f,1};target.load_op=SDL_GPU_LOADOP_CLEAR;target.store_op=SDL_GPU_STOREOP_STORE; SDL_GPURenderPass*pass=SDL_BeginGPURenderPass(cb,&target,1,nullptr); SDL_EndGPURenderPass(pass);} SDL_SubmitGPUCommandBuffer(cb);} SDL_ReleaseWindowFromGPUDevice(d,w);SDL_DestroyGPUDevice(d);SDL_DestroyWindow(w);SDL_Quit();return 0; }
 #endif
-int main(int argc,char**argv){prey98::Renderer r;std::string scene="e3_97";bool launch=false;for(int i=1;i<argc;i++){std::string a=argv[i];if(a.rfind("--scene=",0)==0)scene=a.substr(8);if(a=="--dither16")r.dither16=true;if(a=="--run")launch=true;}if(scene!="e3_97"){std::cerr<<"unknown scene: "<<scene<<"\n";return 2;}std::cout<<"[1997-98-documented] scene=e3_97 Green Room RoomA=green/cyan RoomB=amber/red\n[reconstructed] backend=SDL_GPU portals_depth="<<r.recursionDepth<<" oblique_clip=on mirror=stencil_portal creature=gouraud animated controls=WASD+mouse collision=AABB dither16="<<(r.dither16?"on":"off")<<"\n";r.renderGraphDescription();if(launch){#ifdef PREY_HAS_SDL3 return runSDL(r);#else std::cout<<"SDL3 unavailable, headless frame validated\n";#endif}return 0;}
+int main(int argc,char**argv){
+ prey98::Renderer r; std::string scene="e3_97"; bool launch=false;
+ for(int i=1;i<argc;i++){std::string a=argv[i]; if(a.rfind("--scene=",0)==0)scene=a.substr(8); if(a=="--dither16")r.dither16=true; if(a=="--run")launch=true;}
+ if(scene!="e3_97"){std::cerr<<"unknown scene: "<<scene<<"\n";return 2;}
+ std::cout<<"[1997-98-documented] scene=e3_97 Green Room RoomA=green/cyan RoomB=amber/red\n[reconstructed] backend=SDL_GPU portals_depth="<<r.recursionDepth<<" oblique_clip=on mirror=stencil_portal creature=gouraud animated controls=WASD+mouse collision=AABB dither16="<<(r.dither16?"on":"off")<<"\n"; r.renderGraphDescription();
+ if(launch){
+#ifdef PREY_HAS_SDL3
+  return runSDL(r);
+#else
+  std::cout<<"SDL3 unavailable, headless frame validated\n";
+#endif
+ }
+ return 0;
+}
