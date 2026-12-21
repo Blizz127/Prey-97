@@ -38,23 +38,33 @@ std::vector<V3> clipPolygon(const std::vector<V3>& polygon, V3 n, float d) {
 Solid makeSolid(std::vector<Plane> faces) {
   Solid s;
   s.faces = std::move(faces);
-  s.bounds = {{kHuge, kHuge, kHuge}, {-kHuge, -kHuge, -kHuge}};
-  for (size_t f = 0; f < s.faces.size(); ++f) {
-    const Plane& p = s.faces[f];
-    V3 u = normalize(cross(std::abs(p.n.z) > 0.7f ? V3{1, 0, 0} : V3{0, 0, 1}, p.n)), v = cross(p.n, u);
-    V3 c = p.n * p.d;
-    float r = kHuge * 2;
-    std::vector<V3> poly{c - u * r - v * r, c + u * r - v * r, c + u * r + v * r, c - u * r + v * r};
-    for (size_t g = 0; g < s.faces.size() && !poly.empty(); ++g)
-      if (g != f) poly = clipPolygon(poly, s.faces[g].n, s.faces[g].d);
-    if (poly.size() < 3) throw std::runtime_error("brush is not convex, or has a redundant plane");
-    for (V3 q : poly)
-      for (int i = 0; i < 3; ++i) {
-        if (std::abs(q[i]) > kHuge) throw std::runtime_error("brush is not closed");
-        s.bounds.min[i] = std::min(s.bounds.min[i], q[i]);
-        s.bounds.max[i] = std::max(s.bounds.max[i], q[i]);
-      }
-    s.polygons.push_back(std::move(poly));
+  // Float precision is relative to the size of the numbers involved. The first
+  // pass clips huge polygons to find the rough extent, the second starts from
+  // polygons just larger than the solid, which makes the corners accurate.
+  V3 middle;
+  float reach = kHuge * 2;
+  for (int pass = 0; pass < 2; ++pass) {
+    s.polygons.clear();
+    s.bounds = {{kHuge, kHuge, kHuge}, {-kHuge, -kHuge, -kHuge}};
+    for (size_t f = 0; f < s.faces.size(); ++f) {
+      const Plane& p = s.faces[f];
+      V3 u = normalize(cross(std::abs(p.n.z) > 0.7f ? V3{1, 0, 0} : V3{0, 0, 1}, p.n)), v = cross(p.n, u);
+      V3 c = middle + p.n * (p.d - dot(p.n, middle));
+      std::vector<V3> poly{c - u * reach - v * reach, c + u * reach - v * reach, c + u * reach + v * reach,
+                           c - u * reach + v * reach};
+      for (size_t g = 0; g < s.faces.size() && !poly.empty(); ++g)
+        if (g != f) poly = clipPolygon(poly, s.faces[g].n, s.faces[g].d);
+      if (poly.size() < 3) throw std::runtime_error("brush is not convex, or has a redundant plane");
+      for (V3 q : poly)
+        for (int i = 0; i < 3; ++i) {
+          if (std::abs(q[i]) > kHuge) throw std::runtime_error("brush is not closed");
+          s.bounds.min[i] = std::min(s.bounds.min[i], q[i]);
+          s.bounds.max[i] = std::max(s.bounds.max[i], q[i]);
+        }
+      s.polygons.push_back(std::move(poly));
+    }
+    middle = (s.bounds.min + s.bounds.max) * 0.5f;
+    reach = length(s.bounds.max - s.bounds.min) + 1;
   }
   if (s.faces.size() < 4) throw std::runtime_error("brush needs at least four planes");
 
