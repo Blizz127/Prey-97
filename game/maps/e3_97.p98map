@@ -1,0 +1,11 @@
+# [1997-98-documented] E3 Green Room test scene
+version 1
+sector room_a green 0 0 0 10 10 4
+sector room_b amber 12 0 0 22 10 6
+portal a room_a room_b 10 4 1 0 1 0 0 0 1 0 2
+portal b room_b room_a 12 4 1 0 -1 0 0 0 1 0 2
+mirror_floor room_a 0 0 0 10 10 0.35
+light room_a 4 4 3 0 1 1 6
+light room_b 16 4 4 1 0.2 0.05 8
+spawn room_a 2 2 1.7
+trigger abduction room_a 7 2 0 9 8 3

@@ -1,0 +1,13 @@
+# [1997-98-documented] Chapter 1 opening greybox, grounded in DESIGN_BIBLE_1998
+version 1
+sector talon_opening blue 0 0 0 14 14 4
+sector holding_chamber alien 18 0 0 30 12 5
+portal live_exit talon_opening holding_chamber 14 6 1 0 1 0 0 0 1 0 2
+portal return_exit holding_chamber talon_opening 18 6 1 0 -1 0 0 0 1 0 2
+spawn talon_opening 3 3 1.7
+trigger abduction talon_opening 10 10 0 13 13 3
+trigger first_alien_holding talon_opening 12 2 0 14 8 3
+destructible_wall holding_chamber bulkhead 23 0 0 24 12 4
+mirror_floor holding_chamber 18 0 0 30 12 0.25
+light talon_opening 6 6 3 0.2 0.45 1 5
+light holding_chamber 24 6 3 1 0.15 0.05 7
