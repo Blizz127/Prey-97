@@ -10,6 +10,7 @@
 #include <vector>
 #include <map>
 #include <cstring>
+#include <cstdint>
 
 struct V{double x{},y{},z{};}; struct Poly{std::vector<int> v; std::string tex; double tu=0,tv=0; V to{};}; struct Tex{int w=0,h=0; std::vector<unsigned char> px;};
 struct Bsp { V camera,normal; double angle{}; std::vector<double>x,y,z; std::vector<Poly> polys; };
