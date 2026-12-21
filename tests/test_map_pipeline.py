@@ -1,24 +1,93 @@
-"""Every shipped map must load in the engine, directly and after map2portal."""
+"""Shipped maps load in the engine; .map sources convert to exactly the shipped files."""
 import subprocess, sys, tempfile
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 exe = sys.argv[1]
-check = lambda p: subprocess.run([exe, '--check', f'--map={p}'], capture_output=True, text=True)
+tool = root / 'tools/map2portal/map2portal.py'
+tmp = tempfile.TemporaryDirectory()
+work = Path(tmp.name)
+
+
+def check(path):
+    return subprocess.run([exe, '--check', f'--map={path}'], capture_output=True, text=True)
+
+
+def convert(text):
+    (work / 'in.map').write_text(text)
+    r = subprocess.run([sys.executable, str(tool), str(work / 'in.map'), str(work / 'out.p98map')],
+                       capture_output=True, text=True)
+    return r, (work / 'out.p98map').read_text() if r.returncode == 0 else ''
+
 
 maps = sorted((root / 'game/maps').glob('*.p98map'))
-assert len(maps) >= 3
-with tempfile.TemporaryDirectory() as d:
-    for m in maps:
-        direct = check(m)
-        assert direct.returncode == 0, direct.stderr
-        out = Path(d) / m.name
-        subprocess.run([sys.executable, str(root / 'tools/map2portal/map2portal.py'), str(m), str(out)], check=True)
-        converted = check(out)
-        assert converted.returncode == 0, converted.stderr
-        assert converted.stdout.split(': ', 1)[1] == direct.stdout.split(': ', 1)[1]
-    bad = Path(d) / 'bad.p98map'
-    bad.write_text('version 1\nsector a green 0 0 0 1 1\n')
-    result = check(bad)
-    assert result.returncode == 1 and 'bad.p98map:2:' in result.stderr
+assert len(maps) >= 5
+for m in maps:
+    r = check(m)
+    assert r.returncode == 0, r.stderr
+sources = sorted((root / 'game/maps/src').glob('*.map'))
+assert sources
+for s in sources:
+    r, text = convert(s.read_text())
+    assert r.returncode == 0, r.stderr
+    assert text == (root / 'game/maps' / f'{s.stem}.p98map').read_text(), f'{s.name} was edited: run map2portal again'
+
+(work / 'bad.p98map').write_text('version 1\nsector a green 0 0 0 1 1\n')
+r = check(work / 'bad.p98map')
+assert r.returncode == 1 and 'bad.p98map:2:' in r.stderr
+
+
+# Standard-format brush, with the point order TrenchBroom itself writes.
+def box(x0, y0, z0, x1, y1, z1, t='x'):
+    return f'''{{
+( {x0} {y0} {z0} ) ( {x0} {y0+1} {z0} ) ( {x0} {y0} {z0+1} ) {t} 0 0 0 1 1
+( {x0} {y0} {z0} ) ( {x0} {y0} {z0+1} ) ( {x0+1} {y0} {z0} ) {t} 0 0 0 1 1
+( {x0} {y0} {z0} ) ( {x0+1} {y0} {z0} ) ( {x0} {y0+1} {z0} ) {t} 0 0 0 1 1
+( {x1} {y1} {z1} ) ( {x1} {y1+1} {z1} ) ( {x1+1} {y1} {z1} ) {t} 0 0 0 1 1
+( {x1} {y1} {z1} ) ( {x1+1} {y1} {z1} ) ( {x1} {y1} {z1+1} ) {t} 0 0 0 1 1
+( {x1} {y1} {z1} ) ( {x1} {y1} {z1+1} ) ( {x1} {y1+1} {z1} ) {t} 0 0 0 1 1
+}}
+'''
+
+
+def entity(cls, brush='', **keys):
+    return '{\n' + ''.join(f'"{k}" "{v}"\n' for k, v in {'classname': cls, **keys}.items()) + brush + '}\n'
+
+
+start = entity('info_player_start', origin='64 64 24', angle=90)
+rooms = entity('prey_sector', box(0, 0, 0, 320, 320, 128), targetname='a') + \
+    entity('prey_sector', box(640, 0, 0, 960, 320, 128), targetname='b')
+base = '// Game: PreyTech 98\n// Format: Standard\n' + entity('worldspawn', box(128, 128, 0, 160, 160, 64, 'prey/crate')) + rooms + start
+r, text = convert(base)
+assert r.returncode == 0, r.stderr
+assert 'sector a blue 0 0 0 10 10 4' in text and 'spawn a 2 2 1.7 90' in text
+assert '-1 0 0 -4 crate' in text and '1 0 0 5 crate' in text
+assert check(work / 'out.p98map').returncode == 0, check(work / 'out.p98map').stderr
+
+# Portals on every kind of face are accepted by the engine as written.
+slabs = {'east': (304, 32, 0, 320, 96, 64), 'west': (0, 200, 0, 16, 264, 64), 'north': (200, 304, 0, 264, 320, 64),
+         'south': (200, 0, 0, 264, 16, 64), 'floor': (200, 200, 0, 264, 264, 8), 'ceiling': (200, 200, 120, 264, 264, 128)}
+for name, s in slabs.items():
+    vertical = name in ('floor', 'ceiling')
+    for angle, down in {0: '-1 0 0', 90: '0 -1 0', 180: '1 0 0', 270: '0 1 0'}.items():
+        # p is an ordinary doorway in room a. q is the slab under test, in room b. A doorway
+        # leading to b's floor or ceiling needs b's gravity to point along that surface.
+        room = base.replace('"targetname" "b"', f'"targetname" "b"\n"gravity" "{down}"') if vertical else base
+        q = (s[0] + 640, s[1], s[2], s[3] + 640, s[4], s[5])
+        r, text = convert(room + entity('prey_portal', box(304, 32, 0, 320, 96, 64), targetname='p', target='q')
+                          + entity('prey_portal', box(*q), targetname='q', target='p', angle=angle))
+        assert r.returncode == 0, (name, r.stderr)
+        engine = check(work / 'out.p98map')
+        assert engine.returncode == 0 and '2 portals' in engine.stdout, (name, angle, engine.stderr)
+
+for extra, message in (
+        (entity('monster_ogre'), 'unknown entity class'),
+        (start, 'exactly one info_player_start'),
+        (entity('light', origin='5000 0 0'), 'not inside any prey_sector'),
+        (entity('light', origin='5 x 0'), 'needs 3 number'),
+        (entity('prey_portal', box(304, 32, 0, 320, 96, 64), targetname='p', target='nope'), 'not another prey_portal'),
+        (entity('prey_sector', box(0, 0, 0, 9, 9, 9), theme='pink'), 'unknown theme'),
+        ('{\n"classname" "light"\n', 'ends inside an entity')):
+    r, _ = convert(base + extra)
+    assert r.returncode == 1 and message in r.stderr and 'Traceback' not in r.stderr, (message, r.stderr)
 print('map pipeline: PASS')

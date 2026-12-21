@@ -18,15 +18,17 @@
 
 ## Gravity
 
-[reconstructed] Gravity belongs to the player, starts as -Z and is rotated by every portal crossed. The view therefore never jumps, and a level designer turns gravity by choosing the two apertures. The `up` of one side becomes the `up` of the other, so:
+`gravity <sector> <x y z>` sets the direction things fall in a room, along one world axis. Rooms without it use `0 0 -1`. The spawn room must be ordinary.
 
-- A wall portal linked to a floor portal puts the player on the wall next to that floor. Place the floor portal against the wall that lies opposite its `up`, or the player will drop the remaining distance.
-- A floor portal linked to a wall portal makes the player fall sideways across the room.
-- A floor portal linked to a ceiling portal with the same `up` keeps gravity unchanged.
+A portal turns the view, so it also turns "down". The loader rejects a portal whose turn does not end at the next room's gravity. Per-room gravity is documented; this rule is our choice (see [EVIDENCE.md](EVIDENCE.md)).
 
-The same portal pair in reverse undoes the turn. How the 1997-98 engine handled this is not documented in our notes, so this rule is our design choice.
+`gravity_lab` has a doorway into a sideways room, a hole you fall through sideways, and an endless fall.
 
-`gravity_lab` contains one of each.
+## Brushes
+
+`brush <sector>` is followed by one or more groups of `nx ny nz distance material`: a plane whose normal points out of the solid. The planes must enclose a convex shape. Materials are `panel`, `floor`, `ceiling`, `organic`, `crate`, `trim`, or `auto` to follow the sector's theme. Brushes cast shadows, stop players and shots, and are clipped to the sector box when drawn.
+
+Write these with TrenchBroom, not by hand: see [tools/trenchbroom/README.md](../tools/trenchbroom/README.md).
 
 ## Interpretations to confirm
 
@@ -37,4 +39,4 @@ The first two maps predate this document, and two fields had no written meaning.
 
 ## Current limits
 
-Sectors are axis-aligned boxes and portals are axis-aligned squares. Creatures ignore portals and always use -Z as down. Walls broken by the player do not leave debris, and triggers only log an event.
+Sectors are axis-aligned boxes that brushes fill in, and portals are axis-aligned squares on the box. Creatures ignore portals and brushes and always use -Z as down. Walls broken by the player do not leave debris, and triggers only log an event.

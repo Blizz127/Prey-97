@@ -2,7 +2,7 @@
 
 Clean-room, native reimplementation. The protected prototype is never copied into Git.
 
-- `prey_gpu98` is the 1998-style runtime: walkable rooms, seamless recursive portals on walls, floors and ceilings, gravity that turns with the player, mirror floors, vertex lighting, fog and optional RGB565 dithering. Textures and the creature are original procedural stand-ins, not recovered assets.
+- `prey_gpu98` is the 1998-style runtime: brush levels with ramps and stairs, seamless recursive portals on walls, floors and ceilings, per-room gravity, mirror floors, shadowed vertex lighting, fog and 16-bit dithered output. Textures and the creature are original procedural stand-ins, not recovered assets.
 - `prey_soft95` is the compatibility loader for the 1995 prototype: `prey_soft95 --asset-root=/path/to/assets/1995_original --output=frame.ppm`.
 
 ## Build and run
@@ -13,10 +13,11 @@ Needs CMake 3.24, Ninja, a C++20 compiler and SDL3 3.2 or newer. Add `-DPREY_FET
     cmake --build --preset linux-clang
     ./build/linux-clang/prey_gpu98                      # E3 Green Room
     ./build/linux-clang/prey_gpu98 --scene=portal_lab   # recursion and turning portals
-    ./build/linux-clang/prey_gpu98 --scene=gravity_lab  # wall walking, sideways and endless falls
+    ./build/linux-clang/prey_gpu98 --scene=gravity_lab  # rooms with different gravity
+    ./build/linux-clang/prey_gpu98 --scene=service_deck # built from a TrenchBroom map
     ./build/linux-clang/prey_gpu98 --help
 
-WASD moves, the mouse looks, Space jumps, left mouse fires, F1 toggles dithering, Esc quits.
+WASD runs, Shift sprints (you cannot fire), Alt walks, the mouse looks, Space jumps, left mouse fires, F1 toggles dithering, Esc quits.
 
 ## Test
 
@@ -34,4 +35,4 @@ After editing a shader, run `tools/compile_shaders.py`.
 | Windows | Should run through Vulkan, untested. No D3D12: DXIL shaders are not built yet |
 | macOS, Metal | Shaders are translated but have never been compiled or run |
 
-Map format: [docs/P98MAP.md](docs/P98MAP.md). Research notes stay in the originating archive's `outputs/` directory and are summarized in `docs/`.
+What is known about the original, and how closely we follow it: [docs/EVIDENCE.md](docs/EVIDENCE.md). Making levels: [tools/trenchbroom/README.md](tools/trenchbroom/README.md). Map format: [docs/P98MAP.md](docs/P98MAP.md). Research notes stay in the originating archive's `outputs/` directory and are summarized in `docs/`.

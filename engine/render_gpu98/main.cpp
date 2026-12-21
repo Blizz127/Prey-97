@@ -23,18 +23,19 @@ const char* kUsage = R"(usage: prey_gpu98 [options]
   --check             validate the map and exit; needs no GPU
   --portal-depth=N    portal and mirror recursion limit, 0-8 (default 3)
   --internal-height=N render at N lines and upscale, e.g. 480
-  --dither16          RGB565 output with 4x4 Bayer dithering
+  --no-dither16       full colour instead of 16-bit output with 4x4 Bayer dithering
   --capture=FILE.bmp  render one frame offscreen and exit
     --size=WxH        capture size (default 1280x720)
     --pose=SECTOR,X,Y,Z,YAW,PITCH   eye position in metres, angles in degrees
     --push=X,Y,Z      then move the player that far, through any portal
     --walk=SECONDS    simulate holding forward before the capture
-controls: WASD move, mouse look, space jump, left mouse fire, F1 dither, Esc quit
+controls: WASD run, shift sprint (no firing), alt walk, mouse look, space jump,
+          left mouse fire, F1 dither, Esc quit
 )";
 
 struct Options {
   std::string scene{"e3_97"}, map, capture, pose, push;
-  bool check{}, dither{};
+  bool check{}, dither{true};
   int portalDepth{3}, internalHeight{0}, width{1280}, height{720};
   float walk{};
 };
@@ -60,6 +61,7 @@ Options parseArgs(int argc, char** argv) {
     else if (a == "--map") o.map = value;
     else if (a == "--check") o.check = true;
     else if (a == "--dither16") o.dither = true;
+    else if (a == "--no-dither16") o.dither = false;
     else if (a == "--capture") o.capture = value;
     else if (a == "--pose") o.pose = value;
     else if (a == "--push") o.push = value;
@@ -162,6 +164,8 @@ int play(prey::World& world, prey::RenderOptions render) {
     input.forward = float(k[SDL_SCANCODE_W]) - float(k[SDL_SCANCODE_S]);
     input.strafe = float(k[SDL_SCANCODE_D]) - float(k[SDL_SCANCODE_A]);
     input.jump = k[SDL_SCANCODE_SPACE];
+    input.sprint = k[SDL_SCANCODE_LSHIFT];
+    input.walk = k[SDL_SCANCODE_LALT];
     Uint64 now = SDL_GetTicksNS();
     world.step(float(double(now - last) * 1e-9), input);
     last = now;

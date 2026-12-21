@@ -16,7 +16,7 @@ if(NOT SDL3_FOUND AND PREY_FETCH_DEPS)
   FetchContent_MakeAvailable(SDL3)
 endif()
 
-add_library(prey_core STATIC engine/core/map.cpp engine/core/world.cpp)
+add_library(prey_core STATIC engine/core/brush.cpp engine/core/map.cpp engine/core/world.cpp)
 
 add_executable(prey_soft95 engine/render_soft95/main.cpp)
 

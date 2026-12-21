@@ -1,4 +1,4 @@
-# [1997-98-documented] Chapter 1 opening greybox, grounded in DESIGN_BIBLE_1998
+# [original placeholder] Trigger and breakable-wall test. Does not match the documented Chapter 1; see docs/EVIDENCE.md
 version 1
 sector talon_opening blue 0 0 0 14 14 4
 sector holding_chamber alien 18 0 0 30 12 5

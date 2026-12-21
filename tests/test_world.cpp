@@ -5,6 +5,15 @@
 #include "check.hpp"
 using namespace prey;
 
+// Timings in the geometry tests assume these speeds, not the game's own.
+struct QuickWorld : World {
+  explicit QuickWorld(Map m) : World(std::move(m)) {
+    movement.run = 4;
+    movement.gravity = 14;
+    movement.jumpHeight = 0.7557f;
+  }
+};
+
 static const std::string maps = PREY_MAP_DIR;
 static Map parse(const std::string& body) {
   std::istringstream in("version 1\n" + body);
@@ -47,11 +56,14 @@ static bool legal(const World& w) {
   for (int i = 0; i < 3; ++i) { b.min[i] += e; b.max[i] -= e; }
   for (size_t i = 0; i < w.map.walls.size(); ++i)
     if (w.wallHealth[i] > 0 && w.map.walls[i].sector == w.player.sector && overlaps(b, w.map.walls[i].box)) return false;
+  Box shape{w.player.body().min - w.player.eye, w.player.body().max - w.player.eye};
+  for (const Brush& brush : w.map.brushes)
+    if (brush.sector == w.player.sector && penetrates(brush.solid, shape, w.player.eye, e)) return false;
   return true;
 }
 
 static void testMaps() {
-  for (const char* n : {"/e3_97.p98map", "/ch01_earth_opening.p98map", "/portal_lab.p98map", "/gravity_lab.p98map"}) {
+  for (const char* n : {"/e3_97.p98map", "/ch01_earth_opening.p98map", "/portal_lab.p98map", "/gravity_lab.p98map", "/service_deck.p98map"}) {
     Map m = loadMap(maps + n);
     for (size_t i = 0; i < m.portals.size(); ++i) CHECK(m.portals[m.portals[i].link].link == int(i));
   }
@@ -72,7 +84,7 @@ static void testMaps() {
 }
 
 static void testMovement() {
-  World w(loadMap(maps + "/e3_97.p98map"));
+  QuickWorld w(loadMap(maps + "/e3_97.p98map"));
   V3 start = w.player.feet();
   run(w, 2, {});
   CHECK(length(w.player.feet() - start) < 1e-3f);  // idle means idle
@@ -99,7 +111,7 @@ static void testMovement() {
 }
 
 static void testPortals() {
-  World w(loadMap(maps + "/e3_97.p98map"));
+  QuickWorld w(loadMap(maps + "/e3_97.p98map"));
   place(w, "room_a", {8, 4.3f, 0}, 0);
   run(w, 2, {1, 0, false});
   CHECK(w.portalCrossings == 1 && saw(w, "portal a"));
@@ -121,7 +133,7 @@ static void testPortals() {
   CHECK_NEAR(w.player.feet().x, 9.95, 1e-3);
 
   // A right-angle portal turns position, view and velocity together.
-  World lab(loadMap(maps + "/portal_lab.p98map"));
+  QuickWorld lab(loadMap(maps + "/portal_lab.p98map"));
   place(lab, "hall", {6, 4, 0}, 1.5707963f);
   run(lab, 1, {1, 0, false});
   CHECK(lab.map.sectors[lab.player.sector].name == "vault");
@@ -138,8 +150,8 @@ static void testPortals() {
   // Random walks through every map never leave the rooms.
   unsigned seed = 1;
   auto rnd = [&] { seed = seed * 1664525u + 1013904223u; return float(seed >> 16) / 65535.f; };
-  for (const char* n : {"/e3_97.p98map", "/ch01_earth_opening.p98map", "/portal_lab.p98map", "/gravity_lab.p98map"}) {
-    World r(loadMap(maps + n));
+  for (const char* n : {"/e3_97.p98map", "/ch01_earth_opening.p98map", "/portal_lab.p98map", "/gravity_lab.p98map", "/service_deck.p98map"}) {
+    QuickWorld r(loadMap(maps + n));
     bool ok = true;
     int ups = 0;
     Input in;
@@ -152,14 +164,14 @@ static void testPortals() {
     }
     CHECK(ok);
     CHECK(r.portalCrossings > 0);
-    CHECK((ups != 1 << 4) == (n == std::string("/gravity_lab.p98map")));
+    CHECK((ups != 1 << 4) == (n == std::string("/gravity_lab.p98map") || n == std::string("/service_deck.p98map")));
   }
 }
 
 static bool near(V3 a, V3 b, float eps = 1e-3f) { return length(a - b) < eps; }
 
 static void testGravity() {
-  World w(loadMap(maps + "/gravity_lab.p98map"));
+  QuickWorld w(loadMap(maps + "/gravity_lab.p98map"));
   auto room = [&] { return w.map.sectors[w.player.sector].name; };
 
   // Walk through the lobby wall: out of the tower floor, standing on its wall.
@@ -207,14 +219,14 @@ static void testGravity() {
   CHECK(down.portalsCrossed == 16);
 
   // A room shallower than the player: they end up standing in the hole.
-  World shallow(parse("sector a green 0 0 0 10 10 4\nsector b blue 20 0 0 21 10 4\nspawn a 5 5 1.7\n"
+  QuickWorld shallow(parse("sector a green 0 0 0 10 10 4\nsector b blue 20 0 0 21 10 4\ngravity b 1 0 0\nspawn a 5 5 1.7\n"
                       "portal p a b 5 5 0 0 1 0 1 0 0 0 2\nportal q b a 20 5 1 0 -1 0 0 0 1 0 2\n"));
   run(shallow, 2, {});
   CHECK(shallow.portalCrossings == 0 && shallow.player.grounded);
   CHECK_NEAR(shallow.player.eye.z, kEyeHeight - 1, 1e-3);
 
   // Something solid just past a portal stops the body before the eye crosses.
-  World blocked(parse("sector a green 0 0 0 10 10 4\nsector b blue 20 0 0 30 10 4\nspawn a 5 5 1.7\n"
+  QuickWorld blocked(parse("sector a green 0 0 0 10 10 4\nsector b blue 20 0 0 30 10 4\nspawn a 5 5 1.7\n"
                       "portal p a b 10 5 1 0 1 0 0 0 1 0 2\nportal q b a 20 5 1 0 -1 0 0 0 1 0 2\n"
                       "destructible_wall b plug 20.2 3 0 21 7 3\n"));
   run(blocked, 3, {1, 0, false});
@@ -225,8 +237,148 @@ static void testGravity() {
   CHECK(blocked.portalCrossings == 1);
 }
 
+static void testBrushes() {
+  Solid cube = makeSolid(Box{{0, 0, 0}, {1, 1, 1}});
+  Hit h = sweep(cube, {{-.5f, -.5f, -.5f}, {.5f, .5f, .5f}}, {-2, .5f, .5f}, {4, 0, 0});
+  CHECK_NEAR(h.t, 1.5 / 4, 1e-5);
+  CHECK(near(h.normal, {-1, 0, 0}));
+  CHECK(sweep(cube, {}, {-2, 1.5f, .5f}, {4, 0, 0}).t == 1);
+  // A box corner meets a diamond's edge exactly, with no invisible border.
+  float q = 0.70710678f;
+  Solid diamond = makeSolid({{{q, q, 0}, q}, {{-q, q, 0}, q}, {{q, -q, 0}, q}, {{-q, -q, 0}, q}, {{0, 0, 1}, 1}, {{0, 0, -1}, 0}});
+  CHECK_NEAR(sweep(diamond, {{-.5f, -.5f, .2f}, {.5f, .5f, .4f}}, {-4, 0, 0}, {8, 0, 0}).t, 2.5 / 8, 1e-5);
+  CHECK_NEAR(diamond.bounds.max.x, 1, 1e-5);
+
+  // A long box passes a tetrahedron's slanted edge, which only an edge bevel allows.
+  float k = 0.57735027f;
+  Solid tetra = makeSolid({{{-1, 0, 0}, 0}, {{0, -1, 0}, 0}, {{0, 0, -1}, 0}, {{k, k, k}, k}});
+  Box rod{{-.1f, -3, -.1f}, {.1f, .5f, .1f}};
+  CHECK(sweep(tetra, rod, {3, 0, .9f}, {-2.1f, 0, 0}).t == 1);
+  CHECK_NEAR(sweep(tetra, rod, {3, 0, .9f}, {-3, 0, 0}).t, 2.7 / 3, 1e-4);
+
+  const std::string room = "sector a green 0 0 0 20 10 4\nspawn a 2 5 1.7\n";
+  CHECK_THROWS(parse(room + "brush a 1 0 0 2 auto -1 0 0 -3 auto\n"), "not convex");
+  CHECK_THROWS(parse(room + "brush a 1 0 0 3 auto 0 1 0 1 auto 0 0 1 1 auto\n"), "not closed");
+  CHECK_THROWS(parse(room + "brush a 1 0 0 3 lava\n"), "unknown material");
+  const std::string box = " auto -1 0 0 -4 auto 0 1 0 9 auto 0 -1 0 -1 auto 0 0 -1 0 auto 0 0 1 ";
+  auto block = [&](const char* height) { return "brush a 1 0 0 8" + box + height + " auto\n"; };
+  CHECK_THROWS(parse(block("1") + room), "unknown sector");
+  CHECK_THROWS(parse("sector a green 0 0 0 20 10 4\nspawn a 5 5 0.5\n" + block("1")), "spawn is inside");
+
+  // A 0.4 m ledge is walked up and down again; a 0.6 m one needs a jump.
+  QuickWorld low(parse(room + block("0.4")));
+  run(low, 1, {1, 0, false});
+  CHECK_NEAR(low.player.feet().z, 0.4, 2e-3);
+  CHECK(low.player.grounded);
+  run(low, 2, {1, 0, false});
+  CHECK(low.player.feet().x > 9);
+  CHECK_NEAR(low.player.feet().z, 0, 2e-3);
+  QuickWorld high(parse(room + block("0.6")));
+  run(high, 2, {1, 0, false});
+  CHECK_NEAR(high.player.feet().x, 4 - kPlayerRadius, 2e-3);
+  high.step(1 / 60.f, {1, 0, true});
+  run(high, 0.7f, {1, 0, false});
+  CHECK_NEAR(high.player.feet().z, 0.6, 2e-3);
+
+  // Slopes: 30 degrees is walked at full speed and does not slide, 60 is a wall.
+  auto wedge = [&](float degrees) {
+    float a = degrees * 0.01745329f;
+    std::ostringstream m;
+    m.precision(9);
+    m << room << "brush a " << -std::sin(a) << " 0 " << std::cos(a) << " " << -std::sin(a) * 4
+      << " auto 1 0 0 8 auto 0 1 0 10 auto 0 -1 0 0 auto 0 0 -1 0 auto\n";
+    return parse(m.str());
+  };
+  QuickWorld ramp(wedge(30));
+  run(ramp, 1.3f, {1, 0, false});
+  float x = ramp.player.feet().x;
+  CHECK(x > 6.2f && ramp.player.grounded);
+  CHECK_NEAR(ramp.player.feet().z, (x + kPlayerRadius - 4) * std::tan(0.5235988f), 5e-3);
+  run(ramp, 0.5f, {});
+  V3 rest = ramp.player.eye;
+  run(ramp, 2, {});
+  CHECK(near(ramp.player.eye, rest));
+  bool airborne = false;
+  for (int i = 0; i < 60; ++i) {
+    ramp.step(1 / 60.f, {-1, 0, false});
+    airborne |= !ramp.player.grounded;
+  }
+  CHECK(!airborne);
+  QuickWorld steep(wedge(60));
+  run(steep, 3, {1, 0, false});
+  CHECK(steep.player.feet().x < 4 && steep.player.feet().z < 0.01f);
+  steep.player.eye = {5, 5, 3.7f};
+  steep.player.velocity = {};
+  run(steep, 3, {});
+  CHECK_NEAR(steep.player.feet().z, 0, 5e-3);  // slid off
+
+  // The sample level: up the stairs, over the balcony, through the portal.
+  QuickWorld d(loadMap(maps + "/service_deck.p98map"));
+  run(d, 1.2f, {1, 0, false});
+  CHECK(d.player.feet().x > 6);
+  run(d, 4, {1, 0, false});
+  CHECK(d.player.feet().x < 9 && d.player.feet().x > 8.4f);  // through the doorway, stopped by the ramp's flank
+  place(d, "deck", {18.2f, 1, 0}, 1.5707963f);
+  float peakLag = 0;
+  for (int i = 0; i < 150; ++i) {
+    d.step(1 / 60.f, {1, 0, false});
+    peakLag = std::max(peakLag, d.player.stepLag);
+  }
+  CHECK_NEAR(d.player.feet().z, 2.5, 2e-3);
+  CHECK(peakLag > 0.1f && saw(d, "trigger balcony_reached"));
+  run(d, 1, {});
+  CHECK_NEAR(d.player.stepLag, 0, 1e-3);
+  place(d, "deck", {10, 1, 0}, 1.5707963f);
+  run(d, 2.5f, {1, 0, false});
+  CHECK_NEAR(d.player.feet().z, 2.5, 2e-3);  // the ramp leads there too
+  place(d, "deck", {12, 11, 2.5f}, 1.5707963f);
+  RayHit shot = d.fire();
+  CHECK(d.map.walls.size() == 1 && shot.wall == -1);  // eye level is above the barricade
+  d.player.pitch = -0.45f;
+  for (int i = 0; i < 3; ++i) d.fire();
+  CHECK(saw(d, "destroyed barricade"));
+  run(d, 1.2f, {1, 0, false});
+  CHECK(d.map.sectors[d.player.sector].name == "nest" && near(d.player.up(), {0, 1, 0}));
+  RayHit under = d.trace(d.map.findSector("deck"), {14, 10, 1}, {0, 0, 1});
+  CHECK_NEAR(under.position.z, 2.25, 1e-3);
+  CHECK(near(under.normal, {0, 0, -1}));
+}
+
+// The documented gaits, in feet per second, and the 4 ft jump.
+static void testDocumentedMovement() {
+  auto gait = [](Input in) {
+    World w(loadMap(maps + "/service_deck.p98map"));
+    place(w, "deck", {2, 8, 0}, -1.5707963f);
+    run(w, 1, in);
+    return length(w.player.velocity) / 0.3048f;
+  };
+  CHECK_NEAR(gait({1, 0, false, true, false}), 3, 0.05);
+  CHECK_NEAR(gait({1, 0, false, false, false}), 6, 0.05);
+  CHECK_NEAR(gait({1, 0, false, false, true}), 10, 0.05);
+  World w(loadMap(maps + "/service_deck.p98map"));
+  w.step(1 / 60.f, {});
+  float peak = 0;
+  for (int i = 0; i < 90; ++i) { w.step(1 / 60.f, {0, 0, i == 0}); peak = std::max(peak, w.player.feet().z); }
+  CHECK_NEAR(peak / 0.3048f, 4, 0.1);
+
+  place(w, "deck", {12, 11, 2.5f}, 1.5707963f);
+  w.player.pitch = -0.45f;
+  w.step(1 / 60.f, {1, 0, false, false, true});
+  w.fire();
+  CHECK(w.wallHealth[0] == kWallHealth);  // no firing while sprinting
+  w.step(1 / 60.f, {});
+  w.fire();
+  CHECK(w.wallHealth[0] == kWallHealth - 1);
+
+  const std::string turned = "sector a green 0 0 0 10 10 4\nsector b blue 20 0 0 30 10 4\nspawn a 5 5 1.7\n"
+                             "portal p a b 10 5 1 0 1 0 0 0 1 0 2\nportal q b a 25 1 0 0 1 0 1 0 0 0 2\n";
+  CHECK_THROWS(parse(turned), "not the next room's gravity");
+  CHECK(parse(turned + "gravity b -1 0 0\n").portals.size() == 2);
+  CHECK_THROWS(parse(turned + "gravity b -1 -1 0\n"), "along one world axis");
+}
+
 static void testInteraction() {
-  World w(loadMap(maps + "/ch01_earth_opening.p98map"));
+  QuickWorld w(loadMap(maps + "/ch01_earth_opening.p98map"));
   // Shoot the holding-chamber bulkhead from the opening room, through the portal.
   place(w, "talon_opening", {12.8f, 6, 0}, 0);
   RayHit h = w.fire();
@@ -247,6 +399,8 @@ int main() {
   testMovement();
   testPortals();
   testGravity();
+  testBrushes();
+  testDocumentedMovement();
   testInteraction();
   return finish("world");
 }

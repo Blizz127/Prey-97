@@ -1,5 +1,5 @@
 # [reconstructed] Gravity test map, not a documented 1997-98 scene.
-# Gravity travels with the player through a portal:
+# Each room has its own gravity, and portals may only link rooms where it lines up:
 #   walk_*  leaves the lobby through a wall and enters the tower through its floor,
 #           so you step out standing on the tower's wall
 #   drop_*  a hole in the lobby floor that comes out of a tower wall, so you fall sideways
@@ -8,6 +8,7 @@ version 1
 sector lobby blue 0 0 0 10 10 4
 sector tower amber 20 0 0 30 10 10
 sector shaft green 40 0 0 48 8 8
+gravity tower -1 0 0
 portal walk_out lobby tower 10 5 1 0 1 0 0 0 1 0 2
 portal drop_in lobby tower 3 8 0 0 1 0 1 0 0 0 2
 portal walk_back tower lobby 21 5 0 0 1 0 1 0 0 0 2

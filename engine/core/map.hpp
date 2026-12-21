@@ -4,22 +4,14 @@
 #include <string>
 #include <vector>
 
-#include "math.hpp"
+#include "brush.hpp"
 
 namespace prey {
-
-struct Box {
-  V3 min, max;
-};
-inline bool overlaps(const Box& a, const Box& b) {
-  for (int i = 0; i < 3; ++i)
-    if (a.min[i] >= b.max[i] || a.max[i] <= b.min[i]) return false;
-  return true;
-}
 
 struct Sector {
   std::string name, theme;
   Box box;
+  V3 up{0, 0, 1};  // gravity pulls the other way; one direction per room
 };
 struct Portal {
   std::string name;
@@ -49,6 +41,12 @@ struct DestructibleWall {
   int sector{};
   Box box;
 };
+// Solid level geometry inside a sector.
+struct Brush {
+  int sector{};
+  Solid solid;
+  std::vector<std::string> materials;  // per face; "auto" follows the sector theme
+};
 struct CreatureSpawn {
   int sector{};
   V3 position;
@@ -61,6 +59,7 @@ struct Map {
   std::vector<Light> lights;
   std::vector<Trigger> triggers;
   std::vector<DestructibleWall> walls;
+  std::vector<Brush> brushes;
   std::vector<CreatureSpawn> creatures;
   int spawnSector{-1};
   V3 spawnEye;

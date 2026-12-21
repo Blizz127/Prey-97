@@ -20,13 +20,19 @@ Theme themeOf(const std::string& name) {
   return {{.65f, .8f, 1}, {.7f, .8f, 1}, {.06f, .08f, .13f}, {.3f, .6f, 1}, kPanel};  // blue
 }
 
+bool inShadow(const Map& map, int sector, V3 p, V3 source) {
+  for (const Brush& b : map.brushes)
+    if (b.sector == sector && (penetrates(b.solid, {}, p, 0) || sweep(b.solid, {}, p, source - p).t < 1)) return true;
+  return false;
+}
+
 V3 light(const Map& map, int sector, V3 p, V3 n) {
   V3 sum = themeOf(map.sectors[sector].theme).ambient;
   for (const Light& l : map.lights) {
     if (l.sector != sector) continue;
     V3 d = l.position - p;
     float r = length(d), f = 1 - (r * r) / (l.radius * l.radius);
-    if (f <= 0) continue;
+    if (f <= 0 || inShadow(map, sector, p + n * 0.02f, l.position)) continue;
     // Wrapped diffuse keeps grazing walls readable with vertex-only lighting.
     float wrap = std::max(0.0f, dot(normalize(d), n) * 0.7f + 0.3f);
     sum = sum + l.color * (f * wrap * 1.1f);
@@ -89,6 +95,61 @@ void face(std::vector<Vertex>& out, const Map& map, int sector, const Box& b, in
       if (flip) quad(out, p00, p01, p11, p10);
       else quad(out, p00, p10, p11, p01);
     }
+}
+
+// Cuts along world grid planes on all three axes, so that faces sharing an edge
+// split it at the same points and leave no cracks.
+void splitOnGrid(const std::vector<V3>& poly, int axis, std::vector<std::vector<V3>>& out) {
+  if (axis == 3) {
+    out.push_back(poly);
+    return;
+  }
+  float lo = 1e9f, hi = -1e9f;
+  for (V3 p : poly) { lo = std::min(lo, p[axis]); hi = std::max(hi, p[axis]); }
+  std::vector<V3> rest = poly;
+  V3 n;
+  n[axis] = 1;
+  for (float cut = (std::floor(lo / kCell + 1e-3f) + 1) * kCell; cut < hi - 1e-3f; cut += kCell) {
+    auto piece = clipPolygon(rest, n, cut);
+    if (!piece.empty()) splitOnGrid(piece, axis + 1, out);
+    rest = clipPolygon(rest, -n, -cut);
+  }
+  if (!rest.empty()) splitOnGrid(rest, axis + 1, out);
+}
+
+void brush(std::vector<Vertex>& out, const Map& map, const Brush& b) {
+  const Sector& sector = map.sectors[b.sector];
+  Theme t = themeOf(sector.theme);
+  for (size_t f = 0; f < b.solid.faces.size(); ++f) {
+    V3 n = b.solid.faces[f].n;
+    std::vector<V3> poly = b.solid.polygons[f];
+    for (int i = 0; i < 3 && !poly.empty(); ++i) {
+      V3 axis;
+      axis[i] = 1;
+      poly = clipPolygon(poly, axis, sector.box.max[i]);
+      poly = clipPolygon(poly, -axis, -sector.box.min[i]);
+    }
+    if (poly.size() < 3) continue;
+
+    const std::string& m = b.materials[f];
+    bool ground = n.z > 0.7f;
+    Layer layer = m == "panel" ? kPanel : m == "floor" ? kFloor : m == "ceiling" ? kCeiling : m == "organic" ? kOrganic
+                  : m == "crate" ? kCrate : m == "trim" ? kTrim : ground ? kFloor : n.z < -0.7f ? kCeiling : t.wallLayer;
+    V3 tint = layer == kCrate ? V3{1, 1, 1} : ground ? t.floor : t.wall;
+    int drop = std::abs(n.z) > 0.7f ? 2 : std::abs(n.x) > std::abs(n.y) ? 0 : 1;
+    int ua = drop == 0 ? 1 : 0, va = drop == 2 ? 1 : 2;
+
+    std::vector<std::vector<V3>> cells;
+    splitOnGrid(poly, 0, cells);
+    for (const auto& cell : cells) {
+      std::vector<Vertex> v;
+      for (V3 p : cell)
+        v.push_back({p, {p[ua] * 0.5f, -p[va] * 0.5f, float(layer)},
+                     layer == kTrim ? t.trim * 0.5f : mul(light(map, b.sector, p, n), tint)});
+      for (size_t i = 1; i + 1 < v.size(); ++i)
+        for (const Vertex* q : {&v[0], &v[i], &v[i + 1]}) out.push_back(*q);
+    }
+  }
 }
 
 // A shallow open box sunk behind the aperture. Its silhouette is exactly the
@@ -180,6 +241,8 @@ SceneGeometry buildScene(const Map& map) {
         }
       face(g.vertices, map, s, sector.box, 2, true, {0, 0, -1}, t.wall, kCeiling, t.trim, holesIn(s, 2, true));
       if (!mirrored) floorOf(s);
+      for (const Brush& b : map.brushes)
+        if (b.sector == s) brush(g.vertices, map, b);
     }));
   }
   for (const MirrorFloor& m : map.mirrors) g.mirrorFloors.push_back(record([&] { floorOf(m.sector); }));

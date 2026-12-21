@@ -1,4 +1,4 @@
-# [1997-98-documented] E3 Green Room test scene
+# [original placeholder] Two coloured rooms and a mirror floor. Not the real E3 1997 room; see docs/EVIDENCE.md
 version 1
 sector room_a green 0 0 0 10 10 4
 sector room_b amber 12 0 0 22 10 6

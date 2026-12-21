@@ -1,0 +1,53 @@
+// Entities understood by tools/map2portal/map2portal.py. 32 units = 1 metre.
+
+@SolidClass = worldspawn : "Level geometry. Brushes outside every prey_sector are ignored." []
+@SolidClass = func_group : "Editor group, treated as level geometry" []
+@SolidClass = func_detail : "Treated as level geometry" []
+
+@SolidClass color(80 160 255) = prey_sector : "One box: the space the player can be in. The engine draws its six sides. Shape it by filling it with ordinary brushes."
+[
+	targetname(string) : "Name"
+	theme(choices) : "Theme" : "blue" =
+	[
+		"green" : "Green"
+		"amber" : "Amber"
+		"blue" : "Blue"
+		"alien" : "Alien"
+	]
+	gravity(string) : "Direction things fall in this room" : "0 0 -1"
+	mirror(string) : "Floor reflectivity, 0 to 1" : "0"
+]
+
+@SolidClass color(255 120 40) = prey_portal : "One thin square slab lying on a side of a prey_sector. Link two by targetname and target."
+[
+	targetname(target_source) : "Name"
+	target(target_destination) : "Portal it leads to"
+	angle(integer) : "Floor and ceiling only: which way 'up' on the other side points here (0, 90, 180, 270)" : 0
+]
+
+@SolidClass color(255 200 60) = prey_trigger : "One box. Fires once when the player enters."
+[
+	targetname(string) : "Event name"
+]
+
+@SolidClass color(200 140 90) = prey_breakable : "One box that breaks after three hits"
+[
+	targetname(string) : "Name"
+]
+
+@PointClass size(-16 -16 -24, 16 16 32) color(0 255 0) = info_player_start : "Player start. Exactly one."
+[
+	angle(integer) : "Facing" : 0
+]
+
+@PointClass size(-16 -16 -24, 16 16 32) color(255 80 160) = prey_creature : "Creature that walks in a circle. It ignores brushes, so leave room."
+[
+	wander(integer) : "Circle radius" : 48
+]
+
+@PointClass size(-8 -8 -8, 8 8 8) color(255 255 160) = light : "Point light. Brushes cast shadows."
+[
+	light(integer) : "Radius" : 300
+	power(string) : "Brightness" : "1"
+	_color(color1) : "Color" : "1 1 1"
+]

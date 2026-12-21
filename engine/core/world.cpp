@@ -4,10 +4,7 @@
 
 namespace prey {
 namespace {
-constexpr float kSpeed = 4.0f;
 constexpr float kResponse = 12.0f;  // how fast velocity approaches the wish, 1/s
-constexpr float kGravity = 14.0f;
-constexpr float kJumpSpeed = 4.6f;
 constexpr float kMaxFall = 22.0f;  // endless falls need a limit
 constexpr float kMaxStep = 1.0f / 120.0f;
 constexpr float kSlack = 1e-3f;
@@ -31,6 +28,7 @@ World::World(Map m) : map(std::move(m)) {
   player.eye.z = std::max(player.eye.z, map.sectors[player.sector].box.min.z + kEyeHeight);
   player.yaw = map.spawnYaw;
   wallHealth.assign(map.walls.size(), kWallHealth);
+  for (const DestructibleWall& w : map.walls) wallSolids_.push_back(makeSolid(w.box));
   triggerFired.assign(map.triggers.size(), false);
 }
 
@@ -66,41 +64,59 @@ void World::block(int axis, float delta) {
   if (player.up()[axis] * delta < -1e-9f) player.grounded = true;
 }
 
-// Pushes the body back out of solids. The part of the body that is through a
-// portal collides with the other room, brought into this room's space.
-void World::collideSolids(int axis, float delta) {
-  if (delta == 0) return;
-  auto stopAt = [&](float faceMin, float faceMax) {
-    Box b = player.body();
-    player.eye[axis] += delta > 0 ? faceMin - b.max[axis] : faceMax - b.min[axis];
-    block(axis, delta);
-  };
-  auto solid = [&](const Box& box) {
-    Box b = player.body();
-    // Resting contact must not count, or sliding along a face would eject us.
-    for (int i = 0; i < 3; ++i) { b.min[i] += kSlack; b.max[i] -= kSlack; }
-    if (overlaps(b, box)) stopAt(box.min[axis], box.max[axis]);
-  };
-  for (size_t i = 0; i < map.walls.size(); ++i)
-    if (wallHealth[i] > 0 && map.walls[i].sector == player.sector) solid(map.walls[i].box);
-
-  const Portal* p = occupiedPortal();
-  if (!p) return;
-  const M4& back = map.portals[p->link].through;
-  auto bring = [&](const Box& box) {
-    V3 a = point(back, box.min), b = point(back, box.max);
-    Box r;
-    for (int i = 0; i < 3; ++i) { r.min[i] = std::min(a[i], b[i]); r.max[i] = std::max(a[i], b[i]); }
-    return r;
-  };
-  for (size_t i = 0; i < map.walls.size(); ++i)
-    if (wallHealth[i] > 0 && map.walls[i].sector == p->to) solid(bring(map.walls[i].box));
-  // The far side of the other room also stops us; its sides are outside the aperture.
-  if (p->axis == axis && (delta > 0) == p->maxSide) {
-    Box room = bring(map.sectors[p->to].box), b = player.body();
-    if (p->maxSide ? b.max[axis] > room.max[axis] : b.min[axis] < room.min[axis])
-      stopAt(room.max[axis], room.min[axis]);
+// Something with an arbitrary surface stopped motion along an axis.
+void World::hitSurface(int axis, float delta, V3 normal) {
+  V3 up = player.up();
+  bool falling = up[axis] * delta < -1e-9f;
+  if (falling && dot(normal, up) < kWalkable) {
+    // Too steep to stand on: turn the fall into a slide along the surface.
+    player.velocity = player.velocity - normal * std::min(0.0f, dot(player.velocity, normal));
+    return;
   }
+  block(axis, delta);
+}
+
+// Sweeps the body against brushes and intact walls of this room, and of the
+// next room when part of the body is or will be through `doorway`.
+Hit World::sweepSolids(V3 motion, const Portal* doorway) const {
+  Hit first;
+  Box body = player.body();
+  Box shape{body.min - player.eye, body.max - player.eye};
+  auto room = [&](int sector, const Box& s, V3 from, V3 along, const M4* back) {
+    auto test = [&](const Solid& solid) {
+      Hit h = sweep(solid, s, from, along);
+      if (h.t >= first.t) return;
+      first = h;
+      if (back) first.normal = direction(*back, h.normal);
+    };
+    for (const Brush& b : map.brushes)
+      if (b.sector == sector) test(b.solid);
+    for (size_t i = 0; i < map.walls.size(); ++i)
+      if (map.walls[i].sector == sector && wallHealth[i] > 0) test(wallSolids_[i]);
+  };
+  room(player.sector, shape, player.eye, motion, nullptr);
+  if (doorway) {
+    V3 a = direction(doorway->through, shape.min), b = direction(doorway->through, shape.max);
+    Box there;
+    for (int i = 0; i < 3; ++i) { there.min[i] = std::min(a[i], b[i]); there.max[i] = std::max(a[i], b[i]); }
+    room(doorway->to, there, point(doorway->through, player.eye), direction(doorway->through, motion),
+         &map.portals[doorway->link].through);
+  }
+  return first;
+}
+
+// The far side of the next room also stops a body that reaches it through a
+// portal. Its other sides lie outside the aperture.
+void World::stopAtFarSide(int axis, float delta) {
+  const Portal* p = occupiedPortal();
+  if (!p || p->axis != axis || (delta > 0) != p->maxSide) return;
+  const M4& back = map.portals[p->link].through;
+  V3 a = point(back, map.sectors[p->to].box.min), b = point(back, map.sectors[p->to].box.max);
+  Box body = player.body();
+  float excess = p->maxSide ? body.max[axis] - std::max(a[axis], b[axis]) : body.min[axis] - std::min(a[axis], b[axis]);
+  if (p->maxSide ? excess <= 0 : excess >= 0) return;
+  player.eye[axis] -= excess;
+  block(axis, delta);
 }
 
 void World::enter(const Portal& p) {
@@ -120,8 +136,8 @@ void World::enter(const Portal& p) {
       if (std::abs(up[i]) > 0.5f) events.push_back(std::string("gravity ") + (up[i] > 0 ? '-' : '+') + "xyz"[i]);
 }
 
-// Returns true if the player went through a portal.
-bool World::moveAxis(int axis, float delta) {
+World::Move World::moveAxis(int axis, float delta, bool mayCross) {
+  Move result = Move::kFree;
   const Box& room = map.sectors[player.sector].box;
   const Portal* doorway = occupiedPortal();
   Box b = player.body();
@@ -142,21 +158,62 @@ bool World::moveAxis(int axis, float delta) {
         if (p.from == player.sector && p.axis == axis && p.maxSide == maxSide && fits(p)) open = &p;
     if (!open) {
       target = maxSide ? hi : lo;
-      block(axis, delta);
+      result = Move::kBlocked;
     }
   }
-  player.eye[axis] = target;
-  collideSolids(axis, delta);
-  if (open && (open->maxSide ? player.eye[axis] > room.max[axis] : player.eye[axis] < room.min[axis])) {
-    enter(*open);
-    return true;
+  V3 motion;
+  motion[axis] = target - player.eye[axis];
+  Hit hit = sweepSolids(motion, open ? open : doorway);
+  if (hit.t < 1) {
+    player.eye[axis] += motion[axis] * hit.t;
+    hitSurface(axis, delta, hit.normal);
+    result = Move::kBlocked;
+  } else {
+    player.eye[axis] = target;
+    if (result == Move::kBlocked) block(axis, delta);
   }
-  return false;
+  stopAtFarSide(axis, delta);
+  if (open && (open->maxSide ? player.eye[axis] > room.max[axis] : player.eye[axis] < room.min[axis])) {
+    if (mayCross) enter(*open);
+    return Move::kCrossed;
+  }
+  return result;
+}
+
+// A blocked sideways move on the ground is retried from kStepHeight higher.
+// This climbs stairs, and also ramps, one tiny stair per substep.
+bool World::stepUp(int axis, int vertical, float delta, V3 velocity) {
+  Player before = player;
+  float sign = player.up()[vertical] > 0 ? 1.0f : -1.0f, start = player.eye[vertical];
+  auto give = [&] { player = before; return false; };
+  if (moveAxis(vertical, sign * kStepHeight, false) == Move::kCrossed) return give();
+  float lifted = (player.eye[vertical] - start) * sign;
+  if (moveAxis(axis, delta, false) == Move::kCrossed) return give();
+  if (std::abs(player.eye[axis] - before.eye[axis]) < std::abs(delta) * 0.05f) return give();
+  player.grounded = false;
+  if (moveAxis(vertical, -sign * lifted, false) != Move::kBlocked || !player.grounded) return give();
+  player.velocity = velocity;
+  player.velocity[vertical] = 0;
+  float rise = (player.eye[vertical] - start) * sign;
+  if (rise > 0.1f) player.stepLag = std::min(player.stepLag + rise, kStepHeight);  // ramps need no smoothing
+  return true;
+}
+
+// Keeps the feet on descending stairs and ramps instead of launching off them.
+void World::stepDown(int vertical) {
+  Player before = player;
+  float sign = player.up()[vertical] > 0 ? 1.0f : -1.0f;
+  if (moveAxis(vertical, -sign * kStepHeight, false) != Move::kBlocked || !player.grounded) {
+    player = before;
+    return;
+  }
+  float drop = (before.eye[vertical] - player.eye[vertical]) * sign;
+  if (drop > 0.1f) player.stepLag = std::max(player.stepLag - drop, -kStepHeight);
 }
 
 void World::push(V3 offset) {
   for (int axis = 0; axis < 3; ++axis)
-    if (offset[axis] != 0 && moveAxis(axis, offset[axis])) return;
+    if (offset[axis] != 0 && moveAxis(axis, offset[axis]) == Move::kCrossed) return;
 }
 
 void World::substep(float dt, const Input& input) {
@@ -166,17 +223,30 @@ void World::substep(float dt, const Input& input) {
   if (length(wish) > 1) wish = normalize(wish);
   float rise = dot(player.velocity, up);
   V3 run = player.velocity - up * rise;
-  run = run + (wish * kSpeed - run) * (1 - std::exp(-kResponse * dt));
-  if (input.jump && player.grounded) rise = kJumpSpeed;
-  rise = std::clamp(rise - kGravity * dt, -kMaxFall, kMaxFall);
+  player.sprinting = input.sprint && length(wish) > 0.1f;
+  float speed = input.sprint ? movement.sprint : input.walk ? movement.walk : movement.run;
+  run = run + (wish * speed - run) * (1 - std::exp(-kResponse * dt));
+  bool walking = player.grounded && !input.jump;
+  if (input.jump && player.grounded) rise = std::sqrt(2 * movement.gravity * movement.jumpHeight);
+  rise = std::clamp(rise - movement.gravity * dt, -kMaxFall, kMaxFall);
   player.velocity = run + up * rise;
 
   // Sideways first, then along gravity. Crossing a portal changes the axes, so
   // whatever is left waits for the next substep.
   int vertical = std::abs(up.x) > 0.5f ? 0 : std::abs(up.y) > 0.5f ? 1 : 2;
   player.grounded = false;
-  for (int axis : {(vertical + 1) % 3, (vertical + 2) % 3, vertical})
-    if (moveAxis(axis, player.velocity[axis] * dt)) break;
+  player.stepLag *= std::exp(-14 * dt);
+  bool crossed = false;
+  for (int axis : {(vertical + 1) % 3, (vertical + 2) % 3, vertical}) {
+    float delta = player.velocity[axis] * dt, start = player.eye[axis];
+    V3 velocity = player.velocity;
+    Move move = moveAxis(axis, delta);
+    crossed = move == Move::kCrossed;
+    if (crossed) break;
+    if (move == Move::kBlocked && walking && axis != vertical)
+      stepUp(axis, vertical, delta - (player.eye[axis] - start), velocity);
+  }
+  if (walking && !crossed && !player.grounded) stepDown(vertical);
 
   for (size_t i = 0; i < map.triggers.size(); ++i) {
     const Trigger& t = map.triggers[i];
@@ -204,29 +274,26 @@ RayHit World::trace(int sector, V3 origin, V3 dir) const {
       float t = ((dir[i] > 0 ? room.max[i] : room.min[i]) - origin[i]) / dir[i];
       if (t < exit) { exit = std::max(t, 0.0f); axis = i; }
     }
+    Hit nearest;
     int wall = -1;
-    float best = exit;
-    for (size_t w = 0; w < map.walls.size(); ++w) {
-      if (map.walls[w].sector != sector || wallHealth[w] <= 0) continue;
-      const Box& b = map.walls[w].box;
-      float in = 0, out = best;
-      for (int i = 0; i < 3; ++i) {
-        if (std::abs(dir[i]) < 1e-7f) {
-          if (origin[i] < b.min[i] || origin[i] > b.max[i]) out = -1;
-          continue;
-        }
-        float t0 = (b.min[i] - origin[i]) / dir[i], t1 = (b.max[i] - origin[i]) / dir[i];
-        in = std::max(in, std::min(t0, t1));
-        out = std::min(out, std::max(t0, t1));
-      }
-      if (in < out && in < best) { best = in; wall = int(w); }
-    }
-    V3 at = origin + dir * best;
+    auto test = [&](const Solid& solid, int index) {
+      Hit h = sweep(solid, {}, origin, dir * exit);
+      if (h.t < nearest.t) { nearest = h; wall = index; }
+    };
+    for (const Brush& b : map.brushes)
+      if (b.sector == sector) test(b.solid, -1);
+    for (size_t w = 0; w < map.walls.size(); ++w)
+      if (map.walls[w].sector == sector && wallHealth[w] > 0) test(wallSolids_[w], int(w));
+
+    V3 at = origin + dir * (exit * nearest.t);
     hit.sector = sector;
     hit.position = at;
-    hit.distance += best;
+    hit.distance += exit * nearest.t;
     hit.wall = wall;
-    if (wall >= 0 || hop == kMaxRayPortals) return hit;
+    hit.normal = nearest.normal;
+    if (nearest.t < 1 || hop == kMaxRayPortals) return hit;
+    hit.normal = {};
+    hit.normal[axis] = dir[axis] > 0 ? -1.0f : 1.0f;
 
     const Portal* open = nullptr;
     for (const Portal& p : map.portals) {
@@ -244,6 +311,7 @@ RayHit World::trace(int sector, V3 origin, V3 dir) const {
 }
 
 RayHit World::fire() {
+  if (player.sprinting) return {};
   RayHit hit = trace(player.sector, player.eye, player.forward());
   if (hit.wall >= 0) {
     const std::string& name = map.walls[hit.wall].name;

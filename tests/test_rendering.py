@@ -9,7 +9,7 @@ tmp = tempfile.TemporaryDirectory()
 
 def render(scene, pose=None, *extra):
     out = Path(tmp.name) / 'frame.bmp'
-    cmd = [EXE, f'--scene={scene}', f'--size={W}x{H}', f'--capture={out}', *extra]
+    cmd = [EXE, '--no-dither16', f'--scene={scene}', f'--size={W}x{H}', f'--capture={out}', *extra]
     if pose:
         cmd.append('--pose=' + ','.join(map(str, pose)))
     subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
@@ -74,6 +74,17 @@ for start, step in ((('lobby', 3, 8, E), (0, 0, -2 * E)), (('lobby', 10 - E, 5, 
             b = render('gravity_lab', (*start, yaw, pitch), '--portal-depth=5', '--push=' + ','.join(map(str, step)))
             f = jumped(a, b)
             assert f < 0.001, f'{start}: yaw {yaw} pitch {pitch}: {f:.3%} of pixels jump at the portal'
+
+# Brushes near a portal, and the same crossing with gravity turning.
+for yaw in (90, 25, -60):
+    pose = ('deck', 12.1, 14 - E, 4.2, yaw, -20)
+    a = render('service_deck', pose, '--portal-depth=5')
+    b = render('service_deck', pose, '--portal-depth=5', f'--push=0,{2 * E},0')
+    assert jumped(a, b) < 0.001, f'service_deck: yaw {yaw}: {jumped(a, b):.3%} of pixels jump at the portal'
+
+# Shadows: looking straight down, the floor under the balcony edge is darker than in the open.
+light, dark = (render('service_deck', ('deck', 15.5, y, 2, 90, -85)) for y in (4.6, 7.6))
+assert sum(mean(light, 140, 70, 180, 110)) > 1.3 * sum(mean(dark, 140, 70, 180, 110))
 
 # The Green Room portal shows the red room, and nothing when recursion is off.
 pose = ('room_a', 7, 4, 1.7, 0, -10)

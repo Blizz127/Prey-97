@@ -114,6 +114,8 @@ void linkPortals(Map& map, const std::string& source) {
       a.link = int(j);
       b.link = int(i);
       a.through = portalTransform(a.frame, b.frame);
+      if (length(direction(a.through, map.sectors[a.from].up) - map.sectors[a.to].up) > 1e-3f)
+        fail(a, "turns 'down' to a direction that is not the next room's gravity");
       b.through = portalTransform(b.frame, a.frame);
     }
     if (a.link < 0) fail(a, "has no return portal");
@@ -168,6 +170,11 @@ Map parseMap(std::istream& in, const std::string& source) {
       std::string name = r.word("portal name");
       int from = sector(), to = sector();
       map.portals.push_back(readPortal(r, map, from, to, name));
+    } else if (kind == "gravity") {
+      int s = sector();
+      V3 pull = r.vec("gravity direction");
+      if (worldAxis(pull) < 0) r.fail("gravity must point along one world axis");
+      map.sectors[s].up = -pull;
     } else if (kind == "mirror_floor") {
       MirrorFloor m;
       m.sector = sector();
@@ -208,6 +215,30 @@ Map parseMap(std::istream& in, const std::string& source) {
       within(s, b.max, kind.c_str());
       if (trigger) map.triggers.push_back({name, s, b});
       else map.walls.push_back({name, s, b});
+    } else if (kind == "brush") {
+      Brush b;
+      b.sector = sector();
+      std::vector<Plane> faces;
+      while (r.more()) {
+        Plane p;
+        p.n = r.vec("brush normal");
+        float len = length(p.n);
+        if (std::abs(len - 1) > 1e-2f) r.fail("brush normal must have unit length");
+        p.n = p.n * (1 / len);
+        p.d = r.number("brush distance");
+        faces.push_back(p);
+        std::string m = r.word("material");
+        if (m != "auto" && m != "panel" && m != "floor" && m != "ceiling" && m != "organic" && m != "crate" && m != "trim")
+          r.fail("unknown material " + m);
+        b.materials.push_back(m);
+      }
+      try {
+        b.solid = makeSolid(std::move(faces));
+      } catch (const std::runtime_error& e) {
+        r.fail(e.what());
+      }
+      if (!overlaps(b.solid.bounds, map.sectors[b.sector].box)) r.fail("brush is outside its sector");
+      map.brushes.push_back(std::move(b));
     } else if (kind == "creature") {
       CreatureSpawn c;
       c.sector = sector();
@@ -223,6 +254,10 @@ Map parseMap(std::istream& in, const std::string& source) {
     r.done();
   }
   if (map.spawnSector < 0) throw std::runtime_error(source + ": map has no spawn");
+  for (const Brush& b : map.brushes)
+    if (b.sector == map.spawnSector && penetrates(b.solid, {}, map.spawnEye, 0))
+      throw std::runtime_error(source + ": spawn is inside a brush");
+  if (map.sectors[map.spawnSector].up.z < 0.5f) throw std::runtime_error(source + ": spawn room needs ordinary gravity");
   linkPortals(map, source);
   return map;
 }
