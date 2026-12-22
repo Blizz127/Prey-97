@@ -1082,7 +1082,131 @@ static std::vector<uint8_t> naturalTexture(int layer) {
   return out;
 }
 
+// Skin, cloth, leather and hair at full size: people are looked at from close by.
+static std::vector<uint8_t> wornTexture(int layer) {
+  constexpr int n = kTextureSize;
+  std::vector<uint8_t> out(size_t(n * n * 4), 255);
+  for (int y = 0; y < n; ++y)
+    for (int x = 0; x < n; ++x) {
+      float fx = float(x) * kDrawn / n, fy = float(y) * kDrawn / n, grain = hash(x, y, layer) - .5f, v = .5f;
+      if (layer == kCloth) {  // folds that hang, and a twill weave
+        float fold = noise(fx, fy * .5f, 6, 300) * .6f + noise(fx + noise(fx, fy, 4, 301) * 6, fy * .5f, 12, 302) * .4f;
+        v = .5f + (fold - .5f) * .36f + (((x + y) / 2) % 4 < 2 ? .022f : -.022f) + grain * .07f + (noise(fx, fy, 32, 303) - .5f) * .07f;
+      } else if (layer == kLeather) {  // creases, and wear on the high places
+        float wide = noise(fx, fy, 5, 310), fine = noise(fx + wide * 4, fy, 22, 311), crease = std::abs(noise(fx + wide * 5, fy * .8f, 9, 312) - .5f);
+        v = .47f + (wide - .5f) * .26f + (fine - .5f) * .14f + grain * .05f - (crease < .035f ? .14f * (1 - crease / .035f) : 0) + (wide > .68f ? (wide - .68f) * .5f : 0);
+      } else if (layer == kFlesh) {
+        v = .5f + (noise(fx, fy, 6, 320) - .5f) * .09f + (noise(fx, fy, 40, 321) - .5f) * .05f + grain * .03f;
+      } else if (layer == kHair) {  // strands along v, with a band of light across them
+        float strand = noise(fx + noise(fx, fy, 3, 330) * 3, fy * .12f, 48, 331), lock = noise(fx, fy * .25f, 10, 332);
+        v = .30f + strand * .34f + lock * .22f + .20f * std::pow(.5f + .5f * std::sin(fy / kDrawn * 6.283f), 6.0f) + grain * .06f;
+      } else if (layer == kMetal) {  // brushed, with stains
+        v = .52f + (noise(fx * .12f, fy, 40, 360) - .5f) * .15f + (noise(fx, fy, 6, 361) - .5f) * .17f + (noise(fx, fy, 20, 362) - .5f) * .08f + grain * .03f;
+      } else {  // worn plate: scratches, dents, bare metal where it has rubbed
+        float dent = noise(fx, fy, 5, 340), rub = noise(fx, fy, 14, 341) * .6f + noise(fx, fy, 40, 342) * .4f;
+        float s1 = std::abs(noise(fx + fy * .7f, fy * .10f, 40, 343) - .5f), s2 = std::abs(noise(fx * .10f, fy + fx * .4f, 36, 344) - .5f);
+        v = .47f + (dent - .5f) * .16f + grain * .05f + (rub > .66f ? .16f : rub < .34f ? -.08f : 0) + (s1 < .010f ? .13f : 0) + (s2 < .008f ? -.11f : 0);
+      }
+      size_t i = size_t(y * n + x) * 4;
+      out[i] = out[i + 1] = out[i + 2] = uint8_t(std::clamp(v, .03f, 1.0f) * 255);
+    }
+  return out;
+}
+
+// A face, unrolled: its middle at u 0, chin at the bottom. The heights are those of the head that
+// game/models/src/people.py writes. Our own faces, of nobody in particular.
+static std::vector<uint8_t> faceTexture(int layer) {
+  constexpr int n = kTextureSize;
+  const bool mary = layer == kFaceMary, old = layer == kFaceOld, talon = layer == kFaceTalon;
+  const V3 skin = mary ? V3{.62f, .435f, .33f} : old ? V3{.56f, .385f, .285f} : talon ? V3{.60f, .42f, .31f} : V3{.58f, .40f, .295f};
+  const V3 lips = mary ? V3{.50f, .17f, .15f} : skin.x > 0 ? V3{skin.x * .82f, skin.y * .66f, skin.z * .66f} : skin;
+  const V3 brow = old ? V3{.38f, .36f, .34f} : V3{.07f, .05f, .045f};
+  // Where each ring of the head comes to lie, as a share of the way from the neck to the crown.
+  const float ringZ[12] = {-.045f, .010f, .030f, .050f, .075f, .110f, .140f, .170f, .210f, .245f, .270f, .285f};
+  const float ringX[12] = {-.014f, -.008f, .012f, .021f, .021f, .019f, .016f, .012f, .008f, .002f, 0, 0};
+  float way[12] = {};
+  for (int i = 1; i < 12; ++i) way[i] = way[i - 1] + std::hypot(ringZ[i] - ringZ[i - 1], ringX[i] - ringX[i - 1]);
+  auto bell = [](float a, float b) { return std::exp(-a * a - b * b); };
+  auto mix = [](V3 a, V3 b, float t) { return a + (b - a) * std::clamp(t, 0.0f, 1.0f); };
+  auto soft = [](float edge0, float edge1, float x) { float t = std::clamp((x - edge0) / (edge1 - edge0), 0.0f, 1.0f); return t * t * (3 - 2 * t); };
+  std::vector<uint8_t> out(size_t(n * n * 4), 255);
+  for (int py = 0; py < n; ++py)
+    for (int px = 0; px < n; ++px) {
+      float t = (1 - (float(py) + .5f) / n) * way[11], z = ringZ[11];
+      for (int i = 1; i < 12; ++i)
+        if (t <= way[i]) { z = ringZ[i - 1] + (ringZ[i] - ringZ[i - 1]) * (t - way[i - 1]) / (way[i] - way[i - 1]); break; }
+      float u = (float(px) + .5f) / n, a = (u > .5f ? u - 1 : u) * 6.283185307f, y = std::abs(a) < 1.6f ? .074f * std::sin(a) : (a > 0 ? .074f : -.074f);
+      const float s = std::abs(y), front = std::abs(a) < 1.45f ? 1.0f : 0.0f, fx = float(px) * kDrawn / n, fy = float(py) * kDrawn / n;
+      V3 c = skin;
+      float shade = 1 + (noise(fx, fy, 10, 350) - .5f) * .10f + (noise(fx, fy, 48, 351) - .5f) * .06f + (hash(px, py, 352) - .5f) * .03f;
+      if (front > 0) {
+        shade *= 1 - .34f * bell((s - .030f) / .017f, (z - .147f) / .014f);          // sockets
+        shade *= 1 - .22f * bell((s - .0145f) / .006f, (z - .122f) / .024f);          // sides of the nose
+        shade *= 1 + .12f * bell((s - .040f) / .017f, (z - .113f) / .013f);           // cheekbones
+        shade *= 1 - (mary ? .10f : .20f) * bell((s - .046f) / .014f, (z - .080f) / .020f);  // hollow below them
+        shade *= 1 - .30f * bell(y / .017f, (z - .052f) / .006f);                     // under the lip
+        shade *= 1 + .08f * bell(y / .022f, (z - .200f) / .020f);
+        shade *= 1 - .18f * bell(y / .0035f, (z - .083f) / .006f);                    // between nose and lip
+        shade *= 1 - .55f * bell((s - .0075f) / .0034f, (z - .0895f) / .0026f);       // nostrils
+        c = mix(c, V3{skin.x * 1.05f, skin.y * .86f, skin.z * .84f}, .5f * bell((s - .040f) / .018f, (z - .105f) / .016f));  // blood in the cheeks
+      }
+      shade *= 1 - .30f * (1 - soft(.012f, .046f, z));  // under the chin
+      if (!mary && !old && front > 0) {  // unshaven
+        float beard = soft(.098f, .070f, z) * soft(.004f, .030f, z) + .7f * bell(y / .020f, (z - .083f) / .006f);
+        c = mix(c, {.21f, .17f, .15f}, beard * (talon ? .20f : .34f) * (.6f + .8f * hash(px, py, 353)));
+      }
+      if (old && front > 0) {
+        auto wrinkle = [&](float off, float strong) { shade *= 1 - strong * std::exp(-off * off / (.0011f * .0011f)); };
+        for (float at : {.186f, .197f, .208f}) if (s < .046f) wrinkle(z - at - .002f * std::sin(y * 130 + at * 900), .30f);
+        if (z < .100f && z > .052f) wrinkle(s - .0195f - (.100f - z) * .34f, .42f);   // from the nose to the mouth
+        if (s > .046f && s < .066f) for (int k = -1; k <= 1; ++k) wrinkle(z - .142f - float(k) * (s - .044f) * .42f, .30f);
+        if (s > .016f && s < .046f) wrinkle(z - .1275f + .35f * (s - .031f) * (s - .031f) * 40, .32f);  // bags
+        if (s < .010f && z > .150f && z < .176f) wrinkle(s - .0055f, .30f);
+      }
+      c = c * shade;
+      if (front > 0) {
+        // Mouth.
+        float corner = mary ? .0225f : .025f, line = .0705f + (mary ? .0015f : -.0006f) * (s / corner) * (s / corner), inside = 1 - (s / corner) * (s / corner);
+        if (inside > 0) {
+          float up = (mary ? .0068f : .0045f) * inside * (1 - .28f * std::exp(-y * y / (.004f * .004f))), low = (mary ? .0088f : .0062f) * inside;
+          if (z > line - low && z < line + up) c = mix(c, lips * (z > line ? .80f : 1.02f + .16f * bell(y / .010f, (z - line + low * .45f) / .0026f)), .85f);
+          c = mix(c, {.10f, .045f, .04f}, 1.15f * std::exp(-(z - line) * (z - line) / (.0011f * .0011f)));
+        }
+        // Eyes.
+        const float ey = s - .0315f, ez = z - .1415f, slant = ey * .10f, wide = .0145f;
+        float lid = (mary ? .0070f : old ? .0048f : .0056f) * (1 - (ey / wide) * (ey / wide)), under = .0052f * (1 - (ey / wide) * (ey / wide));
+        if (std::abs(ey) < wide && ez - slant < lid && ez - slant > -under) {
+          V3 eye = V3{.72f, .69f, .65f} * (1 - .30f * soft(.002f, .007f, ez - slant) - .25f * soft(.008f, .0145f, std::abs(ey)));
+          float r = std::hypot(ey, ez - slant - .0005f);
+          eye = mix(eye, mix(V3{.20f, .115f, .06f}, V3{.09f, .05f, .03f}, soft(.0025f, .0060f, r)), soft(.0066f, .0058f, r));
+          eye = mix(eye, {.015f, .012f, .012f}, soft(.0031f, .0025f, r));
+          eye = mix(eye, {1.4f, 1.4f, 1.4f}, soft(.0013f, .0007f, std::hypot(y - (y > 0 ? .0315f : -.0315f) - .0018f, ez - .0024f)));  // a light in it
+          c = eye;
+        }
+        if (std::abs(ey) < wide * 1.12f) {
+          float top = lid + slant - ez, bottom = -under + slant - ez;
+          c = mix(c, {.05f, .035f, .03f}, (mary ? 1.25f : .95f) * std::exp(-top * top / ((mary ? .0017f : .0012f) * (mary ? .0017f : .0012f))));
+          c = mix(c, c * .62f, std::exp(-bottom * bottom / (.0009f * .0009f)));
+          float fold = lid + slant + .0042f - ez;
+          c = mix(c, c * .70f, std::exp(-fold * fold / (.0010f * .0010f)));
+        }
+        // Brows: thick inside, thin and lower outside.
+        float along = (s - .0125f) / (mary ? .040f : .043f);
+        if (along > 0 && along < 1) {
+          float mid = .1605f + (mary ? .0065f : .0040f) * std::sin(along * 2.6f) - .0035f * along, thick = (mary ? .0019f : old ? .0038f : .0034f) * (1 - .62f * along) * std::min(along * 9, 1.0f);
+          float hairs = .65f + .5f * hash(px, py / 2, 354);
+          c = mix(c, brow, hairs * soft(thick * 1.5f, thick * .5f, std::abs(z - mid)));
+        }
+      }
+      size_t i = size_t(py * n + px) * 4;
+      for (int k = 0; k < 3; ++k) out[i + size_t(k)] = uint8_t(std::clamp(c[k] * .5f, 0.0f, 1.0f) * 255);
+    }
+  return out;
+}
+
 std::vector<uint8_t> buildTexture(int layer) {
+  if (layer >= kFaceTalon && layer <= kFaceOld) return faceTexture(layer);
+  if (layer == kCloth || layer == kLeather || layer == kFlesh || layer == kHair || layer == kArmor || layer == kMetal) return wornTexture(layer);
   if (layer == kDirt || layer == kRock) return naturalTexture(layer);
   if (layer == kFire || layer == kShock || layer == kRug || layer == kFont || layer == kHazard) return paintLarge(layer);
   std::vector<uint8_t> px(size_t(kDrawn * kDrawn * 4));

@@ -81,6 +81,7 @@ controls: 1, 2, 3 or the mouse wheel change weapons, F5 saves, F9 loads,
 struct Options {
   float bob{1};
   std::string graphics{"1999"};
+  bool skip{};        // the scene that a level opens with
   std::string event;  // of the level, made to happen before --wait
   std::string game, voices, voiceSet, scene, map, prototypeRoot, assets95, textures, demo, capture, pose, push, mines, sounds;
   bool check{}, dither{true}, hud{};
@@ -122,6 +123,7 @@ Options parseArgs(int argc, char** argv) {
     else if (a == "--dither16") o.dither = true;
     else if (a == "--no-dither16") o.dither = false;
     else if (a == "--capture") o.capture = value;
+    else if (a == "--skip") o.skip = true;
     else if (a == "--event") o.event = value;
     else if (a == "--pose") o.pose = value;
     else if (a == "--push") o.push = value;
@@ -399,6 +401,11 @@ int play(Level level, const Options& o, const Game& game, prey::RenderOptions re
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
       if (e.type == SDL_EVENT_QUIT) running = false;
+      // During a scene every key means: get on with it.
+      if (world.inScene() && ((e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN)) {
+        world.skipScene();
+        continue;
+      }
       if (e.type == SDL_EVENT_MOUSE_MOTION) world.look(e.motion.xrel, e.motion.yrel);
       if (viewer && e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) continue;
       if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT) {
@@ -445,8 +452,8 @@ int play(Level level, const Options& o, const Game& game, prey::RenderOptions re
     }
     const bool* k = SDL_GetKeyboardState(nullptr);
     // The energy gun keeps firing while the button is down.
-    if (!viewer && k[SDL_SCANCODE_E]) world.keepUsing(float(double(SDL_GetTicksNS() - last) * 1e-9));
-    if (!viewer && world.player.weapon == prey::Player::kBlaster && (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK)) world.pullTrigger();
+    if (!viewer && !world.inScene() && k[SDL_SCANCODE_E]) world.keepUsing(float(double(SDL_GetTicksNS() - last) * 1e-9));
+    if (!viewer && !world.inScene() && world.player.weapon == prey::Player::kBlaster && (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK)) world.pullTrigger();
     input.forward = float(k[SDL_SCANCODE_W]) - float(k[SDL_SCANCODE_S]);
     input.strafe = float(k[SDL_SCANCODE_D]) - float(k[SDL_SCANCODE_A]);
     input.jump = k[SDL_SCANCODE_SPACE];
@@ -496,7 +503,7 @@ int play(Level level, const Options& o, const Game& game, prey::RenderOptions re
       last = SDL_GetTicksNS();
     }
   }
-  if (frames) std::cout << "frames: " << frames << ", " << double(played) / double(frames) * 1e-6 << " ms each, slowest " << double(slowest) * 1e-6 << " ms\n";
+  if (frames) std::cout << "frames: " << frames << ", " << double(played) / double(frames) * 1e-6 << " ms each (" << renderer->movingMs() << " for figures and effects), slowest " << double(slowest) * 1e-6 << " ms\n";
   return 0;
 }
 #endif
@@ -540,6 +547,10 @@ int main(int argc, char** argv) {
     if (o.check) return 0;
 #ifdef PREY_HAS_SDL3
     if (!o.pose.empty()) applyPose(world, o.pose);
+    if (o.skip) {
+      world.step(1 / 60.f, {});
+      world.skipScene();
+    }
     if (!o.event.empty()) world.happen(o.event);
     for (int i = 0; i < int(o.wait * 60); ++i) world.step(1 / 60.f, {});
     if (!o.mines.empty()) {

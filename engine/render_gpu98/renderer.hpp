@@ -35,6 +35,7 @@ class Renderer {
   SDL_Surface* capture(const World& world, const RenderOptions& options, int width, int height);
   const char* driver() const;
   const Lighting& lighting() const { return scene_->lighting; }
+  double movingMs() const { return frame_ ? movingMs_ / double(frame_) : 0; }  // per frame, to build what moves
   int viewsLastFrame() const { return views_; }
 
  private:
@@ -47,7 +48,7 @@ class Renderer {
     bool flipped{};
     Rect bounds;
   };
-  enum Pass { kOpaque, kMaskPush, kDepthReset, kMaskPop, kMirrorBlend, kFireBlend, kShadow, kPassCount };
+  enum Pass { kOpaque, kMaskPush, kDepthReset, kMaskPop, kMirrorBlend, kFireBlend, kShadow, kShadowDone, kPassCount };
 
   void release();
   void createResources(const World& world, LightOptions light);
@@ -113,6 +114,9 @@ class Renderer {
   V3 seen(const Player& p) const { return p.viewEye() + p.up() * (p.bob() * bob_); }
   int skySector_{-1};
   V3 haze_;                 // what the distance fades to outdoors
+  int eyeSector_{};
+  double movingMs_{};
+  bool scene98_{};          // a scene is running: seen by a camera, not by the player
   bool flat_{};             // drawing text rather than the room
   struct Flash { int sector{-1}; V3 at; float radius{1}; V3 color; } flash_;
   V3 watcher_;

@@ -420,19 +420,6 @@ say('\n# --- red cliffs all around, open where the road leaves')
 cliffs(64, 38, 11, gaps=(('w', 14.5, 24.5),))
 box(57, 16.4, 0, 64, 22, .015, 'asphalt')
 
-say('\n# --- a ship of the Keepers over the north of the yard')
-SX, SY = 24.0, 32.0
-for z0, z1, r in ((8.6, 9.3, 4.6), (9.3, 10.2, 3.4), (8.3, 8.6, 2.4)):
-    planes = []
-    for i in range(8):
-        a = math.radians(45 * i + 22.5)
-        n = (round(math.cos(a), 6), round(math.sin(a), 6), 0)
-        planes.append((n, n[0] * SX + n[1] * SY + r, 'hull'))
-    planes += [((0, 0, 1), z1, 'hull'), ((0, 0, -1), -z0, 'trim' if z0 == 8.3 else 'hull')]
-    brush(planes)
-light(SX, SY, 7.6, .5, 1.0, 1.45, 13)
-light(SX, SY, 2.4, .35, .7, 1.0, 7)
-
 say('\n# --- what happens')
 say('group first waits')
 say('group second waits')
@@ -442,36 +429,67 @@ for x, y, yaw, pack in ((31.0, 9.5, 180, 'first'), (33.5, 13.0, 180, 'first'), (
     say(f'beast {R} {f(x, y, 0, yaw)} {pack}')
 say(f'item {R} revolver revolver {f(17.0, 24.38, FLOOR + .55)} 200 item_revolver')
 say(f'item {R} medallion thing {f(15.45, 15.75, FLOOR + .42)} 60 item_medallion')
-say(f'person {R} old_man {f(26.6, 9.0, 0, 0)} old_man')
+say(f'person {R} old_man {f(11.3, 8.4, 0, 118)} old_man')
+say(f'person {R} elder {f(8.7, 10.6, 0, -12)} mechanic')
+say(f'person {R} elder2 {f(10.7, 11.9, 0, -100)} old_man')
+say(f'person {R} shuttle {f(60.0, 5.0, 12.0, 165)} shuttle waits thing')
 say(f'person {R} mary {f(37.0, 9.6, 0, 180)} mary waits')
 say(f'trigger porch {R} {f(16.9, 9.4, 0, 19.3, 12.0, 2.5)}')
 say(f'trigger at_garage {R} {f(36.5, 9.5, 0, 40, 12.5, 2.5)}')
-say(f"""on start speak house_start talon rec=TBLikePrison01 Same mountains. Same bus that won't start. One of these days I'm getting out of here.
-on start after 8.5 boom
+say(f"""on start camera {R} 6.4 14.3 11.3 1.0 10.0 10.0 1.15 13.6 11.0 1.1 9.8 10.2 1.2
+on start after 1.0 fireside
+on fireside speak house_elder elder The sky is wrong tonight. Can you feel it?
+on start after 6 they_come
+on they_come camera {R} 5.3 15.0 9.4 .8 at shuttle
+on they_come glide shuttle 7.0 8.5 10.2 5.6
+on they_come after 1.6 fear
+on fear speak house_elder2 elder They have come back.
+on they_come after 5 at_home
+on at_home camera {R} 5.2 15.0 17.0 1.85 at talon 15.55 17.25 1.85 at talon
+on at_home glide shuttle 25.0 29.0 9.6 .1
+on at_home gone elder
+on at_home gone elder2
+on at_home place old_man 26.6 9.0 0 0
+on at_home after .5 thoughts
+on thoughts speak house_start talon rec=TBLikePrison01 Same mountains. Same bus that won't start. One of these days I'm getting out of here.
+on at_home after 5 at_window
+on at_window camera {R} 5.6 20.2 16.4 1.55 at talon 19.4 17.4 1.65 at talon
+on at_window after 5.4 boom
 on revolver speak house_gun talon Six rounds. Beats a wrench.
 on boom blast {R} {f(29.5, 24.5, .6)} 4
 on boom after 1 heard
 on heard speak house_heard talon What the hell was that? That came from outside.
 on heard after 7 arm
-on arm speak house_arm talon I'm not going out there empty-handed. The revolver's in the bedroom.
+on arm unless revolver speak house_arm talon I'm not going out there empty-handed. The revolver's in the bedroom.
 on porch bring first
 on porch speak house_porch talon Old man! Get away from there!
 on porch after 0.95 caught
 on caught fall old_man
 on dead first after 0.6 mary_runs
+on mary_runs camera {R} 3.1 25.2 7.9 1.0 36.0 9.6 1.3 25.6 7.7 1.1 30.0 9.3 1.4
+on mary_runs glide shuttle 29.5 9.2 8.4 3.2
 on mary_runs run mary {f(29.5, 9.2, 0)}
 on mary_runs speak house_mary_calls mary Talon!
+on arrived mary camera {R} 4.4 24.9 10.9 .55 29.5 9.2 1.5 24.5 11.1 .55 29.5 9.2 6.6
 on arrived mary taken mary
-on arrived mary speak house_mary talon Mary!
-on arrived mary after 5.5 alone
+on arrived mary after 4.1 away
+on away camera {R} 3.4 25.0 8.8 1.5 at shuttle
+on away glide shuttle 61.0 24.0 12.0 3.6
+on away after 3.7 lost
+on lost gone shuttle
+on arrived mary after .5 cry
+on cry speak house_mary talon Mary!
+on lost after .3 alone
 on alone speak house_alone talon She's gone. Whatever that light was, it took her. The bus in the garage. If it still runs, I'm going after them.
-on at_garage speak house_keys talon Keys, keys. Where they always are. Down in the oil pit.
+on at_garage unless bus_keys speak house_keys talon Keys, keys. Where they always are. Down in the oil pit.
 on bus_keys bring second
 on dead second speak house_bus talon Now the bus. Before more of them show up.
 on dead second bring last
 on bus speak house_drive talon Come on, old girl. Hold together.
-on bus after 1.2 drive
-on drive after 2.2 gone
+on bus after 1.6 outside
+on outside camera {R} 4.0 62.6 17.4 .9 55.0 13.6 1.2 62.8 18.4 .8 58.0 14.0 1.2
+on outside after .8 drive
+on drive after 2.8 gone
 on gone leave gas_station""")
 for i in range(3):
     for j in range(3):

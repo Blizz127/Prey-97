@@ -129,6 +129,7 @@ breakable('box1', 27.2, 33.0, 0, 28.6, 34.4, 1.2, 'wall_brace', 8, 'wall_brace')
 breakable('box2', 17.0, 31.4, 0, 18.4, 32.8, 1.2, 'wall_brace', 8, 'wall_brace')
 
 say('\n# --- what happens')
+say(f'person {R} shuttle {f(23.0, 6.0, 12.0, 90)} shuttle thing')
 for g in ('path', 'guards', 'late'):
     say(f'group {g}' + ' waits')
 say(f'beast {R} {f(24.6, 27.0, 0, -90)} path')
@@ -139,14 +140,20 @@ say(f'guard {R} {f(23.0, 45.0, Z + .5, -90)} late')
 say(f'trigger narrow {R} {f(15, 14, 0, 31, 17, 4)}')
 say(f'trigger ramp {R} {f(SX - 1.6, SY - 13.5, 0, SX + 1.6, SY - 11.0, 4)}')
 say(f'trigger aboard {R} {f(SX - 2.4, SY - 4.6, Z, SX + 2.4, SY - 1.0, Z + 3.2)}')
-say("""on start speak canyon_start talon There. That's how they came. And that's how they took her.
+say("""on start camera canyon 6.6 23.0 9.0 8.0 23.0 40.0 5.0 23.0 21.0 4.4 23.0 42.0 3.4
+on start glide shuttle 23.0 47.0 9.6 5.5
+on start after 6.4 landed
+on landed gone shuttle
+on start after 1.6 there
+on there speak canyon_start talon There. That's how they came. And that's how they took her.
 on narrow bring path
 on dead path after 1.5 out
 on out bring guards
 on out speak canyon_out talon rec=TBCompete01 One of me. A whole ship of them. Fair enough.
 on ramp bring late
 on aboard text The end of Chapter 1.
-on aboard after 3.5 away
+on aboard camera canyon 6.0 28.6 27.0 1.1 23.0 43.0 3.6 28.0 26.0 1.0 23.0 44.0 5.0
+on aboard after 5.6 away
 on away leave trocaran_shuttle""")
 say(f'health {R} {f(24.4, 4.0, 1.4)} -1 0 0')
 say(f'spawn {R} {f(23.2, 5.2, 1.7, 90)}')

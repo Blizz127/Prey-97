@@ -241,8 +241,25 @@ bool World::settle(Mine& m, V3 floor) const {
 }
 
 void World::look(float mouseRight, float mouseDown) {
+  if (inScene()) return;
   player.yaw = std::remainder(player.yaw - mouseRight * 0.0022f, 6.283185307f);
   player.pitch = std::clamp(player.pitch - mouseDown * 0.0022f, -1.5f, 1.5f);
+}
+
+void World::sceneCamera(V3& eye, V3& look, int& sector) const {
+  const Script& s = map.scripts[size_t(shot.script)];
+  float t = std::clamp((time - shot.start) / shot.seconds, 0.0f, 1.0f);
+  t = t * t * (3 - 2 * t) * .7f + t * .3f;  // starts and stops softly, but never stands still
+  eye = s.position + (s.position2 - s.position) * t;
+  look = s.follow == -2 ? player.eye - player.up() * .15f : s.follow >= 0 ? people[size_t(s.follow)].feet + map.sectors[size_t(map.people[size_t(s.follow)].sector)].up * (map.people[size_t(s.follow)].thing ? 0 : 1.3f) : s.look + (s.look2 - s.look) * t;
+  sector = s.sector;
+}
+
+void World::skipScene() {
+  for (int i = 0; i < 60 * 60 && inScene(); ++i) step(1 / 60.f, {});
+  sounds.clear();
+  spoken.clear();
+  message.clear();
 }
 
 // True if the whole body could pass through the aperture as it stands now.
@@ -510,7 +527,9 @@ void World::substep(float dt, const Input& input) {
     hurtPlayer(kPlayerHealth, {}, false);
   }
 
-  for (size_t i = 0; i < guards.size(); ++i) updateGuard(int(i), dt);
+  // Enemies hold still during a scene, unless they are part of it.
+  if (!inScene() || (spared && player.health > 5))
+    for (size_t i = 0; i < guards.size(); ++i) updateGuard(int(i), dt);
   updateBolts(dt);
   updateDoors(dt);
   updateEvents(dt);
@@ -556,6 +575,7 @@ void World::jump95() {
 void World::step(float dt, const Input& input) {
   dt = std::clamp(dt, 0.0f, 0.1f);  // a long stall must not become one huge move
   if (map.exact95) return step95(dt, input);
+  if (inScene() && (input.forward != 0 || input.strafe != 0 || input.jump || input.rise != 0)) return step(dt, {});
   int n = std::max(1, int(std::ceil(dt / kMaxStep)));
   for (int i = 0; i < n; ++i) substep(dt / float(n), input);
   updateChunks(dt);

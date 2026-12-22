@@ -160,6 +160,7 @@ struct PersonSpawn {
   V3 feet;
   float yaw{};
   bool waits{};  // not there until told to run
+  bool thing{};  // a machine: drawn as it is, without joints or steps
 };
 struct Fire {
   int sector{};
@@ -170,7 +171,12 @@ struct Fire {
 // timers, "start", "broken X" and "dead GROUP".
 struct Script {
   std::string event, action, a, b;  // what a and b mean depends on the action
+  std::string unless;  // not if this event has happened already
   std::string who, recording;  // of a spoken line
+  // A camera's way: from the first place to the second, looking at a point or, with these set,
+  // at a person (their number), or at the player (-2).
+  V3 look, position2, look2;
+  int follow{-1};
   int sector{};
   V3 position;
   float number{};

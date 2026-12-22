@@ -31,7 +31,7 @@ struct Model {
     std::vector<Ring> rings;
   };
   float tiles{2};  // of texture per metre
-  std::vector<Part> parts;
+  std::vector<Part> parts, fine;  // fine: the same with rounder shapes, for when somebody is close
   std::vector<std::pair<std::string, V3>> points;  // named places, such as the muzzle
   V3 at(const std::string& name) const;
   V3 lightFrom() const;  // the point "light", or a little above the top
@@ -43,7 +43,7 @@ using FindLook = std::function<const Look*(const std::string&)>;
 Model parseModel(std::istream& in, const std::string& source, const FindLook& materials = {});
 Model loadModel(const std::string& path, const FindLook& materials = {});
 
-struct Shine { std::vector<Lighting::Glow> glows; V3 soft, eye; };
+struct Shine { std::vector<Lighting::Glow> glows; V3 soft, eye; bool fine{}; };
 void appendModel(std::vector<Vertex>& out, const Model& model, const Bones& bones, const Shine& light);
 
 // Where the bones of a person are. Standing space: forward +x, left +y, up +z, feet at the origin.

@@ -93,3 +93,77 @@ both foot_r leather .18 .16 .13 sides 10
 ring .04 0 -.098 0.070 0.120 3
 ring .04 0 -.06 0.065 0.108 2.8
 ring .00 0 .02 0.041 0.046
+part chest china .52 .47 .36 sides 7               # spine
+ring 0.160 0 0.205 .022 .034
+ring 0.140 0 0.284 .012 .020
+ring 0.105 0 0.345 .001 .001
+part chest china .52 .47 .36 sides 7               # spine
+ring 0.040 0 0.232 .022 .034
+ring 0.020 0 0.330 .012 .020
+ring -0.015 0 0.412 .001 .001
+part chest china .52 .47 .36 sides 7               # spine
+ring -0.080 0 0.228 .022 .034
+ring -0.100 0 0.335 .012 .020
+ring -0.135 0 0.428 .001 .001
+part chest china .52 .47 .36 sides 7               # spine
+ring -0.200 0 0.208 .022 .034
+ring -0.220 0 0.305 .012 .020
+ring -0.255 0 0.388 .001 .001
+part chest china .52 .47 .36 sides 7               # spine
+ring -0.320 0 0.175 .022 .034
+ring -0.340 0 0.259 .012 .020
+ring -0.375 0 0.325 .001 .001
+part chest china .52 .47 .36 sides 7               # spine
+ring -0.440 0 0.145 .022 .034
+ring -0.460 0 0.215 .012 .020
+ring -0.495 0 0.265 .001 .001
+part pelvis china .52 .47 .36 sides 7
+ring 0.100 0 0.135 .018 .028
+ring 0.055 0 0.255 .001 .001
+part pelvis china .52 .47 .36 sides 7
+ring -0.020 0 0.120 .018 .028
+ring -0.065 0 0.230 .001 .001
+part pelvis china .52 .47 .36 sides 7
+ring -0.140 0 0.100 .018 .028
+ring -0.185 0 0.190 .001 .001
+both chest grown .33 .36 .27 sides 12              # shoulder muscle
+ring .06 -.150 -.16 .05 .07
+ring .05 -.185 -.04 .085 .125
+ring .02 -.165 .10 .07 .11
+ring .00 -.110 .20 .02 .05
+both chest leather .33 .20 .16 x sides 6           # ribs that show
+ring -.34 -.172 -.02 .010 .05
+ring -.31 -.182 -.02 .012 .07
+ring -.28 -.180 -.02 .010 .05
+both chest leather .33 .20 .16 x sides 6
+ring -.24 -.186 -.02 .010 .05
+ring -.21 -.198 -.02 .012 .08
+ring -.18 -.196 -.02 .010 .05
+both head grown .25 .27 .20 x sides 9              # brow over the eyes
+ring .08 -.085 .095 .012 .012
+ring .16 -.092 .108 .022 .016
+ring .23 -.072 .092 .012 .010
+part head leather .09 .06 .05 x sides 8            # wet nose
+ring .400 0 .028 .030 .014
+ring .432 0 .024 .034 .018
+ring .446 0 .020 .012 .008
+part head leather .42 .10 .09 x sides 8            # tongue
+ring .06 0 -.032 .040 .010
+ring .24 0 -.034 .036 .009
+ring .34 0 -.040 .018 .006
+both head china .78 .73 .58 sides 6                 # upper teeth
+ring 0.4 -0.014 -0.044 .001 .001
+ring 0.4 -0.014 -0.024 .0045 .006
+ring 0.4 -0.014 .010 .0075 .009
+both head china .78 .73 .58 sides 6                 # upper teeth
+ring 0.34 -0.04 -0.059 .001 .001
+ring 0.34 -0.04 -0.032 .0045 .006
+ring 0.34 -0.04 .010 .0075 .009
+both head china .78 .73 .58 sides 6                 # upper teeth
+ring 0.28 -0.055 -0.049 .001 .001
+ring 0.28 -0.055 -0.026 .0045 .006
+ring 0.28 -0.055 .010 .0075 .009
+both head china .78 .73 .58 sides 6                 # upper teeth
+ring 0.22 -0.064 -0.039 .001 .001
+ring 0.22 -0.064 -0.022 .0045 .006
+ring 0.22 -0.064 .010 .0075 .009

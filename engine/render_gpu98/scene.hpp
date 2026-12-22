@@ -89,7 +89,8 @@ void appendPortalMask(std::vector<Vertex>& out, const PortalFrame& frame, float 
 
 constexpr int kTextureSize = 256;
 enum Layer { kPanel, kFloor, kCeiling, kOrganic, kCrate, kTrim, kSkin, kGlow, kArmor, kCloth, kLeather, kMetal, kFlesh,
-             kPlaster, kPlanks, kTiles, kDirt, kRug, kRock, kStone, kWood, kChecker, kCorrugated, kHazard, kFire, kShock, kFont, kLayerCount };
+             kPlaster, kPlanks, kTiles, kDirt, kRug, kRock, kStone, kWood, kChecker, kCorrugated, kHazard, kFire, kShock, kFont,
+             kHair, kFaceTalon, kFaceMan, kFaceMary, kFaceOld, kLayerCount };
 std::vector<uint8_t> buildTexture(int layer);  // RGBA8, kTextureSize squared
 // How much a surface of this kind shines, kept in the alpha of its picture.
 float glossOf(int layer);

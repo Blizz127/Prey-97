@@ -888,6 +888,7 @@ struct Walk : World {
     for (int i = 0; i < int(seconds * 60); ++i) {
       player.health = kPlayerHealth;  // this is about the way, not the fight
       step(1 / 60.f, {});
+      if (inScene()) skipScene();
     }
   }
   // True once there, or once the level is left.
@@ -898,6 +899,7 @@ struct Walk : World {
       player.yaw = std::atan2(d.y, d.x);
       player.health = kPlayerHealth;
       step(1 / 60.f, {1, 0, jump});
+      if (inScene()) skipScene();
     }
     if (leaveFor.empty()) std::cerr << "  stuck at " << player.eye.x << " " << player.eye.y << " on the way to " << x << " " << y << "\n";
     return !leaveFor.empty();

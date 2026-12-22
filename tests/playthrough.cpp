@@ -111,6 +111,7 @@ struct Player98 : World {
       }
     }
     step(1 / 60.f, walk);
+    if (inScene()) skipScene();
     hurt += std::max(0.0f, before - player.health);
     lowest = std::min(lowest, player.health);
     return fighting;

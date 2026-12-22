@@ -364,7 +364,9 @@ say('trigger silo_top silo 307 .3 12 314 3 14')
 say('trigger tunnel_end tunnel 400 17 0 404 20 3')
 say('trigger old_in old_alien 500.4 .4 0 507 3 3')
 say('trigger hall_in new_alien 608 0 0 612 8 4')
-say("""on start speak base_start talon The old Nike base. The canyon's on the other side. Only way is through.
+say("""on start camera outside 5.6 5.0 4.0 5.5 26.0 22.0 2.5 8.4 6.4 3.2 28.0 24.0 2.2
+on start after .8 arrive
+on arrive speak base_start talon The old Nike base. The canyon's on the other side. Only way is through.
 on gate bring yard
 on dead yard speak base_gate talon Nobody left at the gate. And the bunker's wide open. Great.
 on power speak base_power talon Power's back. That opens the silo.

@@ -99,6 +99,7 @@ Samples synthesize(Sound sound) {
     case Sound::kBeastBite: return make(0.4f, [&](float t) { float p = glide(t, 190, 90, 6); return tone(p) * (1 + tone(47 * t)) * fade(t, 9) + click(t, .13f, 60) * 1.4f + a.low(1500) * fade(t, 14); });
     case Sound::kBeastPain: return make(0.45f, [&](float t) { float p = glide(t, 420, 160, 5); return (tone(p) + .5f * tone(1.5f * p) + a.low(1700)) * rise(t, .01f) * fade(t, 7); });
     case Sound::kBeastDeath: return make(1.4f, [&](float t) { float p = glide(t, 260, 45, 1.9f); return (tone(p) + .6f * tone(1.5f * p)) * (1 + .5f * tone(29 * t)) * fade(t, 2.4f) + a.low(600) * 2 * fade(t, 3); });
+    case Sound::kShip: return makeLoop(3, [&](float t) { return tone(41 * t + .8f * tone(1.3333f * t)) + .5f * tone(82 * t) + a.low(260) * 1.1f + .18f * tone(410 * t + 2 * tone(2 * t)); });
     case Sound::kRipHum: return makeLoop(3, [&](float t) { return tone(55 * t) + .6f * tone(82.6f * t) + .35f * tone(165.4f * t + .3f * tone(.7f * t)) + a.low(500) * .5f; });
     case Sound::kAmbience: return makeLoop(8, [&](float t) { return a.low(110) * 5 * (1 + .4f * tone(.13f * t)) + .22f * tone(41 * t) + .12f * tone(61.7f * t) * (1 + tone(.21f * t)); });
     case Sound::kCount: break;

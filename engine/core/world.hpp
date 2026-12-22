@@ -221,11 +221,17 @@ struct Mine {
 // What the player brings from one level to the next.
 struct Person {
   enum State { kWaits, kStands, kRuns, kFallen, kTaken, kGone } state{kStands};
-  V3 feet, goal;
+  V3 feet, goal, from;
+  float glides{};  // seconds that the way to the goal takes, if it glides
   float yaw{}, since{}, walked{};
 };
 constexpr float kPersonSpeed = 2.9f;
-constexpr float kTakenTime = 4.0f;  // from the light around them to nothing left
+// A scene that the player watches: one shot after another, with nothing to do but skip it.
+struct Shot {
+  int script{-1};  // the line of the map that describes it
+  float start{}, seconds{};
+};
+constexpr float kTakenTime = 3.6f;  // from the light around them to nothing left
 
 struct Gas {
   float level{};  // 0..1
@@ -298,6 +304,10 @@ class World {
   std::vector<Guard> guards;
   std::vector<Person> people;
   std::vector<Gas> gas;  // per room
+  Shot shot;
+  bool inScene() const { return shot.script >= 0 && time < shot.start + shot.seconds; }
+  void sceneCamera(V3& eye, V3& look, int& sector) const;
+  void skipScene();  // what would have happened meanwhile happens at once
   bool spared{};  // beaten rather than killed: the event `beaten` happens instead of death
   float darkAt{-1};      // when the picture began to fade, or -1
   float dark() const { return darkAt < 0 ? 0 : std::min((time - darkAt) / kFadeTime, 1.0f); }
@@ -398,6 +408,7 @@ class World {
   std::vector<Pending> pending_;  // things that blow up in the next step
   std::vector<Solid> doorSolids_;  // closed, open, for each door
   uint32_t made_{};
+  std::vector<std::string> past_;  // events so far
   std::vector<std::pair<float, std::string>> timers_;
   bool started_{};
   void swing();

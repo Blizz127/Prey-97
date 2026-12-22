@@ -47,7 +47,8 @@ readout tech_crtdispsm.bmp 0 0 1.4 metal .24 .38 .26
 hazard_paint - 1 1 1 hazard .8 .8 .8
 space - 4 4 1 plaster .012 .014 .030
 port_glass - 2 2 1 plaster .10 .17 .19
-red_light - 1 1 1 plaster .75 .10 .07''')
+red_light - 1 1 1 plaster .75 .10 .07
+cell_bar - .6 1.2 1 plaster .27 .285 .30''')
 
 # Set by measuring against the screenshots of 1997: (light, reach)
 GAIN = {'loading': (1.9, 1.3), 'hall': (1.9, 1.2), 'conduit': (1.6, 1.2), 'electric': (1.5, 1.1), 'lock': (2.1, 1.25), 'cells': (3.0, 1.45),
@@ -234,7 +235,7 @@ def bars(x0, x1, y, leave=()):
     x = x0
     while x < x1:
         if not any(a < x < b for a, b in leave):
-            box(x - .025, y - .025, 0, x + .025, y + .025, 2.8, 'frame')
+            box(x - .025, y - .025, 0, x + .025, y + .025, 2.8, 'cell_bar')
         x += .30
     box(x0, y - .06, 2.8, x1, y + .06, 3.0, 'frame')
 
@@ -352,9 +353,11 @@ say('trigger upper_in upper 703 0 0 706 7 3')
 say('trigger halfway upper 711.5 0 0 714.5 7 3')
 say('trigger at_bridge upper 727 0 0 732 7 3')
 say('trigger bridge_in bridge 802.8 4 0 806 10 3')
-say("""on start speak ship_start talon rec=TBSameShit01 The ramp's shut. Only way now is through the ship.
+say("""on start camera loading 4.6 10.6 5.6 1.1 at talon 9.7 4.5 1.5 at talon
+on start after .8 inside
+on inside speak ship_start talon rec=TBSameShit01 The ramp's shut. Only way now is through the ship.
 on dead load_pack bring load_beast
-on dead load_beast speak ship_panel talon That panel has to work the door.
+on dead load_beast unless load_panel speak ship_panel talon That panel has to work the door.
 on load_panel open load_door
 on load_panel speak ship_open talon There we go.
 on hall_in bring hall_beasts
@@ -376,21 +379,25 @@ on broken port{i} speak ship_air talon Air's clearing. And that shutter let go. 
 say("""on broken override open second_door
 on broken override speak ship_second talon Second door. And now they know I'm here.
 on cells_in bring alarm
-on dead alarm speak ship_people talon There are people in here.
+on dead alarm unless by_mary speak ship_people talon There are people in here.
+on by_mary stand cells 518.4 4.1 0 65
+on by_mary camera cells 6.2 518.95 4.9 1.55 at mary 519.25 5.7 1.5 at mary
 on by_mary speak ship_mary mary Talon! The bars are bent, but I can't get through. Get the others out. Go!
-on by_mary after 7.5 answer
+on by_mary after 6 answer
+on answer camera cells 3.0 519.95 6.7 1.5 at talon
 on answer speak ship_answer talon I'm coming back for you.
 on broken controls open cell_a
 on broken controls speak ship_controls talon rec=TBInterface01 Let's see what this one opens.
 on broken controls after 2.4 men_leave
 on men_leave run man_a 506.2 2.2 0
 on men_leave run man_b 506.6 1.2 0
+on men_leave camera cells 3.4 503.6 5.5 1.7 506.0 2.4 1.0 503.9 5.2 1.6 506.4 3.8 1.2
 on men_leave speak ship_run talon rec=TBGoNowShort01 Go! Run!
 on men_leave after 1.4 step
 on step run man_a 506.2 4.6 0
 on step run man_b 506.3 3.7 0
 on men_leave after 5 hint
-on hint speak ship_hint talon The last cell, where the bars are gone. There's something behind that wall.
+on hint unless hidden_panel speak ship_hint talon The last cell, where the bars are gone. There's something behind that wall.
 on hint after 1 follow
 on follow run man_a 518.4 4.4 0
 on follow run man_b 516.8 4.0 0
@@ -404,6 +411,7 @@ on dead last_pack speak ship_bridge talon The bridge. Right behind that door.
 on at_bridge open bridge_door
 on bridge_in run friend_a 813.6 5.4 0
 on bridge_in run friend_b 813.6 10.2 0
+on bridge_in camera bridge 4.6 803.0 1.4 3.4 813.0 7.4 1.8 805.6 1.6 2.9 815.0 7.4 2.0
 on bridge_in speak ship_shut talon This is it. That panel by the door has to shut it.
 on seal shut bridge_door
 on seal lock bridge_door
@@ -411,6 +419,7 @@ on seal speak ship_steer talon That'll hold them. Okay. How do you drive this th
 on seal after 8 noise
 on noise speak ship_noise talon Something's at the door.
 on noise after 3 burst
+on burst camera bridge 2.6 809.4 11.4 1.3 801.0 7.0 1.5 808.8 11.0 1.4 801.0 7.0 1.5
 on burst blast bridge 801.0 7 1.2 3
 on burst open bridge_door
 on burst after 0.3 swarm_in
@@ -421,12 +430,14 @@ on swarm_in after 2.4 hit_b
 on hit_b fall friend_b
 on swarm_in spare
 on swarm_in after 16 taken_alive
-on beaten dark
-on beaten speak ship_end grandfather rec=GrandF_Naago01 My brave son. Do not let them make you their prey.
-on beaten after 9 the_end
-on taken_alive dark
-on taken_alive speak ship_end grandfather rec=GrandF_Naago01 My brave son. Do not let them make you their prey.
-on taken_alive after 9 the_end
+on beaten after .01 captured
+on taken_alive unless beaten after .01 captured
+on captured camera bridge 12 809.6 12.4 4.6 at talon 808.8 11.2 3.0 at talon
+on captured after 1.5 last_words
+on last_words speak ship_end grandfather rec=GrandF_Naago01 My brave son. Do not let them make you their prey.
+on captured after 7 night
+on night dark
+on night after 3 the_end
 on the_end text Talon is a prisoner. Chapter 3 is still to be built.""")
 say(f'spawn loading {f(9.0, 1.6, 1.7, 90)}')
 write('trocaran_shuttle')

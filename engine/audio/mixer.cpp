@@ -87,6 +87,9 @@ void Mixer::update(World& world) {
     const Rip& r = world.rips[i];
     loop(Sound::kRipHum, int(i), 0.35f * std::min(r.half, 1.0f), false, r.sector, r.frame.center);
   }
+  for (size_t i = 0; i < world.people.size(); ++i)
+    if (world.map.people[i].thing && world.people[i].state != Person::kWaits && world.people[i].state != Person::kGone)
+      loop(Sound::kShip, 1000 + int(i), 1.6f, false, world.map.people[i].sector, world.people[i].feet);
   for (Voice& v : voices_) place(v, world);
 }
 

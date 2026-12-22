@@ -28,6 +28,7 @@ material hazard_paint - 1 1 1 hazard .8 .8 .8
 material space - 4 4 1 plaster .012 .014 .030
 material port_glass - 2 2 1 plaster .10 .17 .19
 material red_light - 1 1 1 plaster .75 .10 .07
+material cell_bar - .6 1.2 1 plaster .27 .285 .30
 
 # --- the loading room, past the airlock
 sector loading slate 0 0 0 18 14 5.2
@@ -189,139 +190,139 @@ box cells 509.85 6.1 0 510.15 9 4 wall_vent
 box cells 516.85 6.1 0 517.15 9 4 wall_vent
 box cells 523.85 6.1 0 524.15 9 4 wall_vent
 box cells 502.85 6 3 524.15 6.2 4 wall_vent
-box cells 503.275 2.875 0 503.325 2.925 2.8 frame
-box cells 503.575 2.875 0 503.625 2.925 2.8 frame
-box cells 503.875 2.875 0 503.925 2.925 2.8 frame
-box cells 504.175 2.875 0 504.225 2.925 2.8 frame
-box cells 504.475 2.875 0 504.525 2.925 2.8 frame
-box cells 504.775 2.875 0 504.825 2.925 2.8 frame
-box cells 505.075 2.875 0 505.125 2.925 2.8 frame
-box cells 507.175 2.875 0 507.225 2.925 2.8 frame
-box cells 507.475 2.875 0 507.525 2.925 2.8 frame
-box cells 507.775 2.875 0 507.825 2.925 2.8 frame
-box cells 508.075 2.875 0 508.125 2.925 2.8 frame
-box cells 508.375 2.875 0 508.425 2.925 2.8 frame
-box cells 508.675 2.875 0 508.725 2.925 2.8 frame
-box cells 508.975 2.875 0 509.025 2.925 2.8 frame
-box cells 509.275 2.875 0 509.325 2.925 2.8 frame
-box cells 509.575 2.875 0 509.625 2.925 2.8 frame
+box cells 503.275 2.875 0 503.325 2.925 2.8 cell_bar
+box cells 503.575 2.875 0 503.625 2.925 2.8 cell_bar
+box cells 503.875 2.875 0 503.925 2.925 2.8 cell_bar
+box cells 504.175 2.875 0 504.225 2.925 2.8 cell_bar
+box cells 504.475 2.875 0 504.525 2.925 2.8 cell_bar
+box cells 504.775 2.875 0 504.825 2.925 2.8 cell_bar
+box cells 505.075 2.875 0 505.125 2.925 2.8 cell_bar
+box cells 507.175 2.875 0 507.225 2.925 2.8 cell_bar
+box cells 507.475 2.875 0 507.525 2.925 2.8 cell_bar
+box cells 507.775 2.875 0 507.825 2.925 2.8 cell_bar
+box cells 508.075 2.875 0 508.125 2.925 2.8 cell_bar
+box cells 508.375 2.875 0 508.425 2.925 2.8 cell_bar
+box cells 508.675 2.875 0 508.725 2.925 2.8 cell_bar
+box cells 508.975 2.875 0 509.025 2.925 2.8 cell_bar
+box cells 509.275 2.875 0 509.325 2.925 2.8 cell_bar
+box cells 509.575 2.875 0 509.625 2.925 2.8 cell_bar
 box cells 503.3 2.84 2.8 509.9 2.96 3 frame
 door cells cell_a 505.5 2.86 0.005 506.85 2.94 2.79 505.5 2.86 right grate_wide
 lock cell_a
-box cells 510.275 2.875 0 510.325 2.925 2.8 frame
-box cells 510.575 2.875 0 510.625 2.925 2.8 frame
-box cells 510.875 2.875 0 510.925 2.925 2.8 frame
-box cells 511.175 2.875 0 511.225 2.925 2.8 frame
-box cells 511.475 2.875 0 511.525 2.925 2.8 frame
-box cells 511.775 2.875 0 511.825 2.925 2.8 frame
-box cells 512.075 2.875 0 512.125 2.925 2.8 frame
-box cells 512.375 2.875 0 512.425 2.925 2.8 frame
-box cells 512.675 2.875 0 512.725 2.925 2.8 frame
-box cells 512.975 2.875 0 513.025 2.925 2.8 frame
-box cells 513.275 2.875 0 513.325 2.925 2.8 frame
-box cells 513.575 2.875 0 513.625 2.925 2.8 frame
-box cells 513.875 2.875 0 513.925 2.925 2.8 frame
-box cells 514.175 2.875 0 514.225 2.925 2.8 frame
-box cells 514.475 2.875 0 514.525 2.925 2.8 frame
-box cells 514.775 2.875 0 514.825 2.925 2.8 frame
-box cells 515.075 2.875 0 515.125 2.925 2.8 frame
-box cells 515.375 2.875 0 515.425 2.925 2.8 frame
-box cells 515.675 2.875 0 515.725 2.925 2.8 frame
-box cells 515.975 2.875 0 516.025 2.925 2.8 frame
-box cells 516.275 2.875 0 516.325 2.925 2.8 frame
-box cells 516.575 2.875 0 516.625 2.925 2.8 frame
-box cells 516.875 2.875 0 516.925 2.925 2.8 frame
+box cells 510.275 2.875 0 510.325 2.925 2.8 cell_bar
+box cells 510.575 2.875 0 510.625 2.925 2.8 cell_bar
+box cells 510.875 2.875 0 510.925 2.925 2.8 cell_bar
+box cells 511.175 2.875 0 511.225 2.925 2.8 cell_bar
+box cells 511.475 2.875 0 511.525 2.925 2.8 cell_bar
+box cells 511.775 2.875 0 511.825 2.925 2.8 cell_bar
+box cells 512.075 2.875 0 512.125 2.925 2.8 cell_bar
+box cells 512.375 2.875 0 512.425 2.925 2.8 cell_bar
+box cells 512.675 2.875 0 512.725 2.925 2.8 cell_bar
+box cells 512.975 2.875 0 513.025 2.925 2.8 cell_bar
+box cells 513.275 2.875 0 513.325 2.925 2.8 cell_bar
+box cells 513.575 2.875 0 513.625 2.925 2.8 cell_bar
+box cells 513.875 2.875 0 513.925 2.925 2.8 cell_bar
+box cells 514.175 2.875 0 514.225 2.925 2.8 cell_bar
+box cells 514.475 2.875 0 514.525 2.925 2.8 cell_bar
+box cells 514.775 2.875 0 514.825 2.925 2.8 cell_bar
+box cells 515.075 2.875 0 515.125 2.925 2.8 cell_bar
+box cells 515.375 2.875 0 515.425 2.925 2.8 cell_bar
+box cells 515.675 2.875 0 515.725 2.925 2.8 cell_bar
+box cells 515.975 2.875 0 516.025 2.925 2.8 cell_bar
+box cells 516.275 2.875 0 516.325 2.925 2.8 cell_bar
+box cells 516.575 2.875 0 516.625 2.925 2.8 cell_bar
+box cells 516.875 2.875 0 516.925 2.925 2.8 cell_bar
 box cells 510.3 2.84 2.8 516.9 2.96 3 frame
-box cells 517.275 2.875 0 517.325 2.925 2.8 frame
-box cells 517.575 2.875 0 517.625 2.925 2.8 frame
-box cells 517.875 2.875 0 517.925 2.925 2.8 frame
-box cells 518.175 2.875 0 518.225 2.925 2.8 frame
-box cells 518.475 2.875 0 518.525 2.925 2.8 frame
-box cells 518.775 2.875 0 518.825 2.925 2.8 frame
-box cells 519.075 2.875 0 519.125 2.925 2.8 frame
-box cells 519.375 2.875 0 519.425 2.925 2.8 frame
-box cells 521.175 2.875 0 521.225 2.925 2.8 frame
-box cells 521.475 2.875 0 521.525 2.925 2.8 frame
-box cells 521.775 2.875 0 521.825 2.925 2.8 frame
-box cells 522.075 2.875 0 522.125 2.925 2.8 frame
-box cells 522.375 2.875 0 522.425 2.925 2.8 frame
-box cells 522.675 2.875 0 522.725 2.925 2.8 frame
-box cells 522.975 2.875 0 523.025 2.925 2.8 frame
-box cells 523.275 2.875 0 523.325 2.925 2.8 frame
-box cells 523.575 2.875 0 523.625 2.925 2.8 frame
-box cells 523.875 2.875 0 523.925 2.925 2.8 frame
+box cells 517.275 2.875 0 517.325 2.925 2.8 cell_bar
+box cells 517.575 2.875 0 517.625 2.925 2.8 cell_bar
+box cells 517.875 2.875 0 517.925 2.925 2.8 cell_bar
+box cells 518.175 2.875 0 518.225 2.925 2.8 cell_bar
+box cells 518.475 2.875 0 518.525 2.925 2.8 cell_bar
+box cells 518.775 2.875 0 518.825 2.925 2.8 cell_bar
+box cells 519.075 2.875 0 519.125 2.925 2.8 cell_bar
+box cells 519.375 2.875 0 519.425 2.925 2.8 cell_bar
+box cells 521.175 2.875 0 521.225 2.925 2.8 cell_bar
+box cells 521.475 2.875 0 521.525 2.925 2.8 cell_bar
+box cells 521.775 2.875 0 521.825 2.925 2.8 cell_bar
+box cells 522.075 2.875 0 522.125 2.925 2.8 cell_bar
+box cells 522.375 2.875 0 522.425 2.925 2.8 cell_bar
+box cells 522.675 2.875 0 522.725 2.925 2.8 cell_bar
+box cells 522.975 2.875 0 523.025 2.925 2.8 cell_bar
+box cells 523.275 2.875 0 523.325 2.925 2.8 cell_bar
+box cells 523.575 2.875 0 523.625 2.925 2.8 cell_bar
+box cells 523.875 2.875 0 523.925 2.925 2.8 cell_bar
 box cells 517.3 2.84 2.8 523.9 2.96 3 frame
 box cells 519.5 2.6 0 519.56 2.66 0.7 frame
-box cells 503.275 6.075 0 503.325 6.125 2.8 frame
-box cells 503.575 6.075 0 503.625 6.125 2.8 frame
-box cells 503.875 6.075 0 503.925 6.125 2.8 frame
-box cells 504.175 6.075 0 504.225 6.125 2.8 frame
-box cells 504.475 6.075 0 504.525 6.125 2.8 frame
-box cells 504.775 6.075 0 504.825 6.125 2.8 frame
-box cells 505.075 6.075 0 505.125 6.125 2.8 frame
-box cells 505.375 6.075 0 505.425 6.125 2.8 frame
-box cells 505.675 6.075 0 505.725 6.125 2.8 frame
-box cells 505.975 6.075 0 506.025 6.125 2.8 frame
-box cells 506.275 6.075 0 506.325 6.125 2.8 frame
-box cells 506.575 6.075 0 506.625 6.125 2.8 frame
-box cells 506.875 6.075 0 506.925 6.125 2.8 frame
-box cells 507.175 6.075 0 507.225 6.125 2.8 frame
-box cells 507.475 6.075 0 507.525 6.125 2.8 frame
-box cells 507.775 6.075 0 507.825 6.125 2.8 frame
-box cells 508.075 6.075 0 508.125 6.125 2.8 frame
-box cells 508.375 6.075 0 508.425 6.125 2.8 frame
-box cells 508.675 6.075 0 508.725 6.125 2.8 frame
-box cells 508.975 6.075 0 509.025 6.125 2.8 frame
-box cells 509.275 6.075 0 509.325 6.125 2.8 frame
-box cells 509.575 6.075 0 509.625 6.125 2.8 frame
+box cells 503.275 6.075 0 503.325 6.125 2.8 cell_bar
+box cells 503.575 6.075 0 503.625 6.125 2.8 cell_bar
+box cells 503.875 6.075 0 503.925 6.125 2.8 cell_bar
+box cells 504.175 6.075 0 504.225 6.125 2.8 cell_bar
+box cells 504.475 6.075 0 504.525 6.125 2.8 cell_bar
+box cells 504.775 6.075 0 504.825 6.125 2.8 cell_bar
+box cells 505.075 6.075 0 505.125 6.125 2.8 cell_bar
+box cells 505.375 6.075 0 505.425 6.125 2.8 cell_bar
+box cells 505.675 6.075 0 505.725 6.125 2.8 cell_bar
+box cells 505.975 6.075 0 506.025 6.125 2.8 cell_bar
+box cells 506.275 6.075 0 506.325 6.125 2.8 cell_bar
+box cells 506.575 6.075 0 506.625 6.125 2.8 cell_bar
+box cells 506.875 6.075 0 506.925 6.125 2.8 cell_bar
+box cells 507.175 6.075 0 507.225 6.125 2.8 cell_bar
+box cells 507.475 6.075 0 507.525 6.125 2.8 cell_bar
+box cells 507.775 6.075 0 507.825 6.125 2.8 cell_bar
+box cells 508.075 6.075 0 508.125 6.125 2.8 cell_bar
+box cells 508.375 6.075 0 508.425 6.125 2.8 cell_bar
+box cells 508.675 6.075 0 508.725 6.125 2.8 cell_bar
+box cells 508.975 6.075 0 509.025 6.125 2.8 cell_bar
+box cells 509.275 6.075 0 509.325 6.125 2.8 cell_bar
+box cells 509.575 6.075 0 509.625 6.125 2.8 cell_bar
 box cells 503.3 6.04 2.8 509.9 6.16 3 frame
-box cells 510.275 6.075 0 510.325 6.125 2.8 frame
-box cells 510.575 6.075 0 510.625 6.125 2.8 frame
-box cells 510.875 6.075 0 510.925 6.125 2.8 frame
-box cells 511.175 6.075 0 511.225 6.125 2.8 frame
-box cells 511.475 6.075 0 511.525 6.125 2.8 frame
-box cells 511.775 6.075 0 511.825 6.125 2.8 frame
-box cells 512.075 6.075 0 512.125 6.125 2.8 frame
-box cells 512.375 6.075 0 512.425 6.125 2.8 frame
-box cells 512.675 6.075 0 512.725 6.125 2.8 frame
-box cells 512.975 6.075 0 513.025 6.125 2.8 frame
-box cells 513.275 6.075 0 513.325 6.125 2.8 frame
-box cells 513.575 6.075 0 513.625 6.125 2.8 frame
-box cells 513.875 6.075 0 513.925 6.125 2.8 frame
-box cells 514.175 6.075 0 514.225 6.125 2.8 frame
-box cells 514.475 6.075 0 514.525 6.125 2.8 frame
-box cells 514.775 6.075 0 514.825 6.125 2.8 frame
-box cells 515.075 6.075 0 515.125 6.125 2.8 frame
-box cells 515.375 6.075 0 515.425 6.125 2.8 frame
-box cells 515.675 6.075 0 515.725 6.125 2.8 frame
-box cells 515.975 6.075 0 516.025 6.125 2.8 frame
-box cells 516.275 6.075 0 516.325 6.125 2.8 frame
-box cells 516.575 6.075 0 516.625 6.125 2.8 frame
-box cells 516.875 6.075 0 516.925 6.125 2.8 frame
+box cells 510.275 6.075 0 510.325 6.125 2.8 cell_bar
+box cells 510.575 6.075 0 510.625 6.125 2.8 cell_bar
+box cells 510.875 6.075 0 510.925 6.125 2.8 cell_bar
+box cells 511.175 6.075 0 511.225 6.125 2.8 cell_bar
+box cells 511.475 6.075 0 511.525 6.125 2.8 cell_bar
+box cells 511.775 6.075 0 511.825 6.125 2.8 cell_bar
+box cells 512.075 6.075 0 512.125 6.125 2.8 cell_bar
+box cells 512.375 6.075 0 512.425 6.125 2.8 cell_bar
+box cells 512.675 6.075 0 512.725 6.125 2.8 cell_bar
+box cells 512.975 6.075 0 513.025 6.125 2.8 cell_bar
+box cells 513.275 6.075 0 513.325 6.125 2.8 cell_bar
+box cells 513.575 6.075 0 513.625 6.125 2.8 cell_bar
+box cells 513.875 6.075 0 513.925 6.125 2.8 cell_bar
+box cells 514.175 6.075 0 514.225 6.125 2.8 cell_bar
+box cells 514.475 6.075 0 514.525 6.125 2.8 cell_bar
+box cells 514.775 6.075 0 514.825 6.125 2.8 cell_bar
+box cells 515.075 6.075 0 515.125 6.125 2.8 cell_bar
+box cells 515.375 6.075 0 515.425 6.125 2.8 cell_bar
+box cells 515.675 6.075 0 515.725 6.125 2.8 cell_bar
+box cells 515.975 6.075 0 516.025 6.125 2.8 cell_bar
+box cells 516.275 6.075 0 516.325 6.125 2.8 cell_bar
+box cells 516.575 6.075 0 516.625 6.125 2.8 cell_bar
+box cells 516.875 6.075 0 516.925 6.125 2.8 cell_bar
 box cells 510.3 6.04 2.8 516.9 6.16 3 frame
-box cells 517.275 6.075 0 517.325 6.125 2.8 frame
-box cells 517.575 6.075 0 517.625 6.125 2.8 frame
-box cells 517.875 6.075 0 517.925 6.125 2.8 frame
-box cells 518.175 6.075 0 518.225 6.125 2.8 frame
-box cells 518.475 6.075 0 518.525 6.125 2.8 frame
-box cells 518.775 6.075 0 518.825 6.125 2.8 frame
-box cells 519.075 6.075 0 519.125 6.125 2.8 frame
-box cells 519.375 6.075 0 519.425 6.125 2.8 frame
-box cells 519.675 6.075 0 519.725 6.125 2.8 frame
-box cells 519.975 6.075 0 520.025 6.125 2.8 frame
-box cells 520.275 6.075 0 520.325 6.125 2.8 frame
-box cells 520.575 6.075 0 520.625 6.125 2.8 frame
-box cells 520.875 6.075 0 520.925 6.125 2.8 frame
-box cells 521.175 6.075 0 521.225 6.125 2.8 frame
-box cells 521.475 6.075 0 521.525 6.125 2.8 frame
-box cells 521.775 6.075 0 521.825 6.125 2.8 frame
-box cells 522.075 6.075 0 522.125 6.125 2.8 frame
-box cells 522.375 6.075 0 522.425 6.125 2.8 frame
-box cells 522.675 6.075 0 522.725 6.125 2.8 frame
-box cells 522.975 6.075 0 523.025 6.125 2.8 frame
-box cells 523.275 6.075 0 523.325 6.125 2.8 frame
-box cells 523.575 6.075 0 523.625 6.125 2.8 frame
-box cells 523.875 6.075 0 523.925 6.125 2.8 frame
+box cells 517.275 6.075 0 517.325 6.125 2.8 cell_bar
+box cells 517.575 6.075 0 517.625 6.125 2.8 cell_bar
+box cells 517.875 6.075 0 517.925 6.125 2.8 cell_bar
+box cells 518.175 6.075 0 518.225 6.125 2.8 cell_bar
+box cells 518.475 6.075 0 518.525 6.125 2.8 cell_bar
+box cells 518.775 6.075 0 518.825 6.125 2.8 cell_bar
+box cells 519.075 6.075 0 519.125 6.125 2.8 cell_bar
+box cells 519.375 6.075 0 519.425 6.125 2.8 cell_bar
+box cells 519.675 6.075 0 519.725 6.125 2.8 cell_bar
+box cells 519.975 6.075 0 520.025 6.125 2.8 cell_bar
+box cells 520.275 6.075 0 520.325 6.125 2.8 cell_bar
+box cells 520.575 6.075 0 520.625 6.125 2.8 cell_bar
+box cells 520.875 6.075 0 520.925 6.125 2.8 cell_bar
+box cells 521.175 6.075 0 521.225 6.125 2.8 cell_bar
+box cells 521.475 6.075 0 521.525 6.125 2.8 cell_bar
+box cells 521.775 6.075 0 521.825 6.125 2.8 cell_bar
+box cells 522.075 6.075 0 522.125 6.125 2.8 cell_bar
+box cells 522.375 6.075 0 522.425 6.125 2.8 cell_bar
+box cells 522.675 6.075 0 522.725 6.125 2.8 cell_bar
+box cells 522.975 6.075 0 523.025 6.125 2.8 cell_bar
+box cells 523.275 6.075 0 523.325 6.125 2.8 cell_bar
+box cells 523.575 6.075 0 523.625 6.125 2.8 cell_bar
+box cells 523.875 6.075 0 523.925 6.125 2.8 cell_bar
 box cells 517.3 6.04 2.8 523.9 6.16 3 frame
 box cells 504 0.5 0.42 505.9 1.3 0.5 shelf
 box cells 504.1 0.6 0 504.16 1.2 0.42 frame
@@ -500,9 +501,11 @@ trigger upper_in upper 703 0 0 706 7 3
 trigger halfway upper 711.5 0 0 714.5 7 3
 trigger at_bridge upper 727 0 0 732 7 3
 trigger bridge_in bridge 802.8 4 0 806 10 3
-on start speak ship_start talon rec=TBSameShit01 The ramp's shut. Only way now is through the ship.
+on start camera loading 4.6 10.6 5.6 1.1 at talon 9.7 4.5 1.5 at talon
+on start after .8 inside
+on inside speak ship_start talon rec=TBSameShit01 The ramp's shut. Only way now is through the ship.
 on dead load_pack bring load_beast
-on dead load_beast speak ship_panel talon That panel has to work the door.
+on dead load_beast unless load_panel speak ship_panel talon That panel has to work the door.
 on load_panel open load_door
 on load_panel speak ship_open talon There we go.
 on hall_in bring hall_beasts
@@ -525,21 +528,25 @@ on broken port1 speak ship_air talon Air's clearing. And that shutter let go. Wh
 on broken override open second_door
 on broken override speak ship_second talon Second door. And now they know I'm here.
 on cells_in bring alarm
-on dead alarm speak ship_people talon There are people in here.
+on dead alarm unless by_mary speak ship_people talon There are people in here.
+on by_mary stand cells 518.4 4.1 0 65
+on by_mary camera cells 6.2 518.95 4.9 1.55 at mary 519.25 5.7 1.5 at mary
 on by_mary speak ship_mary mary Talon! The bars are bent, but I can't get through. Get the others out. Go!
-on by_mary after 7.5 answer
+on by_mary after 6 answer
+on answer camera cells 3.0 519.95 6.7 1.5 at talon
 on answer speak ship_answer talon I'm coming back for you.
 on broken controls open cell_a
 on broken controls speak ship_controls talon rec=TBInterface01 Let's see what this one opens.
 on broken controls after 2.4 men_leave
 on men_leave run man_a 506.2 2.2 0
 on men_leave run man_b 506.6 1.2 0
+on men_leave camera cells 3.4 503.6 5.5 1.7 506.0 2.4 1.0 503.9 5.2 1.6 506.4 3.8 1.2
 on men_leave speak ship_run talon rec=TBGoNowShort01 Go! Run!
 on men_leave after 1.4 step
 on step run man_a 506.2 4.6 0
 on step run man_b 506.3 3.7 0
 on men_leave after 5 hint
-on hint speak ship_hint talon The last cell, where the bars are gone. There's something behind that wall.
+on hint unless hidden_panel speak ship_hint talon The last cell, where the bars are gone. There's something behind that wall.
 on hint after 1 follow
 on follow run man_a 518.4 4.4 0
 on follow run man_b 516.8 4.0 0
@@ -553,6 +560,7 @@ on dead last_pack speak ship_bridge talon The bridge. Right behind that door.
 on at_bridge open bridge_door
 on bridge_in run friend_a 813.6 5.4 0
 on bridge_in run friend_b 813.6 10.2 0
+on bridge_in camera bridge 4.6 803.0 1.4 3.4 813.0 7.4 1.8 805.6 1.6 2.9 815.0 7.4 2.0
 on bridge_in speak ship_shut talon This is it. That panel by the door has to shut it.
 on seal shut bridge_door
 on seal lock bridge_door
@@ -560,6 +568,7 @@ on seal speak ship_steer talon That'll hold them. Okay. How do you drive this th
 on seal after 8 noise
 on noise speak ship_noise talon Something's at the door.
 on noise after 3 burst
+on burst camera bridge 2.6 809.4 11.4 1.3 801.0 7.0 1.5 808.8 11.0 1.4 801.0 7.0 1.5
 on burst blast bridge 801.0 7 1.2 3
 on burst open bridge_door
 on burst after 0.3 swarm_in
@@ -570,11 +579,13 @@ on swarm_in after 2.4 hit_b
 on hit_b fall friend_b
 on swarm_in spare
 on swarm_in after 16 taken_alive
-on beaten dark
-on beaten speak ship_end grandfather rec=GrandF_Naago01 My brave son. Do not let them make you their prey.
-on beaten after 9 the_end
-on taken_alive dark
-on taken_alive speak ship_end grandfather rec=GrandF_Naago01 My brave son. Do not let them make you their prey.
-on taken_alive after 9 the_end
+on beaten after .01 captured
+on taken_alive unless beaten after .01 captured
+on captured camera bridge 12 809.6 12.4 4.6 at talon 808.8 11.2 3.0 at talon
+on captured after 1.5 last_words
+on last_words speak ship_end grandfather rec=GrandF_Naago01 My brave son. Do not let them make you their prey.
+on captured after 7 night
+on night dark
+on night after 3 the_end
 on the_end text Talon is a prisoner. Chapter 3 is still to be built.
 spawn loading 9 1.6 1.7 90

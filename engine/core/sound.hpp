@@ -12,7 +12,7 @@ enum class Sound {
   kGuardAlert, kGuardPain, kGuardDeath, kHurt, kDeath, kHeartbeat,
   kStep, kJump, kLand, kCross, kMineThrow, kMineLand, kRipOpen, kRipClose, kBreak, kExplosion, kDoor,
   kSwing, kPickup, kHeal, kLocked, kBeastRoar, kBeastBite, kBeastPain, kBeastDeath,
-  kRipHum, kAmbience,  // these two loop
+  kRipHum, kAmbience, kShip,  // these three loop
   kCount
 };
 constexpr int kSoundCount = int(Sound::kCount);
@@ -21,7 +21,7 @@ constexpr std::array<const char*, kSoundCount> kSoundNames = {
     "guard_alert", "guard_pain", "guard_death", "hurt", "death", "heartbeat",
     "step", "jump", "land", "cross", "mine_throw", "mine_land", "rip_open", "rip_close", "break", "explosion", "door",
     "swing", "pickup", "heal", "locked", "beast_roar", "beast_bite", "beast_pain", "beast_death",
-    "rip_hum", "ambience"};
+    "rip_hum", "ambience", "ship"};
 constexpr bool loops(Sound s) { return s == Sound::kRipHum || s == Sound::kAmbience; }
 
 // Moments at which somebody may say something. What is said is up to the game's voices.cfg.

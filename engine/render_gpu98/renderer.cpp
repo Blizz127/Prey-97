@@ -99,7 +99,7 @@ SDL_GPUGraphicsPipeline* Renderer::worldPipeline(Pass pass, bool flipped, Surfac
   attributes[3] = {3, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, 36};
   info.vertex_input_state = {&buffer, 1, attributes, 4};
   info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
-  info.rasterizer_state.cull_mode = pass == kDepthReset || pass == kFireBlend || pass == kShadow ? SDL_GPU_CULLMODE_NONE : SDL_GPU_CULLMODE_BACK;
+  info.rasterizer_state.cull_mode = pass == kDepthReset || pass == kFireBlend || pass == kShadow || pass == kShadowDone ? SDL_GPU_CULLMODE_NONE : SDL_GPU_CULLMODE_BACK;
   // A mirrored view reverses screen-space winding.
   info.rasterizer_state.front_face = flipped ? SDL_GPU_FRONTFACE_CLOCKWISE : SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE;
   info.rasterizer_state.enable_depth_clip = true;
@@ -107,14 +107,12 @@ SDL_GPUGraphicsPipeline* Renderer::worldPipeline(Pass pass, bool flipped, Surfac
   bool rewriteDepth = pass == kDepthReset || pass == kMaskPop;
   auto& ds = info.depth_stencil_state;
   ds.enable_depth_test = true;
-  ds.enable_depth_write = pass == kOpaque || pass == kShadow || rewriteDepth;
-  ds.compare_op = rewriteDepth ? SDL_GPU_COMPAREOP_ALWAYS
-                  : pass == kShadow ? SDL_GPU_COMPAREOP_LESS  // so that no spot is darkened twice
-                                    : SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
+  ds.enable_depth_write = pass == kOpaque || rewriteDepth;
+  ds.compare_op = rewriteDepth ? SDL_GPU_COMPAREOP_ALWAYS : SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
   ds.enable_stencil_test = true;
   ds.compare_mask = ds.write_mask = 0xff;
-  SDL_GPUStencilOp op = pass == kMaskPush  ? SDL_GPU_STENCILOP_INCREMENT_AND_CLAMP
-                        : pass == kMaskPop ? SDL_GPU_STENCILOP_DECREMENT_AND_CLAMP
+  SDL_GPUStencilOp op = pass == kMaskPush || pass == kShadow ? SDL_GPU_STENCILOP_INCREMENT_AND_CLAMP
+                        : pass == kMaskPop || pass == kShadowDone ? SDL_GPU_STENCILOP_DECREMENT_AND_CLAMP
                                            : SDL_GPU_STENCILOP_KEEP;
   ds.front_stencil_state = {SDL_GPU_STENCILOP_KEEP, op, SDL_GPU_STENCILOP_KEEP, SDL_GPU_COMPAREOP_EQUAL};
   ds.back_stencil_state = ds.front_stencil_state;
@@ -511,7 +509,12 @@ void Renderer::drawView(const World& world, const View& view) {
   for (size_t i = 0; i < world.decals.size(); ++i)
     if (world.decals[i].sector == view.sector) draw(kMirrorBlend, view, movingVertices_, decals_[i], world.decals[i].kind == Decal::kScorch ? .72f : .9f);
   for (const Shadow& b : shadows_)
-    if (b.sector == view.sector) draw(kShadow, view, movingVertices_, b.range, b.strength);
+    if (b.sector == view.sector) {
+      draw(kShadow, view, movingVertices_, b.range, b.strength);
+      View counted = view;
+      ++counted.level;
+      draw(kShadowDone, counted, movingVertices_, b.range);
+    }
   for (size_t i = 0; i < map.creatures.size(); ++i)
     if (map.creatures[i].sector == view.sector) draw(kOpaque, view, movingVertices_, creatures_[i]);
   for (size_t i = 0; i < world.mines.size(); ++i)
@@ -525,7 +528,7 @@ void Renderer::drawView(const World& world, const View& view) {
     if (b.sector == view.sector) draw(kOpaque, view, movingVertices_, b.range);
   // Nobody sees their own body straight on, nor from inside a copy of it.
   for (const Body& b : bodies_)
-    if (view.level > 0 && b.sector == view.sector && length(b.eye - view.eye) > 0.3f) draw(kOpaque, view, movingVertices_, b.range);
+    if ((view.level > 0 || scene98_) && b.sector == view.sector && length(b.eye - view.eye) > 0.3f) draw(kOpaque, view, movingVertices_, b.range);
 
   // Clips everything on the near side of a plane given in the inner room's space.
   auto finish = [&](View& inner, V3 n, V3 onPlane) {
@@ -670,7 +673,7 @@ void Renderer::buildMovingParts(const World& world) {
     const Lit& l = litAt(0xb0000000u + uint32_t(i), c.sector, c.feet + up * .5f, up);
     Pose lying;
     lying.fallen = 1;
-    chunks_.push_back({c.sector, c.feet, record([&] { appendModel(moving_, corpseModels_[i], poseBones(lying, standing(c.feet, c.yaw, c.sector)), {l.glows, l.soft * 1.4f, watcher_}); })});
+    chunks_.push_back({c.sector, c.feet, record([&] { appendModel(moving_, corpseModels_[i], poseBones(lying, standing(c.feet, c.yaw, c.sector)), {l.glows, l.soft * 1.4f, watcher_, rich_ && length(c.feet - watcher_) < 9}); })});
   }
   for (size_t i = 0; i < world.map.stations.size(); ++i) {
     const HealthStation& s = world.map.stations[i];
@@ -756,10 +759,17 @@ void Renderer::buildMovingParts(const World& world) {
   }
 
   const V3 watcher = seen(world.player);
+  // Nobody needs to be built who is more than two doorways away.
+  std::vector<int> away(world.map.sectors.size(), world.rips.empty() ? 9 : 0);
+  away[size_t(eyeSector_)] = away[size_t(world.player.sector)] = 0;
+  for (int hop = 0; hop < 2; ++hop)
+    for (const Portal& q : world.map.portals) away[size_t(q.to)] = std::min(away[size_t(q.to)], away[size_t(q.from)] + 1);
+  auto unseen = [&](int sector) { return away[size_t(sector)] > 2; };
   // A person of either kind, with a weapon in hand if `armed`.
   auto person = [&](const Model& model, int sector, const M4& place, const Pose& pose, float flash) {
     Shine shine{light.probe(sector, point(place, {0, 0, 1.2f})), light.ambient(sector) + light.bouncedBelow(sector, point(place, {0, 0, 1}), -direction(place, {0, 0, 1})), watcher};
     shine.soft = shine.soft * 1.7f + V3{.025f, .025f, .025f} + V3{.7f, .2f, .12f} * flash;
+    shine.fine = rich_ && length(point(place, {0, 0, 1}) - watcher_) < 7 && (&model != &playerModel_ || scene98_);  // oneself is only a shadow
     Bones bones = poseBones(pose, place);
     appendModel(moving_, model, bones, shine);
     if (pose.armed) {
@@ -772,7 +782,7 @@ void Renderer::buildMovingParts(const World& world) {
   for (const Guard& g : world.guards) {
     if (!guards_.empty()) shadow(world.guards[guards_.size() - 1].sector, guards_.back(), world.guards[guards_.size() - 1].feet);
     Pose p;
-    if (!g.present) {
+    if (!g.present || unseen(g.sector)) {
       guards_.push_back({});
       continue;
     }
@@ -788,6 +798,7 @@ void Renderer::buildMovingParts(const World& world) {
       M4 place = world.guardPlace(g);
       Shine shine{light.probe(g.sector, point(place, {0, 0, 1.3f})), light.ambient(g.sector) + light.bouncedBelow(g.sector, point(place, {0, 0, 1}), -direction(place, {0, 0, 1})), watcher};
       shine.soft = shine.soft * 1.6f + V3{.03f, .03f, .035f} + V3{.7f, .2f, .12f} * std::max(0.0f, 1 - (world.time - g.hurtAt) * 5);
+      shine.fine = rich_ && length(point(place, {0, 0, 1}) - watcher_) < 9;
       guards_.push_back(record([&] { appendModel(moving_, beastModel_, poseBeast(p, place), shine); }));
       continue;
     }
@@ -811,6 +822,7 @@ void Renderer::buildMovingParts(const World& world) {
     const Person& who = world.people[i];
     if (who.state == Person::kWaits || who.state == Person::kGone) continue;
     const int sector = world.map.people[i].sector;
+    if (unseen(sector)) continue;
     const V3 up = world.map.sectors[size_t(sector)].up;
     const float t = world.time - who.since;
     Pose p;
@@ -821,7 +833,7 @@ void Renderer::buildMovingParts(const World& world) {
     V3 feet = who.feet;
     if (who.state == Person::kTaken) {
       float rise = std::max(t - .7f, 0.0f);
-      feet = feet + up * (.35f * std::min(t, .7f) + 1.1f * rise * rise);
+      feet = feet + up * (.35f * std::min(t, .7f) + .80f * rise * rise);
       p.hurt = std::min(t, 1.0f) * .7f;  // head back, arms loose
       fires_.push_back({sector, who.feet, record([&] { appendBeam(moving_, who.feet, up, t, kTakenTime, watcher); })});
       flash_ = {sector, who.feet + up * 1.6f, 11, V3{.35f, 1.2f, .7f} * std::clamp(std::min(t * 2, (kTakenTime - t) * 2), 0.0f, 1.0f)};
@@ -832,6 +844,31 @@ void Renderer::buildMovingParts(const World& world) {
     turn.at(0, 1) = -turn.at(1, 0);
     M4 place = standingFrame(up) * turn;
     for (int k = 0; k < 3; ++k) place.at(k, 3) = feet[k];
+    if (world.map.people[i].thing) {
+      const Lit& l = litAt(0xc0000000u + uint32_t(i), sector, feet, up);
+      Bones whole;
+      // It leans into its way, and never hangs quite still.
+      M4 lean;
+      const float roll = .03f * std::sin(world.time * .9f), sway = .10f * std::sin(world.time * 1.3f);
+      lean.at(1, 1) = lean.at(2, 2) = std::cos(roll);
+      lean.at(1, 2) = -std::sin(roll);
+      lean.at(2, 1) = std::sin(roll);
+      whole[kRoot] = place * lean;
+      whole[kRoot].at(2, 3) += sway;
+      const V3 cold{.30f, 1.05f, .85f};
+      chunks_.push_back({sector, feet, record([&] { appendModel(moving_, peopleModels_[i], whole, {l.glows, l.soft * 1.3f + V3{.05f, .07f, .07f}, watcher_}); })});
+      glows_.push_back({sector, feet, record([&] {
+        const float pulse = .8f + .2f * std::sin(world.time * 7);
+        appendGlow(moving_, point(whole[kRoot], {0, 0, -1.0f}), 2.6f, cold * (.42f * pulse), watcher_, world.time * .3f);
+        for (float side : {-1.0f, 1.0f}) {
+          V3 jet = point(whole[kRoot], {-4.3f, side * 2.7f, .1f});
+          appendGlow(moving_, jet, 1.0f, V3{1.0f, .55f, .22f} * (.6f * pulse), watcher_, side);
+          appendGlow(moving_, jet, .4f, V3{1.3f, 1.1f, .8f} * pulse, watcher_, side);
+        }
+      })});
+      if (rich_) glints_.insert(glints_.begin(), {sector, feet - up * 1.5f, 15, cold * .55f});
+      continue;
+    }
     if (feet.z < world.map.sectors[size_t(sector)].box.max.z - 2) chunks_.push_back({sector, feet, record([&] { person(peopleModels_[i], sector, place, p, 0); })});
     if (who.state != Person::kTaken && !chunks_.empty()) shadow(sector, chunks_.back().range, feet);
   }
@@ -886,6 +923,7 @@ void Renderer::buildMovingParts(const World& world) {
   }
 
   if (flash_.sector >= 0) glints_.insert(glints_.begin(), {flash_.sector, flash_.at, flash_.radius, flash_.color});
+  if (scene98_) glints_.insert(glints_.begin(), {eyeSector_, watcher_, 6, {.34f, .30f, .26f}});  // on faces, as on a film set
   if (rich_) {
     const Player& me = world.player;
     // The shot lights up the room.
@@ -909,7 +947,7 @@ void Renderer::buildMovingParts(const World& world) {
   }
 
   text_ = textBack_ = {};
-  if (showGun_ && !world.message.empty() && world.time - world.messageAt < world.messageFor) {
+  if ((showGun_ || scene98_) && !world.message.empty() && world.time - world.messageAt < world.messageFor) {
     float aspect = screenAspect_, high = .062f;
     // As many lines as it takes, broken between words.
     std::vector<std::string> lines(1);
@@ -919,7 +957,7 @@ void Renderer::buildMovingParts(const World& world) {
       if (!lines.back().empty() && lines.back().size() + 1 + word.size() > most) lines.emplace_back();
       lines.back() += (lines.back().empty() ? "" : " ") + word;
     }
-    float fade = std::clamp((world.messageFor - (world.time - world.messageAt)) * 2, 0.0f, 1.0f), top = -.42f, wide = 0;
+    float fade = std::clamp((world.messageFor - (world.time - world.messageAt)) * 2, 0.0f, 1.0f), top = scene98_ ? -.56f : -.42f, wide = 0;
     for (const auto& l : lines) wide = std::max(wide, textWidth(l, high, aspect));
     textBack_ = record([&] {
       float x = wide / 2 + .04f, y1 = top + .04f, y0 = top - high * (1.5f * float(lines.size()) - .5f) - .04f;
@@ -960,10 +998,10 @@ void Renderer::buildMovingParts(const World& world) {
     Bones hold;
     if (g.melee) {
       hold[kRoot] = place;
-      appendModel(moving_, p.crowbar ? crowbarModel_ : wrenchModel_, hold, {shine.glows, shine.soft, g.eye});
+      appendModel(moving_, p.crowbar ? crowbarModel_ : wrenchModel_, hold, {shine.glows, shine.soft, g.eye, rich_});
     } else if (g.blaster) {
       hold[kRoot] = place;
-      appendModel(moving_, blasterModel_, hold, {shine.glows, shine.soft, g.eye});
+      appendModel(moving_, blasterModel_, hold, {shine.glows, shine.soft, g.eye, rich_});
       if (g.sinceShot < 0.05f && !rich_) appendSpark(moving_, point(place, blasterModel_.at(g.side > 0 ? "muzzle_a" : "muzzle_b") + V3{.02f, 0, 0}), 0.03f * (1 - 0.6f * g.sinceShot / 0.05f), {.5f, 1.2f, 1.5f});
     } else {
       appendRevolver(moving_, g, place, shine);
@@ -977,7 +1015,7 @@ void Renderer::buildMovingParts(const World& world) {
       place = place * grip;
     }
     hold[kRoot] = place;
-    appendModel(moving_, handModel_, hold, {shine.glows, shine.soft, g.eye});
+    appendModel(moving_, handModel_, hold, {shine.glows, shine.soft, g.eye, rich_});
   });
 
   const Player& p = world.player;
@@ -997,13 +1035,13 @@ void Renderer::buildMovingParts(const World& world) {
   float stride = std::min(length(p.velocity) / 1.5f, 1.0f);
   auto body = [&](int sector, const M4& at) {
     Pose pose;
-    pose.armed = !world.playerDead();
+    pose.armed = !world.playerDead() && p.weapon != Player::kWrench;
     pose.walked = p.walked;
     pose.stride = stride;
     pose.breath = world.time;
     pose.ready = p.sprinting ? 0.2f : 1.0f;
     pose.aimPitch = std::clamp(p.pitch, -1.0f, 1.0f);
-    pose.fallen = world.playerDead() ? std::min((world.time - world.diedTime) / 0.8f, 1.0f) : 0;
+    pose.fallen = scene98_ && world.spared && p.health < 6 ? std::min((world.time - world.shot.start) / 0.8f, 1.0f) : world.playerDead() ? std::min((world.time - world.diedTime) / 0.8f, 1.0f) : 0;
     pose.hurt = std::max(0.0f, 1 - (world.time - world.hurtTime) * 3.5f) * .5f;
     Range r = record([&] { person(playerModel_, sector, at, pose, std::max(0.0f, 1 - (world.time - world.hurtTime) * 5)); });
     bodies_.push_back({sector, point(at, {0, 0, kEyeHeight}), r});
@@ -1021,8 +1059,17 @@ void Renderer::buildMovingParts(const World& world) {
     if (q.sector == p.sector && straddles(q.frame, q.half)) body(world.rips[size_t(q.link)].sector, q.through * place);
 }
 
-void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const RenderOptions& options,
+void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const RenderOptions& given,
                            SDL_GPUTexture* output, SDL_GPUGraphicsPipeline* post, int width, int height) {
+  RenderOptions options = given;
+  int eyeSector = world.player.sector;
+  if (scene98_ = world.inScene() && !given.camera; scene98_) {
+    V3 eye, look;
+    world.sceneCamera(eye, look, eyeSector);
+    const V3 up = world.map.sectors[size_t(eyeSector)].up, forward = normalize(look - eye);
+    options.camera = CameraPose{eye, forward, normalize(cross(forward, up))};
+  }
+  eyeSector_ = eyeSector;
   int h = options.internalHeight > 0 ? std::min(options.internalHeight, height) : height;
   int w = std::max(1, width * h / height);
   ensureTargets(w, h);
@@ -1037,7 +1084,9 @@ void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const 
   watcher_ = options.camera ? options.camera->eye : seen(world.player);
   showGun_ = options.crosshair && !options.camera && !world.map.exact95;
   screenAspect_ = float(width) / float(height);
+  const Uint64 began = SDL_GetTicksNS();
   buildMovingParts(world);
+  movingMs_ += double(SDL_GetTicksNS() - began) * 1e-6;
   if (uint32_t size = uint32_t(moving_.size() * sizeof(Vertex))) {
     if (size > movingCapacity_) {
       SDL_ReleaseGPUBuffer(device_, movingVertices_);  // freed once the GPU is done with it
@@ -1084,7 +1133,7 @@ void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const 
     projection_ = projection(kFovY, aspect, kNear, kFar);
   }
   View view;
-  view.sector = world.player.sector;
+  view.sector = eyeSector;
   CameraPose from = options.camera.value_or(CameraPose{seen(world.player), world.player.forward(), world.player.right()});
   view.eye = from.eye;
   view.view = viewMatrix(from.eye, from.forward, from.right);
@@ -1121,17 +1170,18 @@ void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const 
   const Player& p = world.player;
   float health = std::clamp(p.health / kPlayerHealth, 0.0f, 1.0f);
   // The meter beats along with the sound of the heart.
-  float crosshair = !options.crosshair || world.playerDead() || world.darkAt >= 0 ? 0.0f
+  float crosshair = !options.crosshair || scene98_ || world.playerDead() || world.darkAt >= 0 ? 0.0f
                     : world.time - world.hitTime > 0.25f     ? 1.0f
                     : world.lastHitHead                      ? 3.0f
                                                              : 2.0f;
-  float params[12] = {float(w), float(h), options.dither16 ? 1.0f : 0.0f, crosshair,
-                      options.crosshair && world.dark() < .3f ? health : -1.0f, float(p.rounds),
+  float params[16] = {float(w), float(h), options.dither16 ? 1.0f : 0.0f, crosshair,
+                      options.crosshair && !scene98_ && world.dark() < .3f ? health : -1.0f, float(p.rounds),
                       options.crosshair ? std::clamp(1 - (world.time - world.hurtTime) * 2.5f, 0.0f, 1.0f) : 0.0f,
                       options.crosshair && world.playerDead() ? std::clamp(world.time - world.diedTime, 0.0f, 1.0f) : 0.0f,
                       std::exp(-world.heart * 5) * (health > 0 ? 1.0f : 0.0f),
                       world.reloading() ? std::clamp(1 - (p.readyAt - world.time) / kReloadTime, 0.0f, 1.0f) : 0.0f,
-                      p.weapon == Player::kBlaster ? p.battery : p.weapon == Player::kWrench ? 2.0f : -1.0f, world.time};
+                      p.weapon == Player::kBlaster ? p.battery : p.weapon == Player::kWrench ? 2.0f : -1.0f, world.time,
+                      scene98_ ? 1.0f : 0.0f, 0, 0, 0};
   SDL_PushGPUFragmentUniformData(cmd, 0, params, sizeof params);
   SDL_DrawGPUPrimitives(pass_, 3, 1, 0, 0);
   SDL_EndGPURenderPass(pass_);

@@ -34,5 +34,6 @@
   "beast_pain": {"seconds": 0.6, "text": "Large alien animal yelps in pain, rough and short"},
   "beast_death": {"seconds": 1.8, "text": "Large alien animal dies, a falling groan and last breath, heavy body drops"},
   "rip_hum": {"seconds": 6, "loop": true, "text": "Steady hum of a huge alien machine hovering, almost only sub-bass with a slow throb, seamless loop, 1990s science fiction game"},
-  "ambience": {"seconds": 20, "loop": true, "text": "Dark interior of a vast alien ship, distant machinery, low rumble, faint air vents, uneasy, no melody, no voices"}
+  "ambience": {"seconds": 20, "loop": true, "text": "Dark interior of a vast alien ship, distant machinery, low rumble, faint air vents, uneasy, no melody, no voices"},
+  "ship": {"seconds": 6, "loop": true, "text": "Heavy alien ship hovers low overhead, deep pulsing engine throb with a slow metallic whine, seamless loop, 1990s science fiction game, no music"}
 }

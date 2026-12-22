@@ -14,7 +14,8 @@ const std::array<const char*, kBoneCount> kBoneNames = {
 
 struct Stuff { const char* name; Layer layer; float shine; };
 const Stuff kMaterials[] = {{"armor", kArmor, .5f}, {"cloth", kCloth, 0}, {"leather", kLeather, .12f}, {"metal", kMetal, .9f},
-                               {"skin", kFlesh, .06f}, {"wood", kWood, .2f}, {"glow", kGlow, 0}, {"grown", kOrganic, .1f}, {"china", kPlaster, .5f}};
+                               {"skin", kFlesh, .06f}, {"wood", kWood, .2f}, {"glow", kGlow, 0}, {"grown", kOrganic, .1f}, {"china", kPlaster, .5f},
+                               {"hair", kHair, .35f}, {"face_talon", kFaceTalon, .06f}, {"face_man", kFaceMan, .06f}, {"face_mary", kFaceMary, .07f}, {"face_old", kFaceOld, .05f}};
 
 M4 frameOf(V3 origin, V3 z, V3 hint) {
   z = normalize(z);
@@ -54,6 +55,38 @@ V3 Model::lightFrom() const {
   for (const Part& p : parts)
     for (const Ring& r : p.rings) top = std::max(top, r.center.z + (p.alongX ? r.deep : 0));
   return {0, 0, top + .12f};
+}
+
+// Two more rings between every two, on a smooth curve, and more sides.
+static Model::Part rounded(const Model::Part& p) {
+  float size = 0;
+  for (const Model::Ring& r : p.rings) size = std::max({size, r.wide, r.deep});
+  if (p.hard || p.rings.size() < 3 || size < .018f) return p;  // on small things nobody would see it
+  Model::Part out = p;
+  out.rings.clear();
+  out.sides = std::max(p.sides, std::min(p.sides * 3 / 2, 16));
+  const int n = int(p.rings.size());
+  for (int i = 0; i + 1 < n; ++i) {
+    const Model::Ring &a = p.rings[size_t(std::max(i - 1, 0))], &b = p.rings[size_t(i)], &c = p.rings[size_t(i + 1)], &d = p.rings[size_t(std::min(i + 2, n - 1))];
+    out.rings.push_back(b);
+    for (float t : {1 / 3.0f, 2 / 3.0f}) {
+      auto curve = [&](float w, float x, float y, float z) {
+        float v = .5f * (2 * x + (y - w) * t + (2 * w - 5 * x + 4 * y - z) * t * t + (3 * x - w - 3 * y + z) * t * t * t);
+        float low = std::min(x, y), high = std::max(x, y), room = (high - low) * .12f + .0005f;
+        return std::clamp(v, low - room, high + room);  // rounder, but not fatter
+      };
+      Model::Ring r;
+      for (int k = 0; k < 3; ++k) r.center[k] = curve(a.center[k], b.center[k], c.center[k], d.center[k]);
+      int axis = p.alongX ? 0 : 2;
+      r.center[axis] = b.center[axis] + (c.center[axis] - b.center[axis]) * t;
+      r.wide = std::max(curve(a.wide, b.wide, c.wide, d.wide), 0.0f);
+      r.deep = std::max(curve(a.deep, b.deep, c.deep, d.deep), 0.0f);
+      r.square = b.square + (c.square - b.square) * t;
+      out.rings.push_back(r);
+    }
+  }
+  out.rings.push_back(p.rings.back());
+  return out;
 }
 
 Model parseModel(std::istream& in, const std::string& source, const FindLook& materials) {
@@ -141,6 +174,7 @@ Model parseModel(std::istream& in, const std::string& source, const FindLook& ma
   }
   finish(source + ":" + std::to_string(number));
   if (model.parts.empty()) throw std::runtime_error(source + ": no parts");
+  for (const Model::Part& p : model.parts) model.fine.push_back(rounded(p));
   return model;
 }
 
@@ -151,18 +185,29 @@ Model loadModel(const std::string& path, const FindLook& materials) {
 }
 
 void appendModel(std::vector<Vertex>& out, const Model& model, const Bones& bones, const Shine& light) {
-  std::vector<V3> at, normal;
-  for (const Model::Part& part : model.parts) {
+  std::vector<V3> at, normal, shade;
+  std::vector<float> turnsC, turnsS;
+  for (const Model::Part& part : light.fine ? model.fine : model.parts) {
     const M4& bone = bones[size_t(part.bone)];
     const int n = part.sides, rows = int(part.rings.size());
     at.assign(size_t(rows * n), {});
+    turnsC.resize(size_t(n));
+    turnsS.resize(size_t(n));
+    for (int s = 0; s < n; ++s) {
+      // Half a step on, so that boxes with 4 or 8 sides have their corners where one expects them.
+      float a = (float(s) + .5f) / float(n) * 6.283185307f;
+      turnsC[size_t(s)] = std::cos(a);
+      turnsS[size_t(s)] = std::sin(a);
+    }
     for (int r = 0; r < rows; ++r) {
       const Model::Ring& ring = part.rings[size_t(r)];
       for (int s = 0; s < n; ++s) {
-        // Half a step on, so that boxes with 4 or 8 sides have their corners where one expects them.
-        float a = (float(s) + .5f) / float(n) * 6.283185307f, c = std::cos(a), i = std::sin(a);
-        float power = 2 / ring.square;
-        float u = std::copysign(std::pow(std::abs(c), power), c), v = std::copysign(std::pow(std::abs(i), power), i);
+        float c = turnsC[size_t(s)], i = turnsS[size_t(s)], u = c, v = i;
+        if (ring.square != 2) {
+          float power = 2 / ring.square;
+          u = std::copysign(std::pow(std::abs(c), power), c);
+          v = std::copysign(std::pow(std::abs(i), power), i);
+        }
         V3 p = part.alongX ? V3{0, u * ring.wide, v * ring.deep} : V3{u * ring.deep, v * ring.wide, 0};
         p = ring.center + p;
         if (part.turn != 0) p = {p.x * std::cos(part.turn) - p.y * std::sin(part.turn), p.x * std::sin(part.turn) + p.y * std::cos(part.turn), p.z};
@@ -176,8 +221,8 @@ void appendModel(std::vector<Vertex>& out, const Model& model, const Bones& bone
         V3 face = cross(pos(r + 1, s + 1) - pos(r, s), pos(r + 1, s) - pos(r, s + 1));  // weighted by area
         for (int k : {r * n + s, r * n + (s + 1) % n, (r + 1) * n + s, (r + 1) * n + (s + 1) % n}) normal[size_t(k)] = normal[size_t(k)] + face;
       }
-    auto vertex = [&](V3 p, V3 nrm, float u, float v) {
-      if (part.glows) return Vertex{p, {u, part.layer == kGlow ? .5f : v, float(part.layer)}, part.tint, Lighting::kFullyLit};
+    auto lightOn = [&](V3 p, V3 nrm) {
+      if (part.glows) return part.tint;
       V3 lit = mul(light.soft * (.8f + .2f * nrm.z) + Lighting::shine(light.glows, p, nrm), part.tint);
       if (part.shine > 0) {
         V3 away = normalize(p - light.eye), mirrored = away - nrm * (2 * dot(away, nrm));
@@ -189,9 +234,17 @@ void appendModel(std::vector<Vertex>& out, const Model& model, const Bones& bone
         float rim = 1 - std::abs(dot(away, nrm));
         lit = lit + light.soft * (part.shine * .5f * rim * rim * rim);
       }
-      return Vertex{p, {u, v, float(part.layer)}, lit, Lighting::kFullyLit};
+      return lit;
     };
-    auto push = [&](std::initializer_list<Vertex> v) { out.insert(out.end(), v); };
+    auto vertex = [&](V3 p, V3 nrm, float u, float v) { return Vertex{p, {u, part.glows && part.layer == kGlow ? .5f : v, float(part.layer)}, lightOn(p, nrm), Lighting::kFullyLit}; };
+    if (!part.hard) {  // neighbours share their corners, and so the light on them
+      shade.resize(at.size());
+      for (size_t k = 0; k < at.size(); ++k) shade[k] = lightOn(at[k], normalize(normal[k]));
+    }
+    // Room for all of it at once; what is not used goes again.
+    const size_t start = out.size();
+    out.resize(start + size_t((rows - 1) * n * 6 + n * 6));
+    Vertex* to = out.data() + start;
     float along = 0, whole = 0;
     for (int r = 0; r + 1 < rows; ++r) whole += length(part.rings[size_t(r + 1)].center - part.rings[size_t(r)].center);
     for (int r = 0; r + 1 < rows; ++r) {
@@ -206,10 +259,10 @@ void appendModel(std::vector<Vertex>& out, const Model& model, const Bones& bone
         Vertex q[4];
         for (int k = 0; k < 4; ++k) {
           int row = r + (k > 1), side = s + (k == 1 || k == 2);
-          V3 nrm = part.hard ? flat : normalize(normal[size_t(row * n + side % n)]);
-          q[k] = vertex(p[k], nrm, float(side) / float(n) * round, part.alongV > 0 ? 1 - (k > 1 ? next : along) : k > 1 ? next : along);
+          const float across = (float(side) + (part.layer >= kFaceTalon ? .5f : 0)) / float(n) * round, up = part.alongV > 0 ? 1 - (k > 1 ? next : along) : k > 1 ? next : along;
+          q[k] = Vertex{p[k], {across, part.glows && part.layer == kGlow ? .5f : up, float(part.layer)}, part.hard ? lightOn(p[k], flat) : shade[size_t(row * n + side % n)], Lighting::kFullyLit};
         }
-        push({q[0], q[1], q[2], q[0], q[2], q[3]});
+        for (int k : {0, 1, 2, 0, 2, 3}) *to++ = q[k];
       }
       along = next;
     }
@@ -225,10 +278,12 @@ void appendModel(std::vector<Vertex>& out, const Model& model, const Bones& bone
           return vertex(pos(end, k), nrm, std::cos(a) * ring.deep * model.tiles, std::sin(a) * ring.wide * model.tiles);
         };
         Vertex m = vertex(middle, nrm, 0, 0), a = rim(s), b = rim(s + 1);
-        if (end) push({m, a, b});
-        else push({m, b, a});
+        *to++ = m;
+        *to++ = end ? a : b;
+        *to++ = end ? b : a;
       }
     }
+    out.resize(size_t(to - out.data()));
   }
 }
 

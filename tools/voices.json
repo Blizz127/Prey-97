@@ -7,6 +7,12 @@
       "sample": "I fix cars. That's what I do. I never asked for any of this, and I never believed the stories. But something out there took my people, and it is going to be very sorry that it left me standing.",
       "settings": {"stability": 0.4, "similarity_boost": 0.75, "style": 0.35, "speed": 1.0}
     },
+    "elder": {
+      "name": "Prey - Elder (designed)",
+      "description": "Old Native American man, an elder of a small reservation in Arizona, about seventy five. Low, dry, gravelly voice, slow and quiet, natural Southwestern American accent. Uneasy, as if he has seen this before. Close microphone, clean studio recording, no reverb.",
+      "sample": "When I was a boy, my grandfather sat at a fire like this one and told us about the lights. We laughed at him. We were young, and nobody wants to hear such things. Listen now. The coyotes have stopped. Do you hear that?",
+      "settings": {"stability": 0.5, "similarity_boost": 0.75, "style": 0.3, "speed": 0.93}
+    },
     "mary": {
       "name": "Prey - Mary (designed)",
       "description": "Native American woman in her mid twenties from a small reservation in Arizona. Clear, warm, strong voice, natural Southwestern American accent. Frightened but determined, slightly out of breath. Close microphone, clean studio recording, no reverb.",

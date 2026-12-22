@@ -261,6 +261,7 @@ say('\n# --- rock')
 cliffs(W, H, 23, (4, 10), gaps=(('e', 13.5, 22.5), ('w', 13.5, 22.5)))
 
 say('\n# --- what happens')
+say(f'person {R} shuttle {f(12.0, 9.0, 11.0, 20)} shuttle thing')
 for g in ('pumps', 'shop', 'park'):
     say(f'group {g} waits')
 for x, y, yaw, pack in ((44.0, 25.0, 180, 'pumps'), (30.0, 33.0, -90, 'pumps'), (17.5, 31.0, -60, 'pumps'), (36.5, 38.3, 180, 'shop'), (46.0, 36.6, 180, 'shop'),
@@ -270,10 +271,18 @@ say(f'trigger near_pumps {R} {f(22.5, 14, 0, 31, 30, 3)}')
 say(f'trigger in_shop {R} {f(26.3, 35.4, 0, 30.5, 43.6, 3)}')
 say(f'trigger in_park {R} {f(53.2, 24, 0, 60, 44, 3)}')
 say(f'lock shop_door')
-say("""on start speak gas_start talon So much for the bus. There's a gas station up the road. Rico's place.
+say("""on start camera road 5.3 27.0 13.2 2.4 17.5 19.8 1.2 25.6 13.6 2.2 18.6 19.6 1.3
+on start after 5 look_up
+on look_up camera road 5.4 20.4 16.9 1.35 at shuttle
+on look_up glide shuttle 72.0 31.0 12.0 5.2
+on look_up speak gas_start talon East. They're taking her east. And there goes the bus. Rico's gas station is right up the road.
+on look_up after 5.3 gone_east
+on gone_east gone shuttle
 on near_pumps bring pumps
-on dead pumps speak gas_front talon Rico should be in there. Front's locked. I'll try the workshop.
-on in_shop speak gas_rico talon rec=TBAvenge01 Rico. I'm sorry, man. They're going to pay for this.
+on dead pumps unless truck_keys speak gas_front talon Rico should be in there. Front's locked. I'll try the workshop.
+on in_shop camera road 4.4 28.9 38.3 2.0 26.9 40.2 .4 28.1 39.0 1.6 26.9 40.2 .4
+on in_shop after .8 rico
+on rico speak gas_rico talon rec=TBAvenge01 Rico. I'm sorry, man. They're going to pay for this.
 on truck_keys speak gas_keys talon Rico's keys. His truck is over at the trailer park.
 on truck_keys open shop_door
 on truck_keys after 1.5 crash

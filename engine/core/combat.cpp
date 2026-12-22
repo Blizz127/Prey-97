@@ -167,7 +167,7 @@ void World::pullTrigger() {
 
 // Talon takes plain damage: the document exempts him from hit locations.
 void World::hurtPlayer(float amount, V3 push, bool viaPortal) {
-  if (playerDead() || darkAt >= 0) return;
+  if (playerDead() || darkAt >= 0 || (inScene() && !spared)) return;
   if (spared && player.health - amount < 5) {
     if (player.health > 5) happenLater("beaten");
     amount = player.health - 5;
@@ -929,6 +929,16 @@ void World::updatePeople(float dt) {
     Person& p = people[i];
     const int sector = map.people[i].sector;
     if (p.state == Person::kTaken && time - p.since > kTakenTime) p.state = Person::kGone;
+    if (p.glides > 0) {
+      float t = std::min((time - p.since) / p.glides, 1.0f), soft = t * t * (3 - 2 * t);
+      p.feet = p.from + (p.goal - p.from) * soft;
+      if (V3 to = p.goal - p.from; std::abs(to.x) + std::abs(to.y) > .5f) p.yaw += std::remainder(std::atan2(to.y, to.x) - p.yaw, 6.283185307f) * std::min(dt * 1.6f, 1.0f);
+      if (t >= 1) {
+        p.glides = 0;
+        happenLater("arrived " + map.people[i].name);
+      }
+      continue;
+    }
     if (p.state != Person::kRuns) continue;
     V3 to = p.goal - p.feet;
     float left = length(to), go = kPersonSpeed * dt;
@@ -977,8 +987,12 @@ void World::updateEvents(float dt) {
 }
 
 void World::happen(const std::string& event) {
+  if (std::find(past_.begin(), past_.end(), event) == past_.end()) past_.push_back(event);
+  auto was = [&](const std::string& name) {
+    return std::any_of(past_.begin(), past_.end(), [&](const std::string& p) { return p == name || p == "broken " + name || p == "dead " + name; });
+  };
   for (const Script& s : map.scripts) {
-    if (s.event != event) continue;
+    if (s.event != event || (!s.unless.empty() && was(s.unless))) continue;
     auto door = [&](auto&& f) {
       for (size_t i = 0; i < map.doors.size(); ++i)
         if (map.doors[i].name == s.a) {
@@ -1015,13 +1029,38 @@ void World::happen(const std::string& event) {
       if (darkAt < 0) darkAt = time;
     } else if (s.action == "spare") {
       spared = true;
+    } else if (s.action == "camera") {
+      shot = {int(&s - map.scripts.data()), time, s.number};
+      player.velocity = {};
+    } else if (s.action == "stand") {
+      if (s.sector == player.sector) {
+        player.eye = s.position + player.up() * kEyeHeight;
+        player.velocity = {};
+        V3 ahead = forwardFrom(s.number, 0), x = direction(player.frame, {1, 0, 0}), y = direction(player.frame, {0, 1, 0});
+        player.yaw = std::atan2(dot(ahead, y), dot(ahead, x));
+        player.pitch = 0;
+      }
     } else if (s.action == "gone") {
       for (size_t i = 0; i < people.size(); ++i)
         if (map.people[i].name == s.a) people[i].state = Person::kGone;
-    } else if (s.action == "run" || s.action == "fall" || s.action == "taken") {
+    } else if (s.action == "run" || s.action == "fall" || s.action == "taken" || s.action == "glide" || s.action == "place") {
       for (size_t i = 0; i < people.size(); ++i) {
         Person& p = people[i];
         if (map.people[i].name != s.a || p.state >= Person::kFallen) continue;
+        if (s.action == "glide") {
+          p.from = p.feet;
+          p.goal = s.position;
+          p.glides = std::max(s.number, .01f);
+          p.since = time;
+          p.state = Person::kStands;
+          continue;
+        }
+        if (s.action == "place") {
+          p.feet = p.goal = s.position;
+          p.yaw = s.number * 0.01745329252f;
+          p.state = Person::kStands;
+          continue;
+        }
         const int sector = map.people[i].sector;
         V3 up = map.sectors[size_t(sector)].up;
         p.since = time;

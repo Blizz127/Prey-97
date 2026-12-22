@@ -591,9 +591,11 @@ Map parseMap(std::istream& in, const std::string& source, const Base95& base95) 
       p.feet = r.vec("person's feet");
       p.yaw = r.number("person's yaw") * 0.01745329252f;
       p.model = r.word("model");
-      if (r.more()) {
-        if (r.word("waits") != "waits") r.fail("a person can only be told that they wait");
-        p.waits = true;
+      while (r.more()) {
+        std::string word = r.word("waits or thing");
+        if (word == "waits") p.waits = true;
+        else if (word == "thing") p.thing = true;
+        else r.fail("a person can only be told that they wait, or that they are a thing");
       }
       within(p.sector, p.feet, "person");
       map.people.push_back(p);
@@ -613,6 +615,10 @@ Map parseMap(std::istream& in, const std::string& source, const Base95& base95) 
       s.event = r.word("event");
       if (s.event == "broken" || s.event == "dead" || s.event == "arrived") s.event += " " + r.word("name");
       s.action = r.word("action");
+      if (s.action == "unless") {  // an event of one word, or the name of something broken
+        s.unless = r.word("event");
+        s.action = r.word("action");
+      }
       auto must = [&](bool known, const char* what) {
         if (!known) r.fail(std::string("unknown ") + what + " " + s.a);
       };
@@ -653,16 +659,54 @@ Map parseMap(std::istream& in, const std::string& source, const Base95& base95) 
       } else if (s.action == "say") {
         s.a = r.word("moment");
         must(std::find(kCueNames.begin(), kCueNames.end(), s.a) != kCueNames.end(), "moment");
+      } else if (s.action == "camera") {
+        // sector, seconds, from where, looking where; and if it moves, to where, looking where.
+        s.sector = sector();
+        s.number = r.number("seconds");
+        if (!(s.number > 0 && s.number <= 30)) r.fail("a shot lasts up to 30 seconds");
+        auto look = [&](V3& out) {
+          std::streampos back = r.in.tellg();
+          if (r.word("where to look") != "at") {
+            r.in.seekg(back);
+            out = r.vec("where to look");
+            return;
+          }
+          std::string who = r.word("whom to look at");
+          s.follow = -2;
+          for (size_t i = 0; i < map.people.size(); ++i)
+            if (map.people[i].name == who) s.follow = int(i);
+          if (s.follow == -2 && who != "talon") r.fail("unknown person " + who);
+        };
+        s.position = r.vec("the camera");
+        look(s.look);
+        s.position2 = s.position;
+        s.look2 = s.look;
+        if (r.more()) {
+          s.position2 = r.vec("the camera's second place");
+          look(s.look2);
+        }
+        within(s.sector, s.position, "the camera");
+        within(s.sector, s.position2, "the camera");
+      } else if (s.action == "stand") {
+        s.sector = sector();
+        s.position = r.vec("the player's feet");
+        s.number = r.number("yaw") * 0.01745329252f;
+        within(s.sector, s.position, "the player");
       } else if (s.action == "gas") {
         s.sector = sector();
         s.a = r.word("fills or clears");
         if (s.a != "fills" && s.a != "clears") r.fail("gas fills or clears a room");
       } else if (s.action == "dark" || s.action == "spare") {
         // Nothing more to say about these.
-      } else if (s.action == "gone" || s.action == "run" || s.action == "fall" || s.action == "taken") {
+      } else if (s.action == "gone" || s.action == "glide" || s.action == "place" || s.action == "run" || s.action == "fall" || s.action == "taken") {
         s.a = r.word("person");
         auto who = std::find_if(map.people.begin(), map.people.end(), [&](const PersonSpawn& p) { return p.name == s.a; });
         must(who != map.people.end(), "person");
+        if (s.action == "glide" || s.action == "place") {
+          s.position = r.vec("where to");
+          s.number = r.number(s.action == "glide" ? "seconds" : "yaw");
+          within(who->sector, s.position, "the way");
+        }
         if (s.action == "run") {
           s.position = r.vec("where to");
           within(who->sector, s.position, "where the person runs");

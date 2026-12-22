@@ -1,0 +1,44 @@
+# A small ship of the Keepers, about nine metres long. Our own design: a flat hooded body between two
+# engine arms, with a lit well in its belly. Flies along +x. Origin: the middle of the body.
+tiles .55
+part root armor .34 .37 .40 x sides 14 hard        # body
+ring -4.2 0 .15 .7 .28 3
+ring -3.6 0 .15 1.5 .62 3
+ring -1.0 0 .10 2.0 .92 3
+ring 1.6 0 .02 1.7 .84 3
+ring 3.4 0 -.12 1.0 .52 2.6
+ring 4.6 0 -.28 .42 .22 2.4
+ring 4.75 0 -.30 .1 .06 2
+part root metal .16 .18 .20 x sides 10 hard        # hood over the bridge
+ring .2 0 .72 .55 .10 2.6
+ring .9 0 .84 .85 .30 2.6
+ring 2.0 0 .62 .72 .26 2.6
+ring 2.9 0 .34 .40 .14 2.6
+part root glow .10 .55 .45 x sides 8               # its window
+ring 2.25 0 .50 .56 .13 2.6
+ring 2.75 0 .36 .47 .11 2.6
+both root metal .24 .27 .30 x sides 10 hard        # arms
+ring -3.4 -2.3 .05 .45 .22 3
+ring -1.4 -2.2 .05 .75 .20 3
+ring .8 -1.9 0 .55 .18 3
+both root armor .28 .31 .34 x sides 12 hard        # engines
+ring -4.2 -2.7 .10 .50 .50
+ring -4.0 -2.7 .10 .62 .62
+ring -1.6 -2.7 .05 .66 .66
+ring .4 -2.7 -.05 .46 .46
+ring 2.2 -2.7 -.22 .16 .16
+ring 2.6 -2.7 -.26 .03 .03
+both root glow 1.3 .75 .30 x sides 12
+ring -4.22 -2.7 .10 .42 .42
+ring -4.18 -2.7 .10 .42 .42
+part root metal .13 .15 .16 sides 14 hard          # the well in the belly
+ring 0 0 -1.05 1.05 1.05
+ring 0 0 -.80 1.15 1.15
+ring 0 0 -.5 1.2 1.2
+part root glow .35 1.25 1.0 sides 14
+ring 0 0 -1.07 .80 .80
+ring 0 0 -1.04 .80 .80
+both root metal .20 .22 .24 x sides 6 hard         # fins
+ring -4.6 -1.2 1.0 .05 .55 3
+ring -3.0 -1.1 .8 .07 .45 3
+ring -1.8 -1.0 .6 .05 .15 3

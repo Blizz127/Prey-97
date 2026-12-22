@@ -64,7 +64,10 @@ Voices loadVoices(const VoiceScript& script, const std::vector<std::string>& fol
   };
   Voices v;
   v.recordingsFirst = set == "1998";
-  if (set.empty()) set = has("new") ? "new" : "1998";
+  if (set.empty()) {  // new voices if they have been made; the set also names recordings of 1998
+    const bool made = std::any_of(script.lines.begin(), script.lines.end(), [&](const auto& l) { return l.file.starts_with("new_") && !findFile(folders, l.file).empty(); });
+    set = made ? "new" : "1998";
+  }
   if (!has(set))
     for (const auto& line : script.lines)
       if (has(line.set)) { set = line.set; break; }
