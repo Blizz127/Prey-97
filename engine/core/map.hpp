@@ -66,6 +66,7 @@ struct DestructibleWall {
   std::string pieces;             // material of what is left of it; empty: its own
   int health{3};                  // shots it takes
   float blast{};                  // explodes this far around when it breaks
+  bool hard{};                    // bolts of the energy gun bounce off; bullets and blows do not
   std::array<std::string, 6> sides{};  // x- x+ y- y+ z- z+ where they differ
 };
 // A surface for levels of our own: a picture of 1998, or a drawn stand-in without the files.

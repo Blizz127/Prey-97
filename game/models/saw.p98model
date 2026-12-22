@@ -1,0 +1,61 @@
+# A blade on an arm that comes down from the ceiling. Our own.
+tiles 5
+point light 0 0 -.3
+part root metal .62 .64 .68 sides 26 hard
+ring 0 0 -.004 .165 .165
+ring 0 0 .004 .165 .165
+part root metal .30 .30 .33 sides 14
+ring 0 0 -.02 .034 .034
+ring 0 0 .06 .040 .040
+ring 0 0 .10 .030 .030
+part root metal .24 .24 .27 sides 10
+ring 0 0 .08 .022 .022
+ring 0 0 2.2 .026 .026
+part root metal .66 .68 .72 sides 3 hard turn 0.0
+ring .176 0 -.004 .020 .014
+ring .176 0 .004 .020 .014
+part root metal .66 .68 .72 sides 3 hard turn 22.5
+ring .176 0 -.004 .020 .014
+ring .176 0 .004 .020 .014
+part root metal .66 .68 .72 sides 3 hard turn 45.0
+ring .176 0 -.004 .020 .014
+ring .176 0 .004 .020 .014
+part root metal .66 .68 .72 sides 3 hard turn 67.5
+ring .176 0 -.004 .020 .014
+ring .176 0 .004 .020 .014
+part root metal .66 .68 .72 sides 3 hard turn 90.0
+ring .176 0 -.004 .020 .014
+ring .176 0 .004 .020 .014
+part root metal .66 .68 .72 sides 3 hard turn 112.5
+ring .176 0 -.004 .020 .014
+ring .176 0 .004 .020 .014
+part root metal .66 .68 .72 sides 3 hard turn 135.0
+ring .176 0 -.004 .020 .014
+ring .176 0 .004 .020 .014
+part root metal .66 .68 .72 sides 3 hard turn 157.5
+ring .176 0 -.004 .020 .014
+ring .176 0 .004 .020 .014
+part root metal .66 .68 .72 sides 3 hard turn 180.0
+ring .176 0 -.004 .020 .014
+ring .176 0 .004 .020 .014
+part root metal .66 .68 .72 sides 3 hard turn 202.5
+ring .176 0 -.004 .020 .014
+ring .176 0 .004 .020 .014
+part root metal .66 .68 .72 sides 3 hard turn 225.0
+ring .176 0 -.004 .020 .014
+ring .176 0 .004 .020 .014
+part root metal .66 .68 .72 sides 3 hard turn 247.5
+ring .176 0 -.004 .020 .014
+ring .176 0 .004 .020 .014
+part root metal .66 .68 .72 sides 3 hard turn 270.0
+ring .176 0 -.004 .020 .014
+ring .176 0 .004 .020 .014
+part root metal .66 .68 .72 sides 3 hard turn 292.5
+ring .176 0 -.004 .020 .014
+ring .176 0 .004 .020 .014
+part root metal .66 .68 .72 sides 3 hard turn 315.0
+ring .176 0 -.004 .020 .014
+ring .176 0 .004 .020 .014
+part root metal .66 .68 .72 sides 3 hard turn 337.5
+ring .176 0 -.004 .020 .014
+ring .176 0 .004 .020 .014

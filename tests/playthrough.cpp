@@ -274,7 +274,7 @@ void shuttle(Player98& p) {
     p.into("hall", -90);
   }
   p.to(118, 2); p.clear(2); p.to(125.05f, 1.3f); p.press(-90, -0.2f); p.to(125.0f, 2); p.into("lock", 0);
-  p.to(404.8f, 3.4f); p.wait(1.5f);
+  p.to(404.8f, 3.4f); p.wait(1.5f); p.takeWeapon(Player::kRevolver); p.wait(.5f);
   for (int i = 0; i < 8 && p.wallHealth[size_t(p.wallNamed("port0"))] > 0; ++i) { p.face(98, 0); p.pullTrigger(); p.wait(0.6f); }
   p.wait(3);
   p.to(406.2f, 4.4f);

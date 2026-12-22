@@ -1,0 +1,28 @@
+# An army field jacket that has hung on its hook since 1962, its back to the wall at -x. Our own.
+tiles 3
+point light .5 0 .3
+part root metal .40 .40 .42 sides 6
+ring .010 0 .020 .010 .012
+ring .030 0 .045 .010 .014
+part root cloth .27 .29 .19 sides 14
+ring .060 0 -.74 .190 .050 2.6
+ring .066 0 -.60 .200 .060 2.6
+ring .066 0 -.36 .196 .062 2.6
+ring .062 0 -.16 .210 .058 2.5
+ring .054 0 -.06 .180 .046 2.3
+ring .044 0 -.01 .070 .030
+ring .040 0 .015 .050 .026
+both root cloth .27 .29 .19 sides 10
+ring .064 -.250 -.64 .050 .046
+ring .072 -.262 -.40 .056 .052
+ring .066 -.236 -.18 .060 .050
+ring .056 -.180 -.08 .050 .040
+both root cloth .23 .25 .16 hard
+ring .122 -.095 -.34 .055 .008 4
+ring .124 -.095 -.22 .055 .008 4
+part root cloth .62 .60 .48 hard
+ring .124 .095 -.205 .046 .004 4
+ring .124 .095 -.180 .046 .004 4
+part root cloth .20 .22 .14 sides 5
+ring .122 0 -.74 .005 .004
+ring .108 0 -.03 .005 .004

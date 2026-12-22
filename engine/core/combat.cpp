@@ -16,6 +16,7 @@ constexpr float kHearShot = 40.0f;       // less than half of that through a wal
 constexpr float kAlertTime = 0.4f;
 constexpr float kChargeTime = 0.4f;      // the glow before each bolt
 constexpr float kBoltSpeed = 11.0f;
+constexpr int kNobody = 1 << 20;         // owner of a bolt that somebody in a scene fires
 constexpr float kPulseSpeed = 28.0f;
 constexpr float kNukeSpeed = 16.0f;
 constexpr float kPainTime = 0.35f;
@@ -590,7 +591,8 @@ void World::updateBolts(float dt) {
       }
       hurtGuard(h.guard, (b.owner < 0 ? kPulseDamage : kBoltDamage) * zoneFactor(h.zone), h.position - along * 4);
     } else if (h.wall >= 0 && b.owner < 0) {
-      hitWall(h.wall, 1, h.position, along);
+      if (map.walls[size_t(h.wall)].hard && wallHealth[size_t(h.wall)] > 0) happenLater("bounced " + map.walls[size_t(h.wall)].name);
+      else hitWall(h.wall, 1, h.position, along);
     }
     if (landed && !b.nuke && (h.self || h.guard >= 0)) bleed(h.sector, h.position, along);
     else if (landed && !b.nuke && h.door < 0) stain(Decal::kScorch, h.sector, h.position + h.normal * 0.05f, -h.normal, 0.1f, 0.05f);
@@ -1087,6 +1089,23 @@ void World::happen(const std::string& event) {
       emit(Sound::kRipClose, s.sector, (map.sectors[size_t(s.sector)].box.min + map.sectors[size_t(s.sector)].box.max) * 0.5f);
     } else if (s.action == "dark") {
       if (darkAt < 0) darkAt = time;
+    } else if (s.action == "wake") {
+      if (darkAt >= 0) wokeAt = time;
+      darkAt = -1;
+    } else if (s.action == "give") {
+      if (!carries(s.a)) carried.push_back(s.a);
+      emitOwn(Sound::kPickup, 0.8f);
+    } else if (s.action == "sound") {
+      emit(Sound(std::find(kSoundNames.begin(), kSoundNames.end(), s.a) - kSoundNames.begin()), s.sector, s.position, 1.2f);
+    } else if (s.action == "shoot") {
+      for (size_t i = 0; i < people.size(); ++i)
+        if (map.people[i].name == s.a) {
+          const int sector = map.people[i].sector;
+          V3 from = people[i].feet + map.sectors[size_t(sector)].up * 1.32f, way = normalize(s.position - from);
+          people[i].yaw = std::atan2(way.y, way.x);
+          bolts.push_back({sector, kNobody, from + way * .75f, way * kBoltSpeed, time});
+          emit(Sound::kBolt, sector, from);
+        }
     } else if (s.action == "spare") {
       spared = true;
     } else if (s.action == "camera") {

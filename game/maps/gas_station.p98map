@@ -485,10 +485,14 @@ beast road 30 33 0.03 -90 pumps
 beast road 17.5 31 0.03 -60 pumps
 beast road 36.5 38.3 0.03 180 shop
 beast road 46 36.6 0.03 180 shop
-beast road 58 34.5 0.03 180 park
+beast road 57 41.5 0.03 180 park
 beast road 69.5 36 0.03 200 park
 beast road 60.5 43 0.03 -90 park
 beast road 49 24 0.03 40 park
+group machine waits
+guard road 66.2 36.4 0 180 machine
+person road machine_man 66.2 36.4 0 180 guard
+person road hurt_beast 62.6 36 0 5 beast
 trigger near_pumps road 22.5 14 0 31 30 3
 trigger in_shop road 26.3 35.4 0 30.5 43.6 3
 trigger in_park road 53.2 24 0 60 44 3
@@ -522,7 +526,27 @@ on truck_keys after 1.5 crash
 on crash break shop_glass0 0 3 .5
 on crash break shop_glass2 0 3 .5
 on crash bring shop
-on in_park bring park
+on in_park camera road 6.4 61.3 34.0 1.25 64.8 36.4 1.0 61.8 34.4 1.2 65.4 36.5 1.1
+on in_park glide hurt_beast 63.9 36.1 .03 1.8
+on in_park after 2.1 spent
+on spent speak gas_spent machine Unit is spent.
+on in_park after 4.1 puts_down
+on puts_down shoot machine_man 63.9 36.1 .5
+on puts_down after .22 is_down
+on is_down fall hurt_beast
+on in_park after 6 tanks
+on tanks shoot machine_man 69.5 41.5 .8
+on tanks after .5 blows
+on blows blast road 69.8 42.0 .8 5
+on blows after .35 blows2
+on blows2 blast road 72.0 37.0 1.0 5
+on blows after 1.1 whisper
+on whisper gone machine_man
+on whisper bring machine
+on whisper bring park
+on whisper speak gas_dogs talon They shoot their own dogs.
+on dead machine give half_a_gun
+on dead machine speak gas_half talon Half a gun. Somebody pulled it in two. I'll hang on to it.
 on dead park speak gas_clear talon That's the last of them. Now, the truck.
 on truck speak gas_truck talon East, then. The old missile base, and the canyon behind it.
 on truck after 3 gone

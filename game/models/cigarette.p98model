@@ -1,0 +1,12 @@
+# A cigarette, along x, its fire at the far end. Our own.
+tiles 8
+point light 0 0 .4
+part root cloth .80 .78 .72 x sides 7
+ring -.030 0 0 .004 .004
+ring .044 0 0 .004 .004
+part root cloth .62 .40 .18 x sides 7
+ring -.045 0 0 .0042 .0042
+ring -.024 0 0 .0042 .0042
+part root glow 1.2 .40 .10 x lit sides 7
+ring .043 0 0 .0041 .0041
+ring .049 0 0 .003 .003

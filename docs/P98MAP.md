@@ -15,7 +15,7 @@
 | `material` | name, picture file or `-`, metres across, metres down (0: fitted to every face), gain, stand-in, its color rgb. The stand-in (a built-in material) is used without the file |
 | `look` | sector, materials of walls, floor and ceiling. `auto` follows the theme, `none` is not drawn |
 | `box` | sector, min xyz, max xyz, material, then any of `x-` `x+` `y-` `y+` `z-` `z+` with a material for that side |
-| `breakable` | sector, name, min xyz, max xyz, material, shots it takes, material of its pieces, then sides as for `box`, and optionally `blast` and a radius: it explodes. With the material `none` only the props that go with it are seen |
+| `breakable` | sector, name, min xyz, max xyz, material, shots it takes, material of its pieces, then sides as for `box`, and optionally `blast` and a radius: it explodes. With the material `none` only the props that go with it are seen. `hard`: bolts of the energy gun bounce off it, bullets and blows do not |
 | `prop` | sector, model, foot xyz, yaw in degrees, and optionally the breakable it goes with. Props do not stop anyone; put a box or breakable where they stand |
 | `door` | sector, name, min xyz, max xyz when shut, hinge xy, `left` or `right`, material. Turns a quarter about the hinge, seen from above, when the player uses it |
 | `item` | sector, name, `revolver` `blaster` `crowbar` `wrench` or `thing`, foot xyz, yaw in degrees, model. Picked up by touch. A `thing` is only carried, such as a key |
@@ -68,7 +68,7 @@ The first two maps predate this document, and two fields had no written meaning.
 
 ## Things that happen
 
-`on EVENT [unless NAME] ACTION`. With `unless`, nothing happens if NAME has happened already, has been broken, or is a group that is dead. An event is the name of a trigger, a switch, an item that was taken or a timer, or `start`, `broken NAME` for a breakable, `dead GROUP` when the last of a group dies, `arrived NAME` when a person has run where they were told, `tried NAME` when somebody tries a locked door. Actions:
+`on EVENT [unless NAME] ACTION`. With `unless`, nothing happens if NAME has happened already, has been broken, or is a group that is dead. An event is the name of a trigger, a switch, an item that was taken or a timer, or `start`, `broken NAME` for a breakable, `dead GROUP` when the last of a group dies, `arrived NAME` when a person has run where they were told, `tried NAME` when somebody tries a locked door, `bounced NAME` when the energy gun fails against something `hard`. Actions:
 
 | Action | What |
 |---|---|
@@ -92,6 +92,10 @@ The first two maps predate this document, and two fields had no written meaning.
 | `gas` | sector, `fills` or `clears`. It takes the view, after about six seconds also the breath |
 | `spare` | From now on the player is beaten rather than killed: `beaten` happens instead |
 | `dark` | The picture fades to black and nothing more can happen to the player |
+| `wake` | The picture comes back |
+| `give` | item. The player has it now |
+| `sound` | one of the sounds, sector, xyz |
+| `shoot` | person, xyz. They fire a bolt that way. It hurts no other person of the scene: say `fall` |
 | `leave` | map |
 
 Any number of lines may answer the same event.

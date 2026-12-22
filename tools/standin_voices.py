@@ -27,6 +27,9 @@ RATE = 22050
 # Who sounds like which mix of the model's voices; how fast; and how much deeper (1: as it is).
 CAST = {'talon': ({'am_fenrir': .55, 'am_michael': .45}, 1.04, .94),
         'elder': ({'bm_lewis': .35, 'am_onyx': .65}, .80, .87),
+        'machine': ({'am_onyx': 1.0}, .85, .84),
+        'ray': ({'am_puck': 1.0}, 1.0, 1.0),
+        'thomas': ({'am_eric': .5, 'bm_lewis': .5}, .9, .95),
         'mary': ({'af_bella': .6, 'af_sarah': .4}, 1.1, 1.0)}
 SAY = {'Kiev': 'Key-ev', 'Naturally.': 'Naturally!'}
 

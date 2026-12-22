@@ -129,16 +129,19 @@ def main():
     for who in a.recast:
         chosen.pop(who, None)
 
+    def voice_of(who):  # small parts have one of ElevenLabs' own voices, which needs no choice and no room
+        return chosen.get(who) or voices[who].get('id')
+
     def stamp(name):
         who, text = lines[name]
-        return hashlib.sha256(json.dumps([script['model'], chosen.get(who), voices[who]['settings'], text]).encode()).hexdigest()
+        return hashlib.sha256(json.dumps([script['model'], voice_of(who), voices[who]['settings'], text]).encode()).hexdigest()
 
     def todo():
         return a.only or [n for n in lines if done.get(n) != stamp(n) or not (out / f'{n}.wav').exists()]
 
     if a.list:
         for who, v in voices.items():
-            print(f'{who}: {chosen.get(who, "not chosen yet")}\n    {v["description"]}')
+            print(f'{who}: {voice_of(who) or "not chosen yet"}\n    {v["description"]}')
         for n in lines:
             print(f'{"to make" if n in todo() else "done":8} {n:22} {lines[n][0]:12} {lines[n][1]}')
     print(f'{len(todo())} of {len(lines)} lines to make, {sum(len(lines[n][1]) for n in todo())} characters')
@@ -153,7 +156,7 @@ def main():
         log.write_text(json.dumps(made, indent=1))  # after each step, so nothing is paid for twice
 
     for who in voices:
-        if who in chosen or not any(lines[n][0] == who for n in todo()):
+        if voice_of(who) or not any(lines[n][0] == who for n in todo()):
             continue
         try:
             chosen[who] = cast(a.api, key, who, voices[who], out, ask)
@@ -164,7 +167,7 @@ def main():
     for n in todo():
         who, text = lines[n]
         try:
-            raw = post(a.api, key, f'/v1/text-to-speech/{chosen[who]}?output_format=pcm_{sounds.RATE}',
+            raw = post(a.api, key, f'/v1/text-to-speech/{voice_of(who)}?output_format=pcm_{sounds.RATE}',
                        {'text': text, 'model_id': script['model'], 'voice_settings': voices[who]['settings']})
             samples = sounds.tidy(sounds.little_endian(raw), False)
             sounds.save(out / f'{n}.wav', samples)

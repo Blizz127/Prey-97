@@ -830,6 +830,7 @@ void Renderer::buildMovingParts(const World& world) {
     p.stride = who.state == Person::kRuns ? 1 : 0;
     p.breath = world.time + float(i) * 1.1f;
     p.fallen = who.state == Person::kFallen ? std::min(t / 0.8f, 1.0f) : 0;
+    if (world.map.people[i].model == "guard") p.armed = who.state != Person::kFallen, p.ready = p.stride > 0 ? .2f : 1;
     V3 feet = who.feet;
     if (who.state == Person::kTaken) {
       float rise = std::max(t - .7f, 0.0f);
@@ -849,14 +850,18 @@ void Renderer::buildMovingParts(const World& world) {
       Bones whole;
       // It leans into its way, and never hangs quite still.
       M4 lean;
-      const float roll = .03f * std::sin(world.time * .9f), sway = .10f * std::sin(world.time * 1.3f);
+      const std::string& kind = world.map.people[i].model;
+      const bool flies = kind == "shuttle", floats = flies || kind.starts_with("keeper");
+      const float roll = floats ? .03f * std::sin(world.time * .9f) : 0, sway = flies ? .10f * std::sin(world.time * 1.3f) : floats ? .04f * std::sin(world.time * 1.7f) : 0;
       lean.at(1, 1) = lean.at(2, 2) = std::cos(roll);
       lean.at(1, 2) = -std::sin(roll);
       lean.at(2, 1) = std::sin(roll);
       whole[kRoot] = place * lean;
       whole[kRoot].at(2, 3) += sway;
       const V3 cold{.30f, 1.05f, .85f};
-      chunks_.push_back({sector, feet, record([&] { appendModel(moving_, peopleModels_[i], whole, {l.glows, l.soft * 1.3f + V3{.05f, .07f, .07f}, watcher_}); })});
+      chunks_.push_back({sector, feet, record([&] { appendModel(moving_, peopleModels_[i], whole, {l.glows, l.soft * 1.3f + V3{.05f, .07f, .07f} * (flies ? 1.0f : .4f), watcher_, !flies && rich_}); })});
+      if (kind == "cigarette") glows_.push_back({sector, feet, record([&] { appendGlow(moving_, point(whole[kRoot], {.046f, 0, 0}), .030f, V3{1.4f, .45f, .10f} * (.7f + .3f * std::sin(world.time * 2.1f)), watcher_, 0); })});
+      if (!flies) continue;
       glows_.push_back({sector, feet, record([&] {
         const float pulse = .8f + .2f * std::sin(world.time * 7);
         appendGlow(moving_, point(whole[kRoot], {0, 0, -1.0f}), 2.6f, cold * (.42f * pulse), watcher_, world.time * .3f);
@@ -869,7 +874,10 @@ void Renderer::buildMovingParts(const World& world) {
       if (rich_) glints_.insert(glints_.begin(), {sector, feet - up * 1.5f, 15, cold * .55f});
       continue;
     }
-    if (feet.z < world.map.sectors[size_t(sector)].box.max.z - 2) chunks_.push_back({sector, feet, record([&] { person(peopleModels_[i], sector, place, p, 0); })});
+    if (feet.z < world.map.sectors[size_t(sector)].box.max.z - 2) chunks_.push_back({sector, feet, record([&] {
+      if (world.map.people[i].model != "beast") person(peopleModels_[i], sector, place, p, 0);
+      else appendModel(moving_, beastModel_, poseBeast(p, place), {light.probe(sector, point(place, {0, 0, 1.3f})), light.ambient(sector) * 1.6f + V3{.03f, .03f, .035f}, watcher_, rich_});
+    })});
     if (who.state != Person::kTaken && !chunks_.empty()) shadow(sector, chunks_.back().range, feet);
   }
   auto spark = [&](int sector, V3 at, float radius, V3 color) {

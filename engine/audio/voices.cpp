@@ -104,6 +104,17 @@ std::vector<float> slower(const std::vector<float>& in, float factor) {
   return out;
 }
 
+std::vector<float> metallic(std::vector<float> in) {
+  std::vector<float> echo(170, 0.0f);  // a tin throat, 130 Hz
+  for (size_t i = 0; i < in.size(); ++i) {
+    const float ring = .55f + .45f * std::sin(float(i) * 6.2831853f * 47 / 22050);
+    float& held = echo[i % echo.size()];
+    held = in[i] * ring + held * .62f;
+    in[i] = std::tanh(held * 1.1f);
+  }
+  return in;
+}
+
 float unhurried(const std::string& words, const std::string& who, float seconds) {
   const float want = .2f + float(words.size()) / (who == "elder" ? 11.0f : 14.5f);
   return std::clamp(want / std::max(seconds, .1f), 1.0f, 1.28f);

@@ -945,7 +945,12 @@ static void testHouse() {
   for (const Prop& p : w.map.props) CHECK(p.wall >= 0 || p.model == "bathtub");  // all but the tub can be broken
   // Nothing in his hands at home, and no way out like that; then the wrench from the table.
   CHECK(!w.player.has[Player::kRevolver] && !w.player.has[Player::kWrench] && w.player.weapon == Player::kNothing && !w.player.mines);
-  w.go(5);
+  // The light takes the elders while he looks on from the garage. Then he comes to at home.
+  w.go(.2f);
+  CHECK(w.inScene() || w.dark() > 0 || w.player.feet().x > 30);
+  w.go(8);
+  CHECK(w.who("elder").state == Person::kGone && w.who("elder3").state == Person::kGone && w.who("old_man").state == Person::kStands && w.dark() == 0 && !w.inScene());
+  CHECK(w.player.feet().x < 20 && w.player.feet().y > 12);
   w.throwMine();
   w.pullTrigger();
   CHECK(w.mines.empty() && w.doors[0].locked && w.doors[6].locked);
@@ -964,7 +969,7 @@ static void testHouse() {
   CHECK(w.alive() == 2 && w.player.feet().z < 0.1f);
   w.go(9);
   CHECK(saw(w, "bitten"));
-  CHECK(w.who("old_man").state == Person::kFallen && w.who("elder").state == Person::kGone && w.who("mary").state == Person::kWaits);
+  CHECK(w.who("old_man").state == Person::kFallen && w.who("mary").state == Person::kWaits);
   // Mary runs out and is taken, in full view of the camera, where nothing can happen to the player.
   for (size_t i = 0; i < w.guards.size(); ++i)
     if (w.guards[i].alive()) w.hurtGuard(int(i), 1000, w.player.eye);
@@ -1004,7 +1009,7 @@ static void testHouse() {
 static void testGasStation() {
   Walk w("gas_station");
   w.player.has[Player::kRevolver] = true;
-  CHECK(w.map.guards.size() == 9 && w.alive() == 0 && w.map.corpses.size() == 1);
+  CHECK(w.map.guards.size() == 10 && w.alive() == 0 && w.map.corpses.size() == 1);
   CHECK(w.to(27, 24.5f) && w.alive() == 3);
   w.go(8);
   CHECK(saw(w, "bitten"));
@@ -1019,9 +1024,13 @@ static void testGasStation() {
   CHECK(w.alive() == 2 && saw(w, "destroyed shop_glass0") && w.doors[0].open > 0.9f);
   w.go(8);
   w.killAll();
-  CHECK(w.to(26.8f, 41.7f) && w.to(28.6f, 41.8f) && w.to(28.6f, 34) && w.to(50.5f, 32.8f) && w.to(55, 32.5f) && w.alive() == 4);
+  CHECK(w.to(26.8f, 41.7f) && w.to(28.6f, 41.8f) && w.to(28.6f, 34) && w.to(50.5f, 32.8f) && w.to(55, 32.5f));
+  // The machine-man puts down one of its own, blows up the tanks, and turns to him.
+  w.go(2);
+  CHECK(w.who("hurt_beast").state == Person::kFallen && w.who("machine_man").state == Person::kGone && w.alive() == 5 && !w.carries("half_a_gun"));
   w.go(8);
   w.killAll();
+  CHECK(w.carries("half_a_gun"));
   // The trailers can be entered.
   CHECK(w.to(55.5f, 25.5f) && w.to(61.97f, 25.5f) && w.to(61.97f, 28.5f) && w.player.feet().z > 0.55f && w.to(61.97f, 25.5f) && w.to(65.6f, 25.8f) && w.to(65.6f, 28.9f));
   w.face(90, -0.2f);
@@ -1079,7 +1088,15 @@ static void testShuttle() {
   wait(6);
   CHECK(w.player.health < 95 && w.player.health > 30);
   const std::string inGas = w.save();
-  w.happen("broken port0");
+  // The energy gun cannot break the port. The Colt can.
+  auto port = [&] { for (size_t i = 0; i < w.map.walls.size(); ++i) if (w.map.walls[i].name == "port0") return w.wallHealth[i]; return -1; };
+  auto aim = [&](Player::Weapon with) { w.takeWeapon(with); wait(.6f); V3 d = V3{404.1f, 6.86f, 1.75f} - w.player.eye; w.player.yaw = std::atan2(d.y, d.x); w.player.pitch = std::atan2(d.z, std::hypot(d.x, d.y)); };
+  aim(Player::kBlaster);
+  for (int i = 0; i < 6; ++i) { w.pullTrigger(); wait(.3f); }
+  CHECK(port() == 2 && w.message.find("Colt") != std::string::npos);
+  aim(Player::kRevolver);
+  for (int i = 0; i < 2; ++i) { w.pullTrigger(); wait(.6f); }
+  CHECK(port() == 0);
   wait(3);
   const float left = w.player.health;
   CHECK(shutter() == 1);
@@ -1092,8 +1109,14 @@ static void testShuttle() {
   w.happen("swarm_in");
   w.hurtPlayer(500, {}, false);
   CHECK(!w.playerDead() && w.dark() == 0);
-  wait(12);
-  CHECK(w.dark() == 1 && w.message.find("prisoner") != std::string::npos);
+  // Black, then the lamp, the grey ones and the blade; black again, then what lies on the next table.
+  float darkest = 0, lightest = 1;
+  for (int i = 0; i < 40; ++i) {
+    wait(1);
+    if (w.dark() == 1) darkest = 1;
+    else if (darkest == 1 && w.inScene()) lightest = std::min(lightest, w.dark());
+  }
+  CHECK(darkest == 1 && lightest == 0 && w.dark() == 1 && w.message.find("Chapter 2") != std::string::npos);
   w.hurtPlayer(500, {}, false);
   CHECK(!w.playerDead());
 }

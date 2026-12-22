@@ -18,6 +18,21 @@
       "description": "Native American woman in her mid twenties from a small reservation in Arizona. Clear, warm, strong voice, natural Southwestern American accent. Frightened but determined, slightly out of breath. Close microphone, clean studio recording, no reverb.",
       "sample": "Talon, listen to me. I don't know where they are taking us, and I don't know how long I have been in here. But I am not going to sit in the dark and wait for them. Get these people out, and then come back for me.",
       "settings": {"stability": 0.35, "similarity_boost": 0.75, "style": 0.45, "speed": 1.0}
+    },
+    "machine": {
+      "id": "nPczCjzI2devNBz1zQrb",
+      "description": "The machine-man. Small part, spoken by ElevenLabs' own voice Brian; the game makes it metallic.",
+      "settings": {"stability": 0.9, "similarity_boost": 0.75, "style": 0.0, "speed": 0.85}
+    },
+    "ray": {
+      "id": "iP95p4xoKVk53GoZ742B",
+      "description": "Ray, a prisoner. Small part, spoken by ElevenLabs' own voice Chris.",
+      "settings": {"stability": 0.4, "similarity_boost": 0.75, "style": 0.3, "speed": 1.0}
+    },
+    "thomas": {
+      "id": "pqHfZKP75CvOlQylNhV4",
+      "description": "Thomas, an older prisoner. Small part, spoken by ElevenLabs' own voice Bill.",
+      "settings": {"stability": 0.4, "similarity_boost": 0.75, "style": 0.3, "speed": 0.95}
     }
   },
   "lines": {

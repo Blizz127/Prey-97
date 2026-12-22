@@ -33,7 +33,7 @@ for name in ('talon_house', 'gas_station', 'missile_base', 'canyon', 'trocaran_s
     subprocess.run([sys.executable, str(root / f'game/maps/src/{name}.py'), str(work / 'written.p98map')], check=True)
     assert (work / 'written.p98map').read_text() == (root / f'game/maps/{name}.p98map').read_text(), name
 subprocess.run([sys.executable, str(root / 'game/models/src/people.py'), str(work)], check=True)
-for name in ('player', 'mary', 'old_man', 'mechanic'):
+for name in ('player', 'mary', 'old_man', 'mechanic', 'grey', 'limbs'):
     assert (work / f'{name}.p98model').read_text() == (root / f'game/models/{name}.p98model').read_text(), name
 sources = sorted((root / 'game/maps/src').glob('*.map'))
 assert sources

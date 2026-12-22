@@ -24,6 +24,7 @@ struct Voices {
   std::vector<std::string> folders;
   std::map<std::string, std::string> captions;
   std::string made;        // the folder whose new voices are used. Others are not mixed with them
+  std::string cast;        // what was written down about them there
   float speed{1};          // of the new voices; the recordings of 1998 stay as they are
   bool recordingsFirst{};  // else a designed voice goes before the recordings of 1998
 };

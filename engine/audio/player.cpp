@@ -52,7 +52,9 @@ SoundBank loadSounds(const std::string& folder, int& loaded, const VoiceScript& 
 }
 
 std::string storyFile(const Voices& v, const World::Spoken& line, bool& recording) {
-  const std::string made = findFile({v.made}, "line_" + line.line + ".wav");
+  std::string made = findFile({v.made}, "line_" + line.line + ".wav");
+  // Whoever has no voice there yet may borrow one: that does not change anybody's voice.
+  if (made.empty() && v.cast.find("\"" + line.who + "\"") == std::string::npos) made = findFile(v.folders, "line_" + line.line + ".wav");
   const std::string old = line.recording.empty() ? "" : findFile(v.folders, line.recording + ".wav");
   recording = !old.empty() && (made.empty() || v.recordingsFirst);
   return recording ? old : made;
@@ -69,6 +71,7 @@ Voices loadVoices(const VoiceScript& script, const std::vector<std::string>& fol
   const auto ours = std::count_if(script.lines.begin(), script.lines.end(), [](const auto& l) { return l.file.starts_with("new_"); });
   for (const std::string& f : folders)
     if (auto n = std::count_if(script.lines.begin(), script.lines.end(), [&](const auto& l) { return l.file.starts_with("new_") && !findFile({f}, l.file).empty(); }); v.made.empty() && n > 0 && n * 2 >= ours) v.made = f;
+  if (std::ifstream in(v.made + "/made.json"); in) v.cast.assign(std::istreambuf_iterator<char>(in), {});
   if (set.empty()) {  // new voices if they have been made; the set also names recordings of 1998
     set = v.made.empty() ? "1998" : "new";
   }
@@ -118,6 +121,7 @@ void AudioPlayer::update(World& world) {
     if (stream_) {
       story = loadWav(file);
       if (!recording) story = slower(*story, unhurried(line.words, line.who, float(story->size()) / kSourceRate) / voices_.speed);
+      if (line.who == "machine") story = metallic(std::move(*story));
     }
     if (auto words = recording ? voices_.captions.find(line.recording) : voices_.captions.end(); words != voices_.captions.end()) {
       const float since = world.messageAt;

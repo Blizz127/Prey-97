@@ -156,8 +156,8 @@ box lock 403.2 6.7 0.8 406.4 7 1 frame
 box lock 403.2 6.7 2.5 406.4 7 2.7 frame
 box lock 403.2 6.7 1 403.4 7 2.5 frame
 box lock 406.2 6.7 1 406.4 7 2.5 frame
-breakable lock port0 403.4 6.84 1 404.8 6.88 2.5 port_glass 2 port_glass
-breakable lock port1 404.8 6.84 1 406.2 6.88 2.5 port_glass 2 port_glass
+breakable lock port0 403.4 6.84 1 404.8 6.88 2.5 port_glass 2 port_glass hard
+breakable lock port1 404.8 6.84 1 406.2 6.88 2.5 port_glass 2 port_glass hard
 box lock 401.2 0 0.2 402 0.1 0.8 frame y+ slots
 box lock 401.2 6.9 0.2 402 7 0.8 frame y- slots
 box lock 407.6 0 0.2 408.4 0.1 0.8 frame y+ slots
@@ -341,6 +341,7 @@ box cells 518.1 7.8 0 518.16 8.4 0.42 frame
 box cells 519.75 7.8 0 519.81 8.4 0.42 frame
 body cells 512.6 7.0 .01 130 mechanic
 body cells 513.4 1.6 .01 -40 guard
+person cells keeper 523.4 4.4 0 185 keeper_away waits thing
 person cells mary 519.6 7.3 0 -110 mary
 person cells man_a 505.0 1.6 0 80 mechanic
 person cells man_b 508.0 1.4 0 110 mechanic
@@ -460,6 +461,21 @@ box bridge 800 9.05 1.05 800.14 9.95 1.85 frame x+ readout
 light bridge 800.8 9.5 1.8 0.288 0.72 0.252 4.35
 strip bridge 805 7 5.98 807.4 7 5.98  0 0 -1  0.18  0.99 1.116 0.936  15.95
 light bridge 816.6 7 3 0.18 0.288 0.612 11.6
+
+# --- the table
+sector table slate 900 0 0 908 7 3.8
+look table wall_vent floor_plate wall_vent
+box table 903 2.62 0.74 905.1 3.38 0.84 shelf
+box table 903.8 2.8 0 904.3 3.2 0.74 frame
+box table 903.5 4.35 0.74 905.5 5.15 0.84 shelf
+box table 904.2 4.55 0 904.7 4.95 0.74 frame
+prop table limbs 904.5 4.75 0.84 180
+strip table 903.6 3 3.74 904.9 3 3.74  0 0 -1  0.3  1.5 1.62 1.6  9
+light table 904 3 1.25 0.34 0.36 0.36 1.6
+light table 904.6 4.75 2.6 0.75 0.8 0.8 3.4
+person table grey_a 903.9 3.50 0 -80 grey
+person table grey_b 904.12 2.46 0 98 grey
+person table saw 904.35 3.0 2.95 0 saw thing
 person bridge friend_a 801.6 6.4 0 0 mechanic waits
 person bridge friend_b 801.6 7.6 0 0 mechanic waits
 
@@ -524,12 +540,20 @@ on gas_comes speak ship_gas talon Gas! The window. Shoot out the window!
 on broken port0 gas lock clears
 on broken port0 open shield
 on broken port0 speak ship_air talon Air's clearing. And that shutter let go. Whatever's behind it holds the door.
+on bounced port0 speak ship_bounce talon Bounces right off! The old Colt, then!
 on broken port1 gas lock clears
 on broken port1 open shield
 on broken port1 speak ship_air talon Air's clearing. And that shutter let go. Whatever's behind it holds the door.
+on bounced port1 speak ship_bounce talon Bounces right off! The old Colt, then!
 on broken override open second_door
 on broken override speak ship_second talon Second door. And now the whole ship knows I'm here. Hi, everybody.
-on cells_in bring alarm
+on cells_in camera cells 3.4 514.6 5.5 1.7 519.6 4.4 1.25 515.4 5.3 1.6 521.6 5.4 1.3
+on cells_in place keeper 519.6 4.4 0 180
+on cells_in after 1.0 it_sees
+on it_sees glide keeper 525.0 8.0 0 2.1
+on cells_in after 3.3 alarm_now
+on alarm_now gone keeper
+on alarm_now bring alarm
 on use_map unless map_screen aside ship_map talon You are here. Yeah. Thanks.
 on use_bridge unless seal aside ship_wheel talon No wheel. No pedals. No cup holder.
 on dead alarm unless by_mary speak ship_people talon There are people in here.
@@ -549,7 +573,11 @@ on men_leave speak ship_run talon rec=TBGoNowShort01 Go! Run!
 on men_leave after 1.4 step
 on step run man_a 506.2 4.6 0
 on step run man_b 506.3 3.7 0
-on men_leave after 5 hint
+on men_leave after 1.5 bus_guy
+on bus_guy speak ship_bus ray You're the bus guy.
+on men_leave after 2.6 bus_guy2
+on bus_guy2 speak ship_bus2 talon Yeah. I'm the bus guy.
+on men_leave after 7 hint
 on hint unless hidden_panel speak ship_hint talon The last cell, where the bars are gone. There's something behind that wall.
 on hint after 1 follow
 on follow run man_a 518.4 4.4 0
@@ -569,7 +597,9 @@ on bridge_in speak ship_shut talon This is it. That panel by the door has to shu
 on seal shut bridge_door
 on seal lock bridge_door
 on seal speak ship_steer talon That'll hold them. Okay. Where's the clutch on this thing?
-on seal after 8 noise
+on seal after 4.4 sky
+on sky speak ship_sky thomas That's not a ship. That's a sky.
+on seal after 9 noise
 on noise speak ship_noise talon Something's at the door.
 on noise after 3 burst
 on burst camera bridge 2.6 809.4 11.4 1.3 801.0 7.0 1.5 808.8 11.0 1.4 801.0 7.0 1.5
@@ -590,6 +620,26 @@ on captured after 1.5 last_words
 on last_words speak ship_end grandfather rec=GrandF_Naago01 My brave son. Do not let them make you their prey.
 on captured after 7 night
 on night dark
-on night after 3 the_end
-on the_end text Talon is a prisoner. Chapter 3 is still to be built.
+on night after 3.2 table_top
+on table_top gone friend_a
+on table_top camera table 6.2 904.0 3.0 1.12 904.25 3.02 3.4 904.0 3.0 1.12 904.2 3.05 3.4
+on table_top wake
+on table_top glide saw 904.35 3.0 1.75 5.4
+on table_top after 2.0 untie
+on untie speak ship_untie talon rec=TBEnoughGames02 Get off me. Untie me!
+on table_top after 5.2 cut
+on cut dark
+on cut sound swing table 904 3 1.5
+on cut after 3.4 quiet
+on quiet gone grey_a
+on quiet gone grey_b
+on quiet gone saw
+on quiet camera table 6.4 904.0 3.0 1.16 904.6 3.4 3.4 904.1 3.2 1.62 904.45 4.7 .86
+on quiet wake
+on quiet after 5.0 scream
+on scream sound death table 904 3 1.2
+on quiet after 6.0 black
+on black dark
+on black after 2.6 the_end
+on the_end text The end of Chapter 2. Chapter 3 is still to be built.
 spawn loading 9 1.6 1.7 90

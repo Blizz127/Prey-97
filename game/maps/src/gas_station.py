@@ -265,8 +265,12 @@ say(f'person {R} shuttle {f(12.0, 9.0, 11.0, 20)} shuttle thing')
 for g in ('pumps', 'shop', 'park'):
     say(f'group {g} waits')
 for x, y, yaw, pack in ((44.0, 25.0, 180, 'pumps'), (30.0, 33.0, -90, 'pumps'), (17.5, 31.0, -60, 'pumps'), (36.5, 38.3, 180, 'shop'), (46.0, 36.6, 180, 'shop'),
-                        (58.0, 34.5, 180, 'park'), (69.5, 36.0, 200, 'park'), (60.5, 43.0, -90, 'park'), (49.0, 24.0, 40, 'park')):
+                        (57.0, 41.5, 180, 'park'), (69.5, 36.0, 200, 'park'), (60.5, 43.0, -90, 'park'), (49.0, 24.0, 40, 'park')):
     say(f'beast {R} {f(x, y, .03, yaw)} {pack}')
+say(f'group machine waits')
+say(f'guard {R} {f(66.2, 36.4, 0, 180)} machine')
+say(f'person {R} machine_man {f(66.2, 36.4, 0, 180)} guard')
+say(f'person {R} hurt_beast {f(62.6, 36.0, 0, 5)} beast')
 say(f'trigger near_pumps {R} {f(22.5, 14, 0, 31, 30, 3)}')
 say(f'trigger in_shop {R} {f(26.3, 35.4, 0, 30.5, 43.6, 3)}')
 say(f'trigger in_park {R} {f(53.2, 24, 0, 60, 44, 3)}')
@@ -297,7 +301,27 @@ on truck_keys after 1.5 crash
 on crash break shop_glass0 0 3 .5
 on crash break shop_glass2 0 3 .5
 on crash bring shop
-on in_park bring park
+on in_park camera road 6.4 61.3 34.0 1.25 64.8 36.4 1.0 61.8 34.4 1.2 65.4 36.5 1.1
+on in_park glide hurt_beast 63.9 36.1 .03 1.8
+on in_park after 2.1 spent
+on spent speak gas_spent machine Unit is spent.
+on in_park after 4.1 puts_down
+on puts_down shoot machine_man 63.9 36.1 .5
+on puts_down after .22 is_down
+on is_down fall hurt_beast
+on in_park after 6 tanks
+on tanks shoot machine_man 69.5 41.5 .8
+on tanks after .5 blows
+on blows blast road 69.8 42.0 .8 5
+on blows after .35 blows2
+on blows2 blast road 72.0 37.0 1.0 5
+on blows after 1.1 whisper
+on whisper gone machine_man
+on whisper bring machine
+on whisper bring park
+on whisper speak gas_dogs talon They shoot their own dogs.
+on dead machine give half_a_gun
+on dead machine speak gas_half talon Half a gun. Somebody pulled it in two. I'll hang on to it.
 on dead park speak gas_clear talon That's the last of them. Now, the truck.
 on truck speak gas_truck talon East, then. The old missile base, and the canyon behind it.
 on truck after 3 gone

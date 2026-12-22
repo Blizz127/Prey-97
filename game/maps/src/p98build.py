@@ -82,8 +82,8 @@ def prop(model, x, y, z, yaw, breaks=''):
 
 
 def breakable(name, x0, y0, z0, x1, y1, z1, mat, shots, pieces, **extra):
-    names = {'w': 'x-', 'e': 'x+', 's': 'y-', 'n': 'y+', 'b': 'z-', 't': 'z+', 'blast': 'blast'}
-    say(f'breakable {R} {name} {f(x0, y0, z0, x1, y1, z1)} {mat} {shots} {pieces}' + ''.join(f' {names[k]} {v}' for k, v in extra.items()))
+    names = {'w': 'x-', 'e': 'x+', 's': 'y-', 'n': 'y+', 'b': 'z-', 't': 'z+', 'blast': 'blast', 'hard': 'hard'}
+    say(f'breakable {R} {name} {f(x0, y0, z0, x1, y1, z1)} {mat} {shots} {pieces}' + ''.join(f' {names[k]} {v}'.rstrip() for k, v in extra.items()))
 
 
 def light(x, y, z, r, g, b, radius):

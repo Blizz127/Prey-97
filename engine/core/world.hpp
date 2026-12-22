@@ -313,7 +313,8 @@ class World {
   void skipScene();  // what would have happened meanwhile happens at once
   bool spared{};  // beaten rather than killed: the event `beaten` happens instead of death
   float darkAt{-1};      // when the picture began to fade, or -1
-  float dark() const { return darkAt < 0 ? 0 : std::min((time - darkAt) / kFadeTime, 1.0f); }
+  float wokeAt{-100};    // and when it came back
+  float dark() const { return darkAt < 0 ? std::clamp(1 - (time - wokeAt) / 1.2f, 0.0f, 1.0f) : std::min((time - darkAt) / kFadeTime, 1.0f); }
   std::vector<Bolt> bolts;
   std::vector<Impact> impacts;
   std::vector<Blast> blasts;

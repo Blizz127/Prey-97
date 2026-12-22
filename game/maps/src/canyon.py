@@ -137,6 +137,8 @@ say(f'beast {R} {f(21.6, 29.0, 0, -90)} path')
 say(f'guard {R} {f(22.2, 39.4, 1.6, -90)} guards')
 say(f'guard {R} {f(23.6, 41.4, Z + .5, -90)} guards')
 say(f'guard {R} {f(23.0, 45.0, Z + .5, -90)} late')
+for name, x, y, model in (('c_guard', 23.9, 28.6, 'guard'), ('c_man', 23.2, 26.9, 'mechanic'), ('c_old', 23.3, 25.7, 'old_man'), ('c_mary', 23.0, 24.4, 'mary'), ('c_last', 22.4, 22.9, 'guard')):
+    say(f'person {R} {name} {f(x, y, 0, 90)} {model}')
 say(f'trigger narrow {R} {f(15, 14, 0, 31, 17, 4)}')
 say(f'trigger ramp {R} {f(SX - 1.6, SY - 13.5, 0, SX + 1.6, SY - 11.0, 4)}')
 say(f'trigger aboard {R} {f(SX - 2.4, SY - 4.6, Z, SX + 2.4, SY - 1.0, Z + 3.2)}')
@@ -144,7 +146,30 @@ say("""on start camera canyon 6.6 23.0 9.0 8.0 23.0 40.0 5.0 23.0 21.0 4.4 23.0 
 on start glide shuttle 23.0 47.0 9.6 5.5
 on start after 6.4 landed
 on landed gone shuttle
-on start after 1.6 there
+on start after 6.4 line
+on line camera canyon 6.0 27.6 30.6 1.3 23.2 33.6 1.5 27.3 31.6 1.35 23.0 36.4 2.5
+on line run c_guard 23.4 32.2 0
+on line after 1.34 up_c_guard
+on up_c_guard run c_guard 23 45 2.4
+on line run c_man 23 32.2 0
+on line after 1.93 up_c_man
+on up_c_man run c_man 23 45.2 2.4
+on line run c_old 23 32.2 0
+on line after 2.34 up_c_old
+on up_c_old run c_old 23 45.4 2.4
+on line run c_mary 23 32.2 0
+on line after 2.79 up_c_mary
+on up_c_mary run c_mary 23 45.6 2.4
+on line run c_last 22.7 32.2 0
+on line after 3.31 up_c_last
+on up_c_last run c_last 23 45.8 2.4
+on line after .3 there
+on line after 5.9 aboard_all
+on aboard_all gone c_guard
+on aboard_all gone c_man
+on aboard_all gone c_old
+on aboard_all gone c_mary
+on aboard_all gone c_last
 on there speak canyon_start talon There. That's how they came. And that's how they took her.
 on narrow bring path
 on dead path after 1.5 out

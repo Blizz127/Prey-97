@@ -417,6 +417,7 @@ Map parseMap(std::istream& in, const std::string& source, const Base95& base95) 
       while (r.more()) {
         std::string side = r.word("side");
         if (side == "blast") w.blast = r.number("blast radius");
+        else if (side == "hard") w.hard = true;
         else w.sides[size_t(sideOf(side))] = surface();
       }
       if (w.health < 1 || w.blast < 0) r.fail("a breakable takes one shot or more");
@@ -618,7 +619,7 @@ Map parseMap(std::istream& in, const std::string& source, const Base95& base95) 
     } else if (kind == "on") {
       Script s;
       s.event = r.word("event");
-      if (s.event == "broken" || s.event == "dead" || s.event == "arrived" || s.event == "tried") s.event += " " + r.word("name");
+      if (s.event == "broken" || s.event == "dead" || s.event == "arrived" || s.event == "tried" || s.event == "bounced") s.event += " " + r.word("name");
       s.action = r.word("action");
       if (s.action == "unless") {  // an event of one word, or the name of something broken
         s.unless = r.word("event");
@@ -701,7 +702,19 @@ Map parseMap(std::istream& in, const std::string& source, const Base95& base95) 
         s.sector = sector();
         s.a = r.word("fills or clears");
         if (s.a != "fills" && s.a != "clears") r.fail("gas fills or clears a room");
-      } else if (s.action == "dark" || s.action == "spare") {
+      } else if (s.action == "give") {
+        s.a = r.word("item");
+      } else if (s.action == "sound") {
+        s.a = r.word("sound");
+        must(std::find(kSoundNames.begin(), kSoundNames.end(), s.a) != kSoundNames.end(), "sound");
+        s.sector = sector();
+        s.position = r.vec("where the sound is");
+      } else if (s.action == "shoot") {  // a person shoots at another, or at a place
+        s.a = r.word("person");
+        auto who = std::find_if(map.people.begin(), map.people.end(), [&](const PersonSpawn& p) { return p.name == s.a; });
+        must(who != map.people.end(), "person");
+        s.position = r.vec("what to shoot at");
+      } else if (s.action == "dark" || s.action == "wake" || s.action == "spare") {
         // Nothing more to say about these.
       } else if (s.action == "gone" || s.action == "glide" || s.action == "place" || s.action == "run" || s.action == "fall" || s.action == "taken") {
         s.a = r.word("person");

@@ -433,7 +433,9 @@ say(f'item {R} wrench wrench {f(15.2, 14.78, FLOOR + .42)} 65 item_wrench')
 say('lock front_door')
 say('lock back_door')
 say(f'item {R} medallion thing {f(15.45, 15.75, FLOOR + .42)} 60 item_medallion')
-say(f'person {R} old_man {f(11.3, 8.4, 0, 118)} old_man')
+say(f'person {R} old_man {f(26.6, 9.0, 0, 0)} old_man waits')
+say(f'person {R} elder3 {f(11.3, 8.4, 0, 118)} old_man')
+say(f'person {R} cigarette {f(39.27, 8.875, 1.66, 176)} cigarette thing')
 say(f'person {R} elder {f(8.7, 10.6, 0, -12)} mechanic')
 say(f'person {R} elder2 {f(10.7, 11.9, 0, -100)} old_man')
 say(f'person {R} shuttle {f(60.0, 5.0, 12.0, 165)} shuttle waits thing')
@@ -441,27 +443,52 @@ say(f'person {R} mary {f(37.0, 9.6, 0, 180)} mary waits')
 for name, box_ in (('use_toilet', (12.25, 22.9, FLOOR, 13.0, 23.4, FLOOR + .8)), ('use_tv', (19.42, 12.88, .82, 19.92, 13.62, 1.36)), ('use_fridge', (27.05, 18.45, FLOOR, 27.8, 19.4, FLOOR + 1.8)),
                    ('use_stove', (27.18, 16.8, FLOOR, 27.8, 17.5, 1.13)), ('use_painting', (15.6, 19.9, 1.45, 16.7, 20.0, 2.15))):
     say(f'switch {R} {name} {f(*box_)} again quiet')
+light(38.2, 8.5, 2.35, .52, .36, .20, 2.6)  # the lamp by the garage door, on Talon's face
 say(f'trigger porch {R} {f(16.9, 9.4, 0, 19.3, 12.0, 2.5)}')
 say(f'trigger at_garage {R} {f(36.5, 9.5, 0, 40, 12.5, 2.5)}')
-say(f"""on start camera {R} 6.4 14.3 11.3 1.0 10.0 10.0 1.15 13.6 11.0 1.1 9.8 10.2 1.2
+say(f"""on start stand {R} 39.42 8.9 0 176
+on start camera {R} 5.4 14.3 11.3 1.0 10.0 10.0 1.15 13.6 11.0 1.1 9.8 10.2 1.2
 on start after 1.0 fireside
 on fireside speak house_elder elder The sky is wrong tonight. Can you feel it?
-on start after 6 they_come
-on they_come camera {R} 5.3 15.0 9.4 .8 at shuttle
-on they_come glide shuttle 7.0 8.5 10.2 5.6
+on start after 5 watching
+on watching camera {R} 7.0 38.25 7.95 1.66 at talon 38.5 8.1 1.66 at talon
+on watching after .7 front
+on front speak house_front talon It's called a cold front, old man.
+on watching after 3.4 thoughts
+on thoughts speak house_start talon rec=TBLikePrison01 Same mountains. Same bus that won't start. One of these days I'm getting out of here.
+on watching after 6.6 they_come
+on they_come camera {R} 4.6 15.0 9.4 .8 at shuttle
+on they_come glide shuttle 8.6 9.6 10.6 4.6
 on they_come after 1.6 fear
 on fear speak house_elder2 elder They have come back.
-on they_come after 5 at_home
-on at_home camera {R} 5.2 15.0 17.0 1.85 at talon 15.55 17.25 1.85 at talon
-on at_home glide shuttle 25.0 29.0 9.6 .1
-on at_home gone elder
-on at_home gone elder2
+on they_come after 4.4 light
+on light camera {R} 3.6 19.6 8.2 1.5 10.2 10.1 2.2 18.8 8.3 1.4 10.2 10.1 3.4
+on light after .25 light1
+on light1 taken elder
+on light1 after .2 light2
+on light2 taken elder2
+on light2 after .2 light3
+on light3 taken elder3
+on light after 3.4 gone_all
+on gone_all camera {R} 2.4 38.4 8.0 1.64 at talon 38.5 8.1 1.62 at talon
+on gone_all after .7 drops
+on drops glide cigarette 39.0 8.86 .06 .45
+on gone_all gone elder
+on gone_all gone elder2
+on gone_all gone elder3
+on gone_all glide shuttle 25.0 29.0 9.6 .1
+on gone_all after 2.1 boom
+on boom blast {R} {f(36.0, 12.5, 1.2)} 5
+on boom after .25 night
+on night dark
+on night after 1.5 at_home
+on at_home stand {R} 16.9 18.2 {FLOOR} -140
 on at_home place old_man 26.6 9.0 0 0
-on at_home after .5 thoughts
-on thoughts speak house_start talon rec=TBLikePrison01 Same mountains. Same bus that won't start. One of these days I'm getting out of here.
-on at_home after 5 at_window
-on at_window camera {R} 3.6 20.2 16.4 1.55 at talon 19.4 17.4 1.65 at talon
-on at_window after 3.3 boom
+on at_home gone cigarette
+on at_home blast {R} {f(29.5, 24.5, .6)} 4
+on at_home after .4 awake
+on awake wake
+on awake after 1.4 heard
 on revolver speak house_gun talon Six rounds. Beats a wrench.
 on use_toilet unless toilet aside house_toilet talon Aliens on the lawn. This can wait.
 on use_tv unless television aside house_tv talon Three channels. And not one of them mentioned this.
@@ -470,10 +497,9 @@ on use_stove unless stove aside house_stove talon If I'd known we were having co
 on use_painting unless canvas_painting aside house_painting talon Mary picked that one. I just hung it crooked.
 on broken toilet aside house_toilet2 talon There goes the deposit.
 on broken television aside house_tv2 talon And I still had payments on that.
-on boom blast {R} {f(29.5, 24.5, .6)} 4
-on boom after 1 heard
 on heard speak house_heard talon What the hell was that? That came from outside.
 on heard after 7 arm
+on medallion speak house_medal talon You said they'd come, too. Crazy old man.
 on wrench unless revolver speak house_wrench talon A wrench. It'll do, until I get to the revolver in the bedroom.
 on wrench unlock front_door
 on wrench unlock back_door
@@ -491,7 +517,7 @@ on dead first after 0.6 mary_runs
 on mary_runs camera {R} 3.1 25.2 7.9 1.0 36.0 9.6 1.3 25.6 7.7 1.1 30.0 9.3 1.4
 on mary_runs glide shuttle 29.5 9.2 8.4 3.2
 on mary_runs run mary {f(29.5, 9.2, 0)}
-on mary_runs speak house_mary_calls mary Talon!
+on mary_runs speak house_mary_calls mary Talon! Run!
 on arrived mary camera {R} 4.4 24.9 10.9 .55 29.5 9.2 1.5 24.5 11.1 .55 29.5 9.2 6.6
 on arrived mary taken mary
 on arrived mary after 4.1 away

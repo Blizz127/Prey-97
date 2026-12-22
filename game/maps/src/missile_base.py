@@ -292,6 +292,11 @@ pillar(510, 9, 0, .35, 2.6, 'floor_plate', 8)
 pillar(510, 9, .35, .7, 1.8, 'floor_plate', 8)
 pillar(510, 9, .7, 1.35, .42, 'grown_dark', 8)
 say(f'item old_alien energy_gun blaster 510 9 1.36 30 item_blaster')
+# somebody was here in 1962, and did not come back
+prop('jacket', 500.13, 3.4, 2.0, 0)
+box(500.13, 4.3, 0, 501.1, 5.1, .82, 'red_boards')
+box(500.35, 4.5, .82, 500.75, 4.8, .86, 'wall_brace', t='slots')
+glow(501.6, 3.6, 2.3, .34, .30, .22, 3.2)
 glow(510, 9, 3.4, .22, .70, .50, 5.5)
 glow(503, 9.5, 1.2, .55, .20, .08, 6)
 glow(516.5, 9.0, 1.4, .50, .19, .08, 6)
@@ -364,7 +369,7 @@ say('trigger silo_top silo 307 .3 12 314 3 14')
 say('trigger tunnel_end tunnel 400 17 0 404 20 3')
 say('trigger old_in old_alien 500.4 .4 0 507 3 3')
 say('trigger hall_in new_alien 608 0 0 612 8 4')
-for name, where, box_ in (('use_hut', 'outside', '20.6 15.1 .75 21.3 15.6 1.3'), ('use_console0', 'control', '206.4 8.9 0 209.85 9.65 1.7'), ('use_wires', 'control', '214.2 2 0 214.96 5.8 2.3'),
+for name, where, box_ in (('use_log', 'old_alien', '500.13 4.2 .5 501.1 5.2 1.0'), ('use_jacket', 'old_alien', '500 3.0 1.2 500.4 3.8 2.1'), ('use_hut', 'outside', '20.6 15.1 .75 21.3 15.6 1.3'), ('use_console0', 'control', '206.4 8.9 0 209.85 9.65 1.7'), ('use_wires', 'control', '214.2 2 0 214.96 5.8 2.3'),
                           ('use_table', 'control', '204.6 3.4 .6 207 4.9 .85'), ('use_alien_panel', 'new_alien', '611 .04 1.3 612.4 .2 2.1')):
     say(f'switch {where} {name} {box_} again quiet')
 say("""on start camera outside 5.6 5.0 4.0 5.5 26.0 22.0 2.5 8.4 6.4 3.2 28.0 24.0 2.2
@@ -375,6 +380,8 @@ on use_hut unless hut_screen aside base_hut talon Nothing on. Same as at home.
 on use_console0 unless power aside base_console talon Dead. Like everybody else who ever worked here.
 on use_wires aside base_wires talon Whoever wired this should be in jail.
 on use_table aside base_table talon Moscow, Leningrad, Kiev. Nobody thought to look up.
+on use_log aside base_log talon Duty log. October, sixty-two. "Lights in shaft two again. Going down for a look." And that's the last page. Of course it is.
+on use_jacket aside base_jacket talon Whitlock. Sergeant. Hope you found your lights, man.
 on use_alien_panel unless panel_a aside base_panel talon Not a word of English on it. Typical import.
 on dead yard speak base_gate talon Nobody left at the gate. And the bunker's wide open. Because that's never a trap.
 on power speak base_power talon Power's back. That opens the silo.
