@@ -14,7 +14,7 @@ const std::array<const char*, kBoneCount> kBoneNames = {
 
 struct Stuff { const char* name; Layer layer; float shine; };
 const Stuff kMaterials[] = {{"armor", kArmor, .5f}, {"cloth", kCloth, 0}, {"leather", kLeather, .12f}, {"metal", kMetal, .9f},
-                               {"skin", kFlesh, .06f}, {"wood", kWood, .2f}, {"glow", kGlow, 0}, {"grown", kOrganic, .1f}, {"china", kPlaster, .5f},
+                               {"skin", kFlesh, .06f}, {"wood", kWood, .2f}, {"glow", kGlow, 0}, {"grown", kOrganic, .1f}, {"china", kChina, .6f},
                                {"hair", kHair, .35f}, {"face_talon", kFaceTalon, .06f}, {"face_man", kFaceMan, .06f}, {"face_mary", kFaceMary, .07f}, {"face_old", kFaceOld, .05f}};
 
 M4 frameOf(V3 origin, V3 z, V3 hint) {

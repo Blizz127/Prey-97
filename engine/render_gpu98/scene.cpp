@@ -774,7 +774,7 @@ void appendCorona(std::vector<Vertex>& out, V3 at, float radius, V3 color, V3 ey
 float glossOf(int layer) {
   switch (layer) {
     case kMetal: return 1;
-    case kArmor: return .9f;
+    case kArmor: case kChina: return .9f;
     case kCorrugated: case kTiles: return .8f;
     case kPanel: case kTrim: case kChecker: case kHazard: return .65f;
     case kFloor: case kCeiling: return .5f;
@@ -1102,6 +1102,8 @@ static std::vector<uint8_t> wornTexture(int layer) {
         v = .30f + strand * .34f + lock * .22f + .20f * std::pow(.5f + .5f * std::sin(fy / kDrawn * 6.283f), 6.0f) + grain * .06f;
       } else if (layer == kMetal) {  // brushed, with stains
         v = .52f + (noise(fx * .12f, fy, 40, 360) - .5f) * .15f + (noise(fx, fy, 6, 361) - .5f) * .17f + (noise(fx, fy, 20, 362) - .5f) * .08f + grain * .03f;
+      } else if (layer == kChina) {  // enamel: smooth, a little stained, never quite clean
+        v = .80f + (noise(fx, fy, 4, 370) - .5f) * .10f + grain * .012f - (noise(fx, fy, 14, 371) > .80f ? .05f : 0);
       } else {  // worn plate: scratches, dents, bare metal where it has rubbed
         float dent = noise(fx, fy, 5, 340), rub = noise(fx, fy, 14, 341) * .6f + noise(fx, fy, 40, 342) * .4f;
         float s1 = std::abs(noise(fx + fy * .7f, fy * .10f, 40, 343) - .5f), s2 = std::abs(noise(fx * .10f, fy + fx * .4f, 36, 344) - .5f);
@@ -1206,7 +1208,7 @@ static std::vector<uint8_t> faceTexture(int layer) {
 
 std::vector<uint8_t> buildTexture(int layer) {
   if (layer >= kFaceTalon && layer <= kFaceOld) return faceTexture(layer);
-  if (layer == kCloth || layer == kLeather || layer == kFlesh || layer == kHair || layer == kArmor || layer == kMetal) return wornTexture(layer);
+  if (layer == kCloth || layer == kLeather || layer == kFlesh || layer == kHair || layer == kArmor || layer == kMetal || layer == kChina) return wornTexture(layer);
   if (layer == kDirt || layer == kRock) return naturalTexture(layer);
   if (layer == kFire || layer == kShock || layer == kRug || layer == kFont || layer == kHazard) return paintLarge(layer);
   std::vector<uint8_t> px(size_t(kDrawn * kDrawn * 4));
