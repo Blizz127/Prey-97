@@ -483,6 +483,12 @@ void World::substep(float dt, const Input& input) {
 
 void World::step(float dt, const Input& input) {
   dt = std::clamp(dt, 0.0f, 0.1f);  // a long stall must not become one huge move
+  if (map.prototype) {  // a viewer: fly, through walls too. The speed is our choice.
+    V3 way = player.forward() * input.forward + player.right() * input.strafe + player.up() * (input.jump ? 1.0f : 0.0f);
+    player.eye = player.eye + way * (dt * (input.sprint ? 60.0f : 20.0f));
+    time += dt;
+    return;
+  }
   int n = std::max(1, int(std::ceil(dt / kMaxStep)));
   for (int i = 0; i < n; ++i) substep(dt / float(n), input);
 }

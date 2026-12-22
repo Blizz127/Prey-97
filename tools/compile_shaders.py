@@ -8,7 +8,7 @@ import hashlib, subprocess, sys, tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1] / 'engine/render_gpu98/shaders'
-NAMES = ['world.vert', 'world.frag', 'post.vert', 'post.frag']
+NAMES = ['world.vert', 'world.frag', 'proto95.frag', 'post.vert', 'post.frag']
 OUT = ROOT / 'generated.hpp'
 digest = hashlib.sha256(b''.join((ROOT / n).read_bytes() for n in NAMES)).hexdigest()
 stamp = f'// sources sha256 {digest}'

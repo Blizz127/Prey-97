@@ -27,7 +27,6 @@ struct SceneGeometry {
   std::vector<Range> walls;        // per destructible wall
   std::vector<Range> portalMasks;  // per portal
   Range fullscreen;                // clip-space triangle at far depth
-  bool prototype{};  // the 1995 map: no fog, long view distance, its own field of view
 };
 
 SceneGeometry buildScene(const Map& map, LightOptions options = {});

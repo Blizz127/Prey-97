@@ -22,7 +22,10 @@ const char* kUsage = R"(usage: prey_gpu98 [options]
   --scene=NAME        map from game/maps (e3_97, ch01_earth_opening, portal_lab,
                       gravity_lab, service_deck, rip_lab, combat_lab)
   --map=FILE          load a .p98map file directly
-  --prototype95-root=DIR  load real [1995-verified] DEMO4.BSP and MACT.WAD
+  --prototype95-root=DIR  show the real 1995 map from its original files: DEMO4.BSP,
+                      DEMO4.BIN and MACT.WAD. A viewer: you fly through everything
+    --demo95=FILE.DMO play a camera flight recorded in 1995; repeats, Esc quits
+    --demo95-frame=N  which recorded frame to capture (default 0)
   --check             validate the map and exit; needs no GPU
   --portal-depth=N    portal and mirror recursion limit, 0-8 (default 3)
   --light-bounces=N   bounced light passes, 0-8 (default 3)
@@ -45,9 +48,9 @@ controls: WASD run, shift sprint (no firing), alt walk, mouse look, space jump,
 )";
 
 struct Options {
-  std::string scene{"e3_97"}, map, prototypeRoot, capture, pose, push, mines, sounds;
+  std::string scene{"e3_97"}, map, prototypeRoot, demo, capture, pose, push, mines, sounds;
   bool check{}, dither{true}, hud{};
-  int portalDepth{3}, bounces{3}, internalHeight{0}, width{1280}, height{720}, volume{70};
+  int demoFrame{0}, portalDepth{3}, bounces{3}, internalHeight{0}, width{1280}, height{720}, volume{70};
   float walk{}, wait{};
 };
 
@@ -71,6 +74,8 @@ Options parseArgs(int argc, char** argv) {
     if (a == "--scene") o.scene = value;
     else if (a == "--map") o.map = value;
     else if (a == "--prototype95-root") o.prototypeRoot = value;
+    else if (a == "--demo95") o.demo = value;
+    else if (a == "--demo95-frame") o.demoFrame = integer(value, 0, 10000000, "--demo95-frame");
     else if (a == "--check") o.check = true;
     else if (a == "--sounds") o.sounds = value;
     else if (a == "--volume") o.volume = integer(value, 0, 100, "--volume");
@@ -99,6 +104,7 @@ Options parseArgs(int argc, char** argv) {
       throw std::runtime_error("unknown option " + a + "\n" + kUsage);
     }
   }
+  if (!o.demo.empty() && o.prototypeRoot.empty()) throw std::runtime_error("--demo95 also needs --prototype95-root");
   return o;
 }
 
@@ -133,6 +139,9 @@ std::string scenePath(const std::string& scene, const char* argv0) {
 }
 
 #ifdef PREY_HAS_SDL3
+// The 1995 files do not say how fast they were recorded. 30 frames a second is our choice.
+constexpr double kDemoRate = 30;
+
 struct SdlSession {
   explicit SdlSession(bool offscreen) {
     if (offscreen) SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "offscreen");
@@ -178,19 +187,21 @@ std::string soundFolder(const Options& o) {
   return {};
 }
 
-int play(prey::World& world, const Options& o, prey::RenderOptions render) {
+int play(prey::World& world, const Options& o, prey::RenderOptions render, const std::vector<prey::CameraPose>& demo) {
   SdlSession sdl(false);
   struct Window {
     SDL_Window* w = SDL_CreateWindow("Prey 1997-98", 1280, 720, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
     ~Window() { SDL_DestroyWindow(w); }
   } window;
   if (!window.w) throw std::runtime_error(std::string("create window: ") + SDL_GetError());
+  const bool viewer = world.map.prototype != nullptr;  // no weapon, meters or sound
+  if (viewer) render.crosshair = false;
   prey::Renderer renderer(window.w, world, lightOptions(o));
   printLighting(renderer);
   std::cout << "renderer: SDL_GPU/" << renderer.driver() << "\n";
   int recorded = 0;
   prey::SoundBank bank;
-  if (o.volume > 0) bank = prey::loadSounds(soundFolder(o), recorded);
+  if (o.volume > 0 && !viewer) bank = prey::loadSounds(soundFolder(o), recorded);
   prey::AudioPlayer audio(std::move(bank), float(o.volume) / 100);
   if (audio.working())
     std::cout << "sound: " << SDL_GetCurrentAudioDriver() << ", " << recorded << " recorded, "
@@ -206,6 +217,7 @@ int play(prey::World& world, const Options& o, prey::RenderOptions render) {
     while (SDL_PollEvent(&e)) {
       if (e.type == SDL_EVENT_QUIT) running = false;
       if (e.type == SDL_EVENT_MOUSE_MOTION) world.look(e.motion.xrel, e.motion.yrel);
+      if (viewer && e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) continue;
       if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT) {
         if (!world.playerDead()) world.pullTrigger();
         else if (world.time - world.diedTime > 1) world.restart();
@@ -227,7 +239,8 @@ int play(prey::World& world, const Options& o, prey::RenderOptions render) {
     world.step(float(double(now - last) * 1e-9), input);
     last = now;
     printEvents(world);
-    audio.update(world);
+    if (!viewer) audio.update(world);
+    if (!demo.empty()) render.camera = demo[size_t(double(world.time) * kDemoRate) % demo.size()];
     renderer.drawToWindow(world, render);
   }
   return 0;
@@ -239,7 +252,7 @@ int play(prey::World& world, const Options& o, prey::RenderOptions render) {
 int main(int argc, char** argv) {
   try {
     Options o = parseArgs(argc, argv);
-    std::string path = o.map.empty() ? scenePath(o.scene, argv[0]) : o.map;
+    std::string path = !o.prototypeRoot.empty() ? o.prototypeRoot + "/DEMO4.BSP" : o.map.empty() ? scenePath(o.scene, argv[0]) : o.map;
     prey::Map loaded = o.prototypeRoot.empty() ? prey::loadMap(path) : prey::loadPrototypeMap(o.prototypeRoot);
     prey::World world(std::move(loaded));
     const prey::Map& m = world.map;
@@ -278,7 +291,15 @@ int main(int argc, char** argv) {
     render.portalDepth = o.portalDepth;
     render.internalHeight = o.internalHeight;
     render.dither16 = o.dither;
-    return o.capture.empty() ? play(world, o, render) : captureFrame(world, o, render);
+    if (m.prototype) render.dither16 = false;  // it already has only 256 colours
+    std::vector<prey::CameraPose> demo;
+    if (!o.demo.empty()) {
+      demo = prey::loadPrototypeDemo(o.demo);
+      std::cout << "demo " << o.demo << ": " << demo.size() << " frames\n";
+      if (size_t(o.demoFrame) >= demo.size()) throw std::runtime_error("--demo95-frame is past the end");
+      render.camera = demo[size_t(o.demoFrame)];
+    }
+    return o.capture.empty() ? play(world, o, render, demo) : captureFrame(world, o, render);
 #else
     std::cerr << "error: built without SDL3, so nothing can be drawn. Install SDL3 or configure with "
                  "-DPREY_FETCH_DEPS=ON. --check works without it.\n";

@@ -1,23 +1,100 @@
-// [reconstructed] bridge preserving decoded 1995 polygon topology and WAD texels.
+// [1995-verified] Hands the 1995 map, textures and baked light to the GPU renderer.
 #include "prototype_adapter.hpp"
-#include "formats.hpp"
+
 #include <algorithm>
+#include <numeric>
+
+#include "formats.hpp"
+
 namespace prey {
+namespace {
+// Keeps the 400,000 unit wide map within comfortable float and depth range.
+constexpr double kScale = 1.0 / 1024;
+V3 scaled(V v) { return {float(v.x * kScale), float(v.y * kScale), float(v.z * kScale)}; }
+V3 plain(V v) { return {float(v.x), float(v.y), float(v.z)}; }
+}  // namespace
+
 Map loadPrototypeMap(const std::string& root) {
-  auto src=loadPrototype95(root); Map m; Box bounds; bounds.min={float(*std::min_element(src.bsp.x.begin(),src.bsp.x.end())),float(*std::min_element(src.bsp.y.begin(),src.bsp.y.end())),float(*std::min_element(src.bsp.z.begin(),src.bsp.z.end()))}; bounds.max={float(*std::max_element(src.bsp.x.begin(),src.bsp.x.end())),float(*std::max_element(src.bsp.y.begin(),src.bsp.y.end())),float(*std::max_element(src.bsp.z.begin(),src.bsp.z.end()))}; for(int i=0;i<3;i++){bounds.min[i]-=1;bounds.max[i]+=1;} m.prototypeOnly=true; m.sectors.push_back({"demo4_bsp","slate",bounds,{0,0,1}});
-  constexpr float kPrototypeScale=1.0f/1024.0f; m.spawnSector=0; m.spawnEye={float(src.bsp.camera.x)*kPrototypeScale,float(src.bsp.camera.y)*kPrototypeScale,float(src.bsp.camera.z)*kPrototypeScale}; m.spawnYaw=std::atan2(float(src.bsp.normal.y), float(src.bsp.normal.x)); m.spawnPitch=std::asin(std::clamp(float(src.bsp.normal.z), -1.0f, 1.0f));
-  // [reconstructed] Flat shade by facing so the shape reads; WAD textures are not mapped yet.
-  // Both windings are emitted until the file's winding rule is established.
-  for(const auto& p:src.bsp.polys){
-    if(p.v.size()<3)continue;
-    auto at=[&](int id){return V3{float(src.bsp.x[id]),float(src.bsp.y[id]),float(src.bsp.z[id])}*kPrototypeScale;};
-    for(size_t i=1;i+1<p.v.size();++i){
-      V3 a=at(p.v[0]),b=at(p.v[i]),c=at(p.v[i+1]);
-      V3 n=cross(b-a,c-a); float len=length(n); if(len<=0)continue; n=n*(1.0f/len);
-      float q=0.25f+0.2f*std::abs(n.x)+0.35f*std::abs(n.y)+0.5f*std::abs(n.z);
-      for(V3 v:{a,b,c,c,b,a}) m.prototypeVertices.push_back({v,{0,0,0},{q,q,q}});
-    }
+  auto src = loadPrototype95(root);
+  auto out = std::make_shared<Prototype95>();
+
+  std::map<std::string, int> layer;
+  for (const Poly& p : src.bsp.polys) {
+    const Tex& t = src.textures.at(p.tex);
+    if (t.w != Prototype95::kTextureSize || t.h != t.w || t.mips.size() != 6)
+      throw std::runtime_error("texture " + p.tex + " on a wall is not 64x64 with 7 sizes");
+    if (!layer.emplace(p.tex, int(out->textures.size())).second) continue;
+    auto& levels = out->textures.emplace_back();
+    levels.push_back(t.px);
+    levels.insert(levels.end(), t.mips.begin(), t.mips.end());
   }
+
+  for (size_t i = 0; i < src.colormap.size(); ++i) {
+    const unsigned char* c = &src.palette[size_t(src.colormap[i]) * 3];
+    out->colors.insert(out->colors.end(), {c[0], c[1], c[2], 255});
+  }
+
+  // All light maps in one picture, tallest first, left to right in rows.
+  std::vector<int> order(src.bsp.polys.size());
+  std::iota(order.begin(), order.end(), 0);
+  auto shade = [&](int i) -> const Shade& { return src.shades.at(src.bsp.polys[size_t(i)].id); };
+  std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return shade(a).h > shade(b).h; });
+  std::vector<std::pair<int, int>> corner(order.size());
+  int x = 0, y = 0, row = 0;
+  for (int i : order) {
+    const Shade& s = shade(i);
+    if (s.w > Prototype95::kLightWidth) throw std::runtime_error("light map too wide");
+    if (x + s.w > Prototype95::kLightWidth) { x = 0; y += row; row = 0; }
+    corner[size_t(i)] = {x, y};
+    x += s.w;
+    row = std::max(row, s.h);
+  }
+  out->lightHeight = y + row;
+  out->light.resize(size_t(out->lightHeight) * Prototype95::kLightWidth * 4);
+  for (int i : order) {
+    const Shade& s = shade(i);
+    for (int v = 0; v < s.h; ++v)
+      for (int u = 0; u < s.w; ++u) {
+        size_t at = (size_t(corner[size_t(i)].second + v) * Prototype95::kLightWidth + size_t(corner[size_t(i)].first + u)) * 4;
+        std::fill_n(&out->light[at], 4, uint8_t(shadeSample(s.light[size_t(v * s.w + u)])));
+      }
+  }
+
+  for (size_t i = 0; i < src.bsp.polys.size(); ++i) {
+    const Poly& p = src.bsp.polys[i];
+    std::vector<Prototype95::Vertex> fan;
+    for (int id : p.v) {
+      V at{src.bsp.x[size_t(id)], src.bsp.y[size_t(id)], src.bsp.z[size_t(id)]};
+      double u, v;
+      src.uv(p, at, u, v);
+      fan.push_back({scaled(at), {float(u / 64), float(v / 64), float(layer.at(p.tex))},
+                     float(corner[i].first + u / 16 + 0.5), float(corner[i].second + v / 16 + 0.5)});
+    }
+    for (size_t k = 1; k + 1 < fan.size(); ++k)
+      for (size_t n : {size_t(0), k, k + 1}) out->vertices.push_back(fan[n]);
+  }
+
+  Map m;
+  Box bounds{out->vertices[0].position, out->vertices[0].position};
+  for (const auto& v : out->vertices)
+    for (int i = 0; i < 3; ++i) {
+      bounds.min[i] = std::min(bounds.min[i], v.position[i] - 1);
+      bounds.max[i] = std::max(bounds.max[i], v.position[i] + 1);
+    }
+  m.sectors.push_back({"demo4_bsp", "slate", bounds, {0, 0, 1}});
+  m.spawnSector = 0;
+  Camera95 c = startCamera(src.bsp);
+  m.spawnEye = scaled(c.eye);
+  m.spawnYaw = float(std::atan2(c.forward.y, c.forward.x));
+  m.spawnPitch = float(std::asin(std::clamp(c.forward.z, -1.0, 1.0)));
+  m.prototype = std::move(out);
   return m;
 }
+
+std::vector<CameraPose> loadPrototypeDemo(const std::string& path) {
+  std::vector<CameraPose> out;
+  for (const Camera95& c : loadDemo(path)) out.push_back({scaled(c.eye), plain(c.forward), plain(c.right)});
+  return out;
 }
+
+}  // namespace prey

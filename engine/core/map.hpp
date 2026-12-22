@@ -1,5 +1,7 @@
 // .p98map loader. The format is documented in docs/P98MAP.md.
 #pragma once
+#include <cstdint>
+#include <memory>
 #include <istream>
 #include <string>
 #include <vector>
@@ -67,7 +69,21 @@ struct RipSpawn {
   float period{};     // seconds for a full round trip
   float spin{};       // radians per second about the room's up
 };
-struct PrototypeVertex { V3 position, uvLayer, color; };
+// The 1995 map, ready to draw. It has its own textures, light and colours.
+struct Prototype95 {
+  static constexpr int kTextureSize = 64, kLightWidth = 1024;
+  struct Vertex {
+    V3 position, uvLayer;
+    float lightX{}, lightY{};  // in light samples
+  };
+  std::vector<Vertex> vertices;                             // triangles
+  std::vector<std::vector<std::vector<uint8_t>>> textures;  // [texture][size]: palette indices
+  std::vector<uint8_t> light;                               // RGBA8, kLightWidth x lightHeight
+  int lightHeight{};
+  std::vector<uint8_t> colors;                              // RGBA8, 256 colours x 32 brightnesses
+};
+
+struct CameraPose { V3 eye, forward, right; };
 
 struct Map {
   std::vector<RipSpawn> rips;
@@ -80,8 +96,7 @@ struct Map {
   std::vector<DestructibleWall> walls;
   std::vector<Brush> brushes;
   std::vector<CreatureSpawn> creatures;
-  std::vector<PrototypeVertex> prototypeVertices;
-  bool prototypeOnly{};
+  std::shared_ptr<const Prototype95> prototype;  // set: only this is drawn, and the player flies
   int spawnSector{-1};
   V3 spawnEye;
   float spawnYaw{}, spawnPitch{};

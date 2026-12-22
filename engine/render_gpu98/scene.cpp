@@ -340,9 +340,8 @@ SceneGeometry buildScene(const Map& map, LightOptions options) {
     Theme t = themeOf(sector.theme);
     bool mirrored = std::any_of(map.mirrors.begin(), map.mirrors.end(), [&](auto& m) { return m.sector == s; });
     g.rooms.push_back(record([&] {
-      if (map.prototypeOnly) {
-        g.prototype = true;
-        for (const auto& v : map.prototypeVertices) g.vertices.push_back({v.position, v.uvLayer, v.color, {Lighting::kFullyLit}});
+      if (map.prototype) {
+        for (const auto& v : map.prototype->vertices) g.vertices.push_back({v.position, v.uvLayer, {1, 1, 1}, {v.lightX, v.lightY}});
         return;
       }
       for (int axis = 0; axis < 2; ++axis)
@@ -355,8 +354,6 @@ SceneGeometry buildScene(const Map& map, LightOptions options) {
       if (!mirrored) floorOf(s);
       for (size_t b = 0; b < map.brushes.size(); ++b)
         if (map.brushes[b].sector == s) brush(g, map, int(b));
-      if (!map.prototypeVertices.empty() && s == 0)
-        for (const auto& v : map.prototypeVertices) g.vertices.push_back({v.position, v.uvLayer, v.color, {Lighting::kFullyLit}});
     }));
   }
   for (const MirrorFloor& m : map.mirrors) g.mirrorFloors.push_back(record([&] { floorOf(m.sector); }));

@@ -49,7 +49,7 @@ void Renderer::release() {
   SDL_ReleaseGPUSampler(device_, textureSampler_);
   SDL_ReleaseGPUSampler(device_, sceneSampler_);
   SDL_ReleaseGPUSampler(device_, lightSampler_);
-  for (auto* t : {textures_, lightMap_, color_, depth_}) SDL_ReleaseGPUTexture(device_, t);
+  for (auto* t : {textures_, lightMap_, colors_, color_, depth_}) SDL_ReleaseGPUTexture(device_, t);
   for (auto* b : {staticVertices_, movingVertices_}) SDL_ReleaseGPUBuffer(device_, b);
   if (window_) SDL_ReleaseWindowFromGPUDevice(device_, window_);
   SDL_DestroyGPUDevice(device_);
@@ -82,8 +82,11 @@ SDL_GPUGraphicsPipeline* Renderer::worldPipeline(Pass pass, bool flipped) {
   SDL_GPUGraphicsPipelineCreateInfo info{};
   info.vertex_shader = shader(SDL_GPU_SHADERSTAGE_VERTEX, shaders::world_vert_spv, sizeof shaders::world_vert_spv,
                               shaders::world_vert_msl, 0, 1);
-  info.fragment_shader = shader(SDL_GPU_SHADERSTAGE_FRAGMENT, shaders::world_frag_spv, sizeof shaders::world_frag_spv,
-                                shaders::world_frag_msl, 2, 1);
+  info.fragment_shader = prototype_
+      ? shader(SDL_GPU_SHADERSTAGE_FRAGMENT, shaders::proto95_frag_spv, sizeof shaders::proto95_frag_spv,
+               shaders::proto95_frag_msl, 3, 0)
+      : shader(SDL_GPU_SHADERSTAGE_FRAGMENT, shaders::world_frag_spv, sizeof shaders::world_frag_spv,
+               shaders::world_frag_msl, 2, 1);
   SDL_GPUVertexBufferDescription buffer{};
   buffer.pitch = sizeof(Vertex);
   SDL_GPUVertexAttribute attributes[4]{};
@@ -150,6 +153,8 @@ SDL_GPUGraphicsPipeline* Renderer::postPipeline(SDL_GPUTextureFormat format) {
 }
 
 void Renderer::createResources(const World& world, LightOptions light) {
+  const Prototype95* proto = world.map.prototype.get();
+  prototype_ = proto != nullptr;
   // DXIL is deliberately not requested: there is no DXIL bytecode in the tree
   // yet, so on Windows SDL picks its Vulkan driver instead of D3D12.
   device_ = need(SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_MSL,
@@ -169,10 +174,12 @@ void Renderer::createResources(const World& world, LightOptions light) {
   if (window_) windowPost_ = postPipeline(SDL_GetGPUSwapchainTextureFormat(device_, window_));
 
   SDL_GPUSamplerCreateInfo sampler{};
-  sampler.min_filter = sampler.mag_filter = SDL_GPU_FILTER_LINEAR;
-  sampler.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_LINEAR;
+  // Palette indices cannot be blended.
+  sampler.min_filter = sampler.mag_filter = proto ? SDL_GPU_FILTER_NEAREST : SDL_GPU_FILTER_LINEAR;
+  sampler.mipmap_mode = proto ? SDL_GPU_SAMPLERMIPMAPMODE_NEAREST : SDL_GPU_SAMPLERMIPMAPMODE_LINEAR;
   sampler.max_lod = 16;
   textureSampler_ = need(SDL_CreateGPUSampler(device_, &sampler), "create sampler");
+  sampler.min_filter = sampler.mag_filter = SDL_GPU_FILTER_LINEAR;
   sampler.max_lod = 0;
   sampler.address_mode_u = sampler.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
   lightSampler_ = need(SDL_CreateGPUSampler(device_, &sampler), "create sampler");
@@ -192,51 +199,66 @@ void Renderer::createResources(const World& world, LightOptions light) {
   texture.format = kColorFormat;
   texture.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER | SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;  // target: for mipmaps
   texture.width = texture.height = kTextureSize;
-  texture.layer_count_or_depth = kLayerCount;
+  texture.layer_count_or_depth = proto ? Uint32(proto->textures.size()) : Uint32(kLayerCount);
   texture.num_levels = Uint32(levels);
   textures_ = need(SDL_CreateGPUTexture(device_, &texture), "create texture array");
 
   const Lighting& baked = scene_->lighting;
   texture.type = SDL_GPU_TEXTURETYPE_2D;
   texture.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
-  texture.width = Uint32(baked.width());
-  texture.height = Uint32(baked.height());
+  texture.width = proto ? Uint32(Prototype95::kLightWidth) : Uint32(baked.width());
+  texture.height = proto ? Uint32(proto->lightHeight) : Uint32(baked.height());
   texture.layer_count_or_depth = texture.num_levels = 1;
   lightMap_ = need(SDL_CreateGPUTexture(device_, &texture), "create light map");
+  if (proto) {
+    texture.width = 256;
+    texture.height = 32;
+    colors_ = need(SDL_CreateGPUTexture(device_, &texture), "create colour table");
+  }
 
   auto* cmd = need(SDL_AcquireGPUCommandBuffer(device_), "acquire command buffer");
   upload(cmd, staticVertices_, scene_->vertices.data(), uint32_t(scene_->vertices.size() * sizeof(Vertex)), false);
-  constexpr uint32_t layerBytes = kTextureSize * kTextureSize * 4;
-  SDL_GPUTransferBufferCreateInfo staging{SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD,
-                                          layerBytes * kLayerCount + uint32_t(baked.pixels().size()), 0};
+  // Everything to copy, then one buffer and one copy pass for all of it.
+  struct Picture { SDL_GPUTexture* to; Uint32 layer, level, w, h; std::vector<uint8_t> rgba; };
+  std::vector<Picture> pictures;
+  if (proto) {
+    static_assert(Prototype95::kTextureSize == kTextureSize);
+    for (size_t i = 0; i < proto->textures.size(); ++i)
+      for (size_t level = 0; level < size_t(levels); ++level) {
+        std::vector<uint8_t> rgba;
+        for (uint8_t index : proto->textures[i][level]) rgba.insert(rgba.end(), {index, index, index, 255});
+        pictures.push_back({textures_, Uint32(i), Uint32(level), Uint32(kTextureSize >> level), Uint32(kTextureSize >> level), std::move(rgba)});
+      }
+    pictures.push_back({lightMap_, 0, 0, Uint32(Prototype95::kLightWidth), Uint32(proto->lightHeight), proto->light});
+    pictures.push_back({colors_, 0, 0, 256, 32, proto->colors});
+  } else {
+    for (int i = 0; i < kLayerCount; ++i) pictures.push_back({textures_, Uint32(i), 0, kTextureSize, kTextureSize, buildTexture(i)});
+    pictures.push_back({lightMap_, 0, 0, Uint32(baked.width()), Uint32(baked.height()), baked.pixels()});
+  }
+  uint32_t bytes = 0;
+  for (const Picture& p : pictures) bytes += uint32_t(p.rgba.size());
+  SDL_GPUTransferBufferCreateInfo staging{SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, bytes, 0};
   auto* transfer = need(SDL_CreateGPUTransferBuffer(device_, &staging), "create transfer buffer");
   auto* mapped = static_cast<uint8_t*>(need(SDL_MapGPUTransferBuffer(device_, transfer, false), "map transfer buffer"));
-  for (int i = 0; i < kLayerCount; ++i) {
-    auto pixels = buildTexture(i);
-    std::copy(pixels.begin(), pixels.end(), mapped + uint32_t(i) * layerBytes);
-  }
-  std::copy(baked.pixels().begin(), baked.pixels().end(), mapped + layerBytes * kLayerCount);
+  for (const Picture& p : pictures) mapped = std::copy(p.rgba.begin(), p.rgba.end(), mapped);
   SDL_UnmapGPUTransferBuffer(device_, transfer);
   auto* copy = SDL_BeginGPUCopyPass(cmd);
-  for (Uint32 i = 0; i < kLayerCount; ++i) {
-    SDL_GPUTextureTransferInfo from{transfer, i * layerBytes, 0, 0};
+  uint32_t offset = 0;
+  for (const Picture& p : pictures) {
+    SDL_GPUTextureTransferInfo from{transfer, offset, 0, 0};
     SDL_GPUTextureRegion to{};
-    to.texture = textures_;
-    to.layer = i;
-    to.w = to.h = kTextureSize;
+    to.texture = p.to;
+    to.layer = p.layer;
+    to.mip_level = p.level;
+    to.w = p.w;
+    to.h = p.h;
     to.d = 1;
     SDL_UploadToGPUTexture(copy, &from, &to, false);
+    offset += uint32_t(p.rgba.size());
   }
-  SDL_GPUTextureTransferInfo from{transfer, layerBytes * kLayerCount, 0, 0};
-  SDL_GPUTextureRegion to{};
-  to.texture = lightMap_;
-  to.w = Uint32(baked.width());
-  to.h = Uint32(baked.height());
-  to.d = 1;
-  SDL_UploadToGPUTexture(copy, &from, &to, false);
   SDL_EndGPUCopyPass(copy);
   SDL_ReleaseGPUTransferBuffer(device_, transfer);
-  SDL_GenerateMipmapsForGPUTexture(cmd, textures_);
+  if (!proto) SDL_GenerateMipmapsForGPUTexture(cmd, textures_);  // the 1995 textures bring their own
   need(SDL_SubmitGPUCommandBuffer(cmd), "submit uploads");
 }
 
@@ -306,13 +328,13 @@ void Renderer::draw(Pass pass, const View& view, SDL_GPUBuffer* buffer, Range ra
   SDL_BindGPUGraphicsPipeline(pass_, pipelines_[pass][view.flipped]);
   SDL_GPUBufferBinding vertices{buffer, 0};
   SDL_BindGPUVertexBuffers(pass_, 0, &vertices, 1);
-  SDL_GPUTextureSamplerBinding textures[2]{{textures_, textureSampler_}, {lightMap_, lightSampler_}};
-  SDL_BindGPUFragmentSamplers(pass_, 0, textures, 2);
+  SDL_GPUTextureSamplerBinding textures[3]{{textures_, textureSampler_}, {lightMap_, lightSampler_}, {colors_, sceneSampler_}};
+  SDL_BindGPUFragmentSamplers(pass_, 0, textures, prototype_ ? 3 : 2);
   SDL_SetGPUStencilReference(pass_, Uint8(view.level));
   CameraUniform camera{view.viewProj, view.view};
   SDL_PushGPUVertexUniformData(cmd_, 0, &camera, sizeof camera);
-  SurfaceUniform surface{{kFog[0], kFog[1], kFog[2], 1}, {scene_->prototype ? kFar * 10 : kFogStart, scene_->prototype ? kFar * 11 : kFogEnd, alpha, brightness}};
-  SDL_PushGPUFragmentUniformData(cmd_, 0, &surface, sizeof surface);
+  SurfaceUniform surface{{kFog[0], kFog[1], kFog[2], 1}, {kFogStart, kFogEnd, alpha, brightness}};
+  if (!prototype_) SDL_PushGPUFragmentUniformData(cmd_, 0, &surface, sizeof surface);
   SDL_DrawGPUPrimitives(pass_, range.count, 1, range.first, 0);
 }
 
@@ -523,7 +545,8 @@ void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const 
 
   SDL_GPUColorTargetInfo color{};
   color.texture = color_;
-  color.clear_color = {kFog[0], kFog[1], kFog[2], 1};
+  if (prototype_) color.clear_color = {0, 0, 0, 1};
+  else color.clear_color = {kFog[0], kFog[1], kFog[2], 1};
   color.load_op = SDL_GPU_LOADOP_CLEAR;
   color.store_op = SDL_GPU_STOREOP_STORE;
   color.cycle = true;
@@ -539,12 +562,13 @@ void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const 
   views_ = 0;
   // DEMO4 asks for 90 degrees across, and its world is far larger than our rooms.
   float aspect = float(width) / float(height);
-  projection_ = scene_->prototype ? projection(2 * std::atan(1 / aspect), aspect, kNear, kFar * 10)
+  projection_ = prototype_ ? projection(2 * std::atan(1 / aspect), aspect, kNear, kFar * 10)
                                   : projection(kFovY, aspect, kNear, kFar);
   View view;
   view.sector = world.player.sector;
-  view.eye = world.player.viewEye();
-  view.view = viewMatrix(view.eye, world.player.forward(), world.player.right());
+  CameraPose from = options.camera.value_or(CameraPose{world.player.viewEye(), world.player.forward(), world.player.right()});
+  view.eye = from.eye;
+  view.view = viewMatrix(from.eye, from.forward, from.right);
   view.viewProj = projection_ * view.view;
   drawView(world, view);
   SDL_EndGPURenderPass(pass_);

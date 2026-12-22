@@ -16,6 +16,7 @@ struct RenderOptions {
   int internalHeight{0};  // 0 = same as output; otherwise nearest-neighbour upscaled
   bool dither16{};
   bool crosshair{true};
+  std::optional<CameraPose> camera;  // look from here instead of from the player
 };
 
 class Renderer {
@@ -68,9 +69,10 @@ class Renderer {
   SDL_GPUGraphicsPipeline* pipelines_[kPassCount][2]{};
   SDL_GPUGraphicsPipeline *windowPost_{}, *capturePost_{};
   SDL_GPUSampler *textureSampler_{}, *sceneSampler_{}, *lightSampler_{};
-  SDL_GPUTexture *textures_{}, *lightMap_{}, *color_{}, *depth_{};
+  SDL_GPUTexture *textures_{}, *lightMap_{}, *colors_{}, *color_{}, *depth_{};
   SDL_GPUBuffer *staticVertices_{}, *movingVertices_{};
   std::optional<SceneGeometry> scene_;
+  bool prototype_{};  // drawing the 1995 map
   // Rebuilt every frame.
   struct Body {
     int sector{};

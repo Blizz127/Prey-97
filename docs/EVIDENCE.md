@@ -56,4 +56,4 @@ The runtime reproduces how the engine and its rules worked. The rooms, textures 
 
 ## Primary restoration validation
 
-[1995-verified] When `PREY_ASSET_ROOT` points to the external protected asset directory, `soft95_parsers` now validates DEMO4.BSP at 2,352 polygons, MACT.WAD at 98 textures, PAL at 768 bytes, and COLORMAP at 8,192 bytes. These files remain outside Git. The upgraded GPU path consumes the same decoded scene/material data through the shared restoration boundary. [reconstructed] procedural `.p98map` scenes remain development fixtures.
+[1995-verified] When `PREY_ASSET_ROOT` points to the external protected asset directory, `soft95_parsers` now validates DEMO4.BSP at 2,352 polygons, MACT.WAD at 98 textures, PAL at 768 bytes, COLORMAP at 8,192 bytes, and one DEMO4.BIN light map per polygon. Formats and drawing rules: [PROTOTYPE95.md](PROTOTYPE95.md). These files remain outside Git. The upgraded GPU path consumes the same decoded scene/material data through the shared restoration boundary. [reconstructed] procedural `.p98map` scenes remain development fixtures.
