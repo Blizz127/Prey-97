@@ -13,6 +13,7 @@ These were read through a summarising tool, so check the original page before re
 - **[Shots]** 17 of the 1998 screenshots at full size, seen on 2026-12-22, and the 1997 ones as small previews. https://duke4ever.altervista.org/prey/screenshots1998.html
 
 - **[Textures]** 70 pictures of this version, which the same site took from the 2001 Duke Nukem Forever build. About half still carry dates from August 1997 to October 1998. They belong to others and are **not in this repository**; the game reads them from the player's disk if they are there. Most are for Chapter 1 (house, garage, gas station). About a dozen are the metal walls and floors seen in the E3 1998 portal room. https://duke4ever.altervista.org/prey/files.html
+- **[IMHz 1998]** Interview and live demonstration by Paul Schuytema at E3 1998, 6 minutes, watched on 2026-12-22 with YouTube's automatic captions, so the quotes are approximate. https://www.youtube.com/watch?v=l4jgh3VdNm4
 - **[E3 reports]** Blue's News and others on the 1998 demo: https://www.bluesnews.com/articles/e3.html, http://www.matero.net/games/prey/about/news/98june.html
 - **[Audio]** 37 recorded lines of Talon (5 August 1998, actor unknown) and 41 of his great-grandfather (John William Galt, 21 April 1998) survive. Used if the player has them: `game/voices.cfg` says which line is spoken when. That choice is ours, made from file names and a rough automatic transcript. Nobody here has listened to them. Talon was to sound 26, heroic at heart, cynical and hard-edged (audition text of October 1997). The files are **not in this repository**. https://duke4ever.altervista.org/prey/audio.html
 
@@ -21,8 +22,9 @@ Not used yet: photographs from an artist's backup CD of January 1998.
 | Topic | Evidence | Runtime |
 |---|---|---|
 | Portals | Invisible geometry that clips the view, can link a room to itself, can be dynamic, used instead of BSP [Interviews]. Dynamic ones are "limited" [Design 5] | Static portals and free-standing "rips" that drift and spin. Portals set in a wall cannot move |
+| Which side of a portal | Seen from behind it "doesn't even exist": open from one side only [IMHz 1998] | **Different:** ours are open from both sides |
 | Shooting through portals | Shown at E3 1998 with a pair of portal mines, through which players could see and shoot their own character [Interviews, Footage] | Done, and it hurts |
-| How mines behave | Thrown: "a little circle thingie" in one report, a portal generator dropped twice to make a gate in another [E3 reports]. In 2025 Scott Miller remembered a gun that shoots portals; reports from 1998 describe mines | Our choice: right mouse throws one, it opens an upright 2 m rip facing the thrower, a third closes the pair |
+| How mines behave | Dropped, not shot: turn to face a direction, drop one, move and turn, drop the second, then activate them as a third step. The portal shows you yourself, and you can shoot yourself through it, with blood on the wall behind [IMHz 1998]. One report calls it "a little circle thingie" thrown into a room [E3 reports]. In 2025 Scott Miller remembered a gun that shoots portals; everything from 1998 shows mines | Right mouse throws one, it opens an upright 2 m rip facing the thrower, a third closes the pair. **Different:** ours open by themselves once two have landed, and there is no blood on walls |
 | Spinning portal | E3 1998 showed a portal inside three gyroscope rings, leading to a public bathroom [Footage] | Spinning rips work. That scene is not recreated |
 | Seeing yourself | A floor reflection of Talon was reported from E3 1998 [Interviews] | Player body visible in mirrors and portals. The figure is our own stand-in |
 | Gravity | Set per room or per level, along with viscosity [Design 5]. Nothing found about gravity flipping or wall walking as a player feature in this version; those belong to 1996 and 2006 | Per room. Viscosity missing |
@@ -38,7 +40,7 @@ Not used yet: photographs from an artist's backup CD of January 1998.
 | Textures | 16-bit, 9 mip levels, which implies 256x256 [Design 5] | 256x256, enlarged from 64x64. The older note in this repository saying "low resolution" is not supported |
 | Output | 16-bit colour on 3Dfx; up to about 800x600 [Interviews] | 16-bit with dithering by default; `--internal-height=600` |
 | Mirrors | Reflective floors [Footage] | Done |
-| Destruction | Elements tagged as destructible [Interviews] | Boxes only, no debris |
+| Destruction | The point of the 1998 demo. Pieces blow up, an explosion knocks a structure over, and whole sets are "utterly destroyable", also with several players [IMHz 1998]. Elements tagged as destructible [Interviews] | Boxes only, no debris. **Missing: explosions, falling pieces, breakable level geometry** |
 | Chapter 1 | Reservation, trailer park and gas station, Nike missile base. Portals first appear later [Gameflow] | Our `ch01_earth_opening` does **not** match this |
 | E3 1997 rooms | One video has two rooms with coloured light, the other a green-lit room with a reflective floor and a two-legged creature [Footage] | Our `e3_97` only borrows the lighting idea |
 | Hit locations | Head, torso, arm "etc.": a head hit hurts more, an arm hit less. Armor absorbs per location. Critical hits by chance above a threshold. No numbers [Design 5] | Head, torso, arms and legs on guards. The factors (2, 1, 0.65, 0.65) are our choice. **Armor and critical hits missing** |
@@ -60,7 +62,9 @@ Not used yet: photographs from an artist's backup CD of January 1998.
 | Health meter | A green outline of a body at the bottom left, with a bright bar across it [Shots] | The same idea, drawn by us. That the bar moves and the body turns yellow and red is our choice |
 | Portal shape | The E3 portal is round, inside three rings in dull red, violet and brown, with an upside-down room behind it [Shots] | Round, with three rings, two of them turning. The room behind it is not upside down |
 | Second weapon | A dark two-barrelled gun in several shots [Shots]. The document has a "multi-blaster": pulses with some kinetic punch, a second laser mode, batteries, louder with stock and barrel fitted [Design 5]. Whether they are the same gun is not known | We treat them as one: key 2, two barrels taking turns, slow visible pulses that push. The battery, rate, damage and self-refilling are our choice, and so are its exact shapes. **Laser mode, parts, sight and battery pickups missing** |
+| Tactical nuke | One weapon has a first mode that is "very accurate" and a second one called the tactical nuke [IMHz 1998]. The picture is too small to tell which gun | **Missing** |
 | Look | Dark rooms with strongly coloured pools of light, detailed worn textures with raised edges, polished floors that reflect partly [Shots]. The 1997 screenshots are dark, with separate pools of light [Footage] | The 1995 level is lit and textured to match; its 64x64 textures are enlarged to 256x256, so their fine detail is invented. | `combat_lab` and the `slate` and `rust` themes aim for that. The place itself is our own |
+| Detail | "Hyper-realism": single rooms behind portals with 20 to 30 times the polygons of a Quake 2 view, down to a beer can in Talon's living room, shown on a 266 MHz machine [IMHz 1998] | Our engine could draw such rooms. **None are made yet** |
 
 ## Original content
 
