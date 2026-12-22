@@ -35,8 +35,15 @@ int main() {
   fs::remove_all(dir);
 
   if (const char* root = std::getenv("PREY_ASSET_ROOT")) {
-    CHECK(load(std::string(root) + "/DEMO4.BSP").polys.size() == 2352);
-    CHECK(loadWad(std::string(root) + "/MACT.WAD").size() == 98);
+    try {
+      auto original = loadPrototype95(root);
+      CHECK(original.bsp.polys.size() == 2352);
+      CHECK(original.textures.size() == 98);
+      CHECK(original.palette.size() == 768 && original.colormap.size() == 8192);
+    } catch (const std::exception& e) {
+      std::cerr << "[1995-verified] PREY_ASSET_ROOT is unavailable: " << e.what() << "\n";
+      return 1;
+    }
   } else {
     std::cout << "PREY_ASSET_ROOT not set: original 1995 assets NOT checked\n";
   }
