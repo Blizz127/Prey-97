@@ -37,6 +37,23 @@ ring 0 0 .275 .01 .012
 part head skin .58 .40 .31 hard                   # nose
 ring .115 0 .095 .014 .016 2.4
 ring .105 0 .145 .008 .010 2.4
+part head leather .05 .035 .03 sides 6 hard            # eyes and brows
+ring .093 .031 .138 .010 .005 2
+ring .097 .031 .146 .014 .006 2
+ring .093 .031 .153 .010 .005 2
+part head leather .05 .035 .03 sides 6 hard
+ring .093 -.031 .138 .010 .005 2
+ring .097 -.031 .146 .014 .006 2
+ring .093 -.031 .153 .010 .005 2
+part head leather .50 .49 .47 sides 6 hard
+ring .094 .033 .170 .018 .006 2
+ring .093 .033 .177 .016 .005 2
+part head leather .50 .49 .47 sides 6 hard
+ring .094 -.033 .170 .018 .006 2
+ring .093 -.033 .177 .016 .005 2
+part head skin .42 .26 .21 sides 6 hard                   # mouth
+ring .082 0 .052 .020 .009 2
+ring .080 0 .064 .022 .010 2
 part head leather .55 .54 .52 sides 12            # hair
 ring -.045 0 .02 .062 .05
 ring -.035 0 .10 .084 .078

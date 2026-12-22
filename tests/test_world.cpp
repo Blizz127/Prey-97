@@ -1006,15 +1006,15 @@ static void testGasStation() {
 
 // Every level leads to the next one of the chapter, and to no other.
 static void testOrder() {
-  const char* order[] = {"talon_house", "gas_station", "missile_base", "canyon"};
-  for (int i = 0; i < 4; ++i) {
+  const char* order[] = {"talon_house", "gas_station", "missile_base", "canyon", "trocaran_shuttle"};
+  for (int i = 0; i < 5; ++i) {
     Map m = loadMap(maps + "/" + order[i] + ".p98map");
     std::vector<std::string> next;
     for (const Exit& e : m.exits) next.push_back(e.map);
     for (const Script& e : m.scripts)
       if (e.action == "leave") next.push_back(e.a);
-    CHECK(next.empty() == (i == 3));
-    for (const std::string& to : next) CHECK(i < 3 && to == order[i + 1]);
+    CHECK(next.empty() == (i == 4));
+    for (const std::string& to : next) CHECK(i < 4 && to == order[i + 1]);
   }
 }
 
@@ -1038,6 +1038,36 @@ static void testPursuit() {
   CHECK(w.map.sectors[size_t(g.sector)].name == "stairs" && saw(w, "bitten"));
   const Box& room = w.map.sectors[size_t(g.sector)].box;
   CHECK(g.feet.x > room.min.x && g.feet.x < room.max.x && g.feet.y > room.min.y && g.feet.y < room.max.y && g.grounded);
+}
+
+static void testShuttle() {
+  // Gas takes the breath until a port is broken, which also lets go of the shutter.
+  World w(loadMap(maps + "/trocaran_shuttle.p98map"));
+  place(w, "lock", {404.8f, 3.4f, 0}, 90);
+  auto wait = [&](float seconds) { for (int i = 0; i < int(seconds * 60); ++i) w.step(1 / 60.f, {}); };
+  auto shutter = [&] { for (size_t i = 0; i < w.doors.size(); ++i) if (w.map.doors[i].name == "shield") return w.doors[i].open; return -1.0f; };
+  wait(4);
+  CHECK(w.player.health == kPlayerHealth && shutter() == 0);  // time to look around
+  wait(6);
+  CHECK(w.player.health < 95 && w.player.health > 30);
+  const std::string inGas = w.save();
+  w.happen("broken port0");
+  wait(3);
+  const float left = w.player.health;
+  CHECK(shutter() == 1);
+  wait(5);
+  CHECK(w.player.health == left);
+  World again(w.map);
+  again.load(inGas);
+  CHECK(again.save() == inGas && again.gas[size_t(again.player.sector)].flow == 1);
+  // On the bridge he is beaten, not killed.
+  w.happen("swarm_in");
+  w.hurtPlayer(500, {}, false);
+  CHECK(!w.playerDead() && w.dark() == 0);
+  wait(3);
+  CHECK(w.dark() == 1 && w.message.find("prisoner") != std::string::npos);
+  w.hurtPlayer(500, {}, false);
+  CHECK(!w.playerDead());
 }
 
 static void testMissileBase() {
@@ -1135,6 +1165,7 @@ int main() {
   testGasStation();
   testOrder();
   testPursuit();
+  testShuttle();
   testMissileBase();
   testInteraction();
   {  // The energy gun: slow pulses that push, hurt through portals, and drain a battery.

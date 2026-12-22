@@ -140,8 +140,10 @@ on out bring guards
 on out say spotted
 on dead guards say kill
 on ramp bring late
-on aboard text The end of Chapter 1. Chapter 2 begins aboard this ship and is still to be built.
-on aboard say clear""")
+on aboard text The end of Chapter 1.
+on aboard say clear
+on aboard after 3.5 away
+on away leave trocaran_shuttle""")
 say(f'health {R} {f(24.4, 4.0, 1.4)} -1 0 0')
 say(f'spawn {R} {f(23.2, 5.2, 1.7, 90)}')
 write('canyon')

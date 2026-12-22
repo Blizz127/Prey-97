@@ -1,0 +1,582 @@
+# Written by game/maps/src/trocaran_shuttle.py. Change that, not this.
+# [reconstructed] Chapter 2: the Trocaran shuttle. Places and events after the 1998 gameflow, plans and words ours.
+version 1
+material shelf - 1 1 1 metal .42 .43 .46
+material frame - 1 .5 1 metal .30 .32 .34
+material beam bracednot2sah.bmp 1.2 2.4 1.2 metal .34 .32 .28
+material galvanized pipe_galvanizedsah.BMP 1 1 .8 metal .52 .50 .46
+material grate floor_grating01.bmp .6 2.4 1.3 metal .42 .32 .24
+material grate_wide floor_grated03s.bmp 1.2 2.4 1.3 metal .40 .30 .22
+material diamond floor_diam1sah.bmp .8 .8 1.2 metal .42 .42 .36
+material floor_plate floor_octa2sah.bmp 1.5 3 1.2 metal .44 .32 .22
+material wires a51_wirerun1sah.bmp 1.2 2.4 1.2 metal .34 .33 .30
+material wall_vent wall_tech01sah.bmp 1.5 3 1.1 corrugated .46 .36 .28
+material wall_ribs wall_tech03sah.bmp 1.2 2.4 1.1 corrugated .46 .36 .28
+material wall_fan wall_tech05sah.bmp 1.5 3 1.1 panel .46 .36 .28
+material wall_brace wall_braced01sa.bmp 2.4 2.4 1.2 panel .42 .26 .20
+material wall_shelf WALL_H~4.bmp 2.4 2.4 1.5 panel .22 .26 .22
+material wall_mural WALL_H~8.bmp 3.2 3.2 1.4 organic .56 .36 .18
+material wall_green METAL_~7.bmp 1.6 3.2 1.5 panel .24 .32 .28
+material wall_plate metalGray5sah.bmp 1.6 3.2 1.5 panel .30 .38 .34
+material trim_eye detail13bsah.bmp 1.2 .3 1.3 metal .46 .38 .26
+material slots detail30dsah.bmp 0 0 1.3 metal .44 .40 .34
+material screens tech_monitor3sm.bmp 0 0 1 plaster .20 .30 .26
+material screens_on tech_monitordisplay3sm.bmp 0 0 1.4 plaster .45 .70 .30
+material screen_big tech_monitor4sm.bmp 0 0 1.1 plaster .25 .28 .34
+material readout tech_crtdispsm.bmp 0 0 1.4 metal .24 .38 .26
+material hazard_paint - 1 1 1 hazard .8 .8 .8
+material space - 4 4 1 plaster .012 .014 .030
+material port_glass - 2 2 1 plaster .10 .17 .19
+material red_light - 1 1 1 plaster .75 .10 .07
+
+# --- the loading room, past the airlock
+sector loading slate 0 0 0 18 14 5.2
+look loading wall_plate floor_plate wall_vent
+box loading 6.6 0 0 11.4 0.25 3.2 wall_brace y+ wall_green
+box loading 6.3 0 0 6.6 0.4 3.5 hazard_paint
+box loading 11.4 0 0 11.7 0.4 3.5 hazard_paint
+box loading 6.3 0 3.2 11.7 0.4 3.5 hazard_paint
+box loading 3.9 0 4.7 4.5 14 5.2 beam
+box loading 8.7 0 4.7 9.3 14 5.2 beam
+box loading 13.5 0 4.7 14.1 14 5.2 beam
+box loading 0 3.15 0 0.4 3.85 4.7 beam
+box loading 17.6 3.15 0 18 3.85 4.7 beam
+box loading 0 10.15 0 0.4 10.85 4.7 beam
+box loading 17.6 10.15 0 18 10.85 4.7 beam
+breakable loading crate1 3.4 3.4 0 5 5 1.5 wall_brace 5 wall_brace
+breakable loading crate2 3.7 3.6 1.5 4.8 4.7 2.5 wall_brace 4 wall_brace
+breakable loading crate3 6.8 5.8 0 8.4 7 1.3 wall_brace 5 wall_brace
+breakable loading crate4 11.4 4.4 0 12.9 5.9 1.5 wall_brace 5 wall_brace
+breakable loading crate5 13.1 4.6 0 14.2 5.7 1 wall_brace 4 wall_brace
+breakable loading crate6 2.2 8.6 0 3.8 10 1.4 wall_brace 5 wall_brace
+breakable loading crate7 8.8 9.4 0 10.6 10.6 1.2 wall_brace 5 wall_brace
+breakable loading crate8 15.6 8.6 0 17.2 10.2 1.5 wall_brace 5 wall_brace
+breakable loading crate9 15.8 8.8 1.5 16.9 9.9 2.5 wall_brace 4 wall_brace
+strip loading 0.02 6.2 3.4 0.02 7.8 3.4  1 0 0  0.16  1.045 1.368 0.95  13
+strip loading 17.98 5.4 3.4 17.98 7 3.4  -1 0 0  0.16  1.045 1.368 0.95  13
+strip loading 12.9 13.76 3.2 14 13.76 3.2  0 -1 0  0.14  1.425 0.494 0.228  9.1
+light loading 9 2.2 3.4 0.304 0.76 0.57 9.1
+health loading 0 1.8 1.45 1 0 0
+switch loading load_panel 0 11.4 1.0 .3 12.6 2.0
+box loading 0 11.5 1.05 0.16 12.5 1.95 frame x+ screens_on
+light loading 0.8 12 1.7 0.304 0.76 0.266 3.9
+box loading 13.3 13.78 0 13.6 14 2.7 trim_eye
+box loading 16 13.78 0 16.3 14 2.7 trim_eye
+box loading 13.6 13.78 2.4 16 14 2.7 trim_eye
+door loading load_door 13.6 13.84 0.005 16 13.92 2.4 16 13.84 left wall_green
+lock load_door
+
+# --- the hallway
+sector hall slate 100 0 0 128 4 3.6
+look hall wall_ribs grate_wide wires
+portal loading_hall loading hall 14.8 14 1.2 -1 0 0 0 0 1 1 2.4
+portal hall_loading hall loading 103 0 1.2 1 0 0 0 0 1 1 2.4
+box hall 105.2 0 0 105.8 0.45 3.6 beam
+strip hall 105.5 0.45 0.35 105.5 0.45 0.9  0 1 0  0.18  0.57 0.798 0.684  5.4
+box hall 105.2 3.55 0 105.8 4 3.6 beam
+strip hall 105.5 3.55 0.35 105.5 3.55 0.9  0 -1 0  0.18  0.57 0.798 0.684  5.4
+box hall 105.2 0.45 3.35 105.8 3.55 3.6 beam
+box hall 110.2 0 0 110.8 0.45 3.6 beam
+strip hall 110.5 0.45 0.35 110.5 0.45 0.9  0 1 0  0.18  0.57 0.798 0.684  5.4
+box hall 110.2 3.55 0 110.8 4 3.6 beam
+strip hall 110.5 3.55 0.35 110.5 3.55 0.9  0 -1 0  0.18  0.57 0.798 0.684  5.4
+box hall 110.2 0.45 3.35 110.8 3.55 3.6 beam
+box hall 115.2 0 0 115.8 0.45 3.6 beam
+strip hall 115.5 0.45 0.35 115.5 0.45 0.9  0 1 0  0.18  0.57 0.798 0.684  5.4
+box hall 115.2 3.55 0 115.8 4 3.6 beam
+strip hall 115.5 3.55 0.35 115.5 3.55 0.9  0 -1 0  0.18  0.57 0.798 0.684  5.4
+box hall 115.2 0.45 3.35 115.8 3.55 3.6 beam
+box hall 120.2 0 0 120.8 0.45 3.6 beam
+strip hall 120.5 0.45 0.35 120.5 0.45 0.9  0 1 0  0.18  0.57 0.798 0.684  5.4
+box hall 120.2 3.55 0 120.8 4 3.6 beam
+strip hall 120.5 3.55 0.35 120.5 3.55 0.9  0 -1 0  0.18  0.57 0.798 0.684  5.4
+box hall 120.2 0.45 3.35 120.8 3.55 3.6 beam
+box hall 125.2 0 0 125.8 0.45 3.6 beam
+strip hall 125.5 0.45 0.35 125.5 0.45 0.9  0 1 0  0.18  0.57 0.798 0.684  5.4
+box hall 125.2 3.55 0 125.8 4 3.6 beam
+strip hall 125.5 3.55 0.35 125.5 3.55 0.9  0 -1 0  0.18  0.57 0.798 0.684  5.4
+box hall 125.2 0.45 3.35 125.8 3.55 3.6 beam
+strip hall 106.8 0.02 2.7 109.2 0.02 2.7  0 1 0  0.1  0.114 0.798 0.456  7.2
+strip hall 111.8 0.02 2.7 114.2 0.02 2.7  0 1 0  0.1  0.114 0.798 0.456  7.2
+strip hall 116.8 0.02 2.7 119.2 0.02 2.7  0 1 0  0.1  0.114 0.798 0.456  7.2
+strip hall 121.8 0.02 2.7 124.2 0.02 2.7  0 1 0  0.1  0.114 0.798 0.456  7.2
+brush hall 0 0.92388 0.382683 1.669675 galvanized  0 0.382683 0.92388 3.157967 galvanized  0 -0.382683 0.92388 2.890089 galvanized  0 -0.92388 0.382683 1.022959 galvanized  0 -0.92388 -0.382683 -1.349675 galvanized  0 -0.382683 -0.92388 -2.837967 galvanized  0 0.382683 -0.92388 -2.570089 galvanized  0 0.92388 -0.382683 -0.702959 galvanized  1 0 0 128 galvanized  -1 0 0 -100 galvanized
+# the way into the conduits
+breakable hall grating 112 3.86 0 114 3.96 2 grate 2 grate
+light hall 113 3.2 0.6 0.798 0.494 0.19 3.12
+box hall 127.78 0.5 0 128 0.8 2.7 trim_eye
+box hall 127.78 3.2 0 128 3.5 2.7 trim_eye
+box hall 127.78 0.8 2.4 128 3.2 2.7 trim_eye
+door hall first_door 127.84 0.8 0.005 127.92 3.2 2.4 127.84 0.8 left wall_green
+lock first_door
+switch hall door_panel 124.6 0 1.0 125.5 .3 1.9
+box hall 124.7 0 1.05 125.4 0.14 1.8 frame y+ readout
+light hall 125 0.7 1.7 0.304 0.76 0.266 3.12
+
+# --- the service conduits
+sector conduit rust 200 0 0 202.4 20 2.3
+look conduit wires grate wires
+portal hall_conduit hall conduit 113 4 1 -1 0 0 0 0 1 1 2
+portal conduit_hall conduit hall 201.2 0 1 1 0 0 0 0 1 1 2
+brush conduit 0.92388 0 0.382683 185.674801 galvanized  0.382683 0 0.92388 78.138957 galvanized  -0.382683 0 0.92388 -75.087317 galvanized  -0.92388 0 0.382683 -184.246752 galvanized  -0.92388 0 -0.382683 -185.394801 galvanized  -0.382683 0 -0.92388 -77.858957 galvanized  0.382683 0 -0.92388 75.367317 galvanized  0.92388 0 -0.382683 184.526751 galvanized  0 1 0 20 galvanized  0 -1 0 0 galvanized
+brush conduit 0.92388 0 0.382683 185.312117 galvanized  0.382683 0 0.92388 77.235077 galvanized  -0.382683 0 0.92388 -75.991197 galvanized  -0.92388 0 0.382683 -184.609435 galvanized  -0.92388 0 -0.382683 -184.992118 galvanized  -0.382683 0 -0.92388 -76.915077 galvanized  0.382683 0 -0.92388 76.311197 galvanized  0.92388 0 -0.382683 184.929435 galvanized  0 1 0 20 galvanized  0 -1 0 0 galvanized
+brush conduit 0.92388 0 0.382683 187.684111 galvanized  0.382683 0 0.92388 79.271528 galvanized  -0.382683 0 0.92388 -75.500784 galvanized  -0.92388 0 0.382683 -185.969916 galvanized  -0.92388 0 -0.382683 -187.424111 galvanized  -0.382683 0 -0.92388 -79.011528 galvanized  0.382683 0 -0.92388 75.760784 galvanized  0.92388 0 -0.382683 186.229916 galvanized  0 1 0 20 galvanized  0 -1 0 0 galvanized
+light conduit 201.4 4 1.9 0.544 0.32 0.128 4.8
+light conduit 201.4 10 1.9 0.544 0.32 0.128 4.8
+light conduit 201.4 16 1.9 0.544 0.32 0.128 4.8
+
+# --- the electrical service bay
+sector electric rust 300 0 0 309 8 3.6
+look electric wall_shelf diamond wires
+portal conduit_electric conduit electric 201.2 20 1 -1 0 0 0 0 1 1 2
+portal electric_conduit electric conduit 302 0 1 1 0 0 0 0 1 1 2
+box electric 304.4 6.9 0 305.7 8 2.6 frame y- wall_fan x+ slots x- slots
+box electric 306.2 6.9 0 307.5 8 2.6 frame y- wall_fan x+ slots x- slots
+box electric 308.2 1 0 309 4.6 2.2 frame x- wall_vent
+box electric 300 5.2 0 300.9 7.2 1 shelf
+box electric 300 5.2 1.7 300.5 7.2 2.3 shelf x+ slots
+item electric energy_gun blaster 300.45 6.2 1.02 80 item_blaster
+breakable electric map_screen 303.2 7.86 1.2 304.2 7.98 2 frame 2 frame y- screen_big
+strip electric 303.4 4 3.58 305.6 4 3.58  0 0 -1  0.16  0.9 0.9 0.63  8.8
+light electric 300.9 6.2 2 0.24 0.66 0.51 3.85
+health electric 309 6.2 1.45 -1 0 0
+
+# --- between the two doors
+sector lock slate 400 0 0 409 7 3.6
+look lock wall_green diamond wall_vent
+portal hall_lock hall lock 128 2 1.2 0 1 0 0 0 1 1 2.4
+portal lock_hall lock hall 400 3.5 1.2 0 -1 0 0 0 1 1 2.4
+box lock 402.6 0 0 403.1 0.35 3.6 beam
+box lock 402.6 6.65 0 403.1 7 3.6 beam
+box lock 406.6 0 0 407.1 0.35 3.6 beam
+box lock 406.6 6.65 0 407.1 7 3.6 beam
+box lock 403.4 6.97 1 406.2 7 2.5 space
+box lock 403.2 6.7 0.8 406.4 7 1 frame
+box lock 403.2 6.7 2.5 406.4 7 2.7 frame
+box lock 403.2 6.7 1 403.4 7 2.5 frame
+box lock 406.2 6.7 1 406.4 7 2.5 frame
+breakable lock port0 403.4 6.84 1 404.8 6.88 2.5 port_glass 2 port_glass
+breakable lock port1 404.8 6.84 1 406.2 6.88 2.5 port_glass 2 port_glass
+box lock 401.2 0 0.2 402 0.1 0.8 frame y+ slots
+box lock 401.2 6.9 0.2 402 7 0.8 frame y- slots
+box lock 407.6 0 0.2 408.4 0.1 0.8 frame y+ slots
+box lock 407.6 6.9 0.2 408.4 7 0.8 frame y- slots
+box lock 408.9 1.2 0 409 1.5 2.7 trim_eye
+box lock 408.78 1.2 0 409 1.5 2.7 trim_eye
+box lock 408.78 3.9 0 409 4.2 2.7 trim_eye
+box lock 408.78 1.5 2.4 409 3.9 2.7 trim_eye
+door lock second_door 408.84 1.5 0.005 408.92 3.9 2.4 408.84 1.5 left wall_vent
+lock second_door
+breakable lock override 408.78 5.4 1.2 409 6.2 1.9 frame 1 frame x- readout
+door lock shield 408.6 5.25 1.05 408.66 6.35 2.05 408.6 6.35 right hazard_paint
+lock shield
+strip lock 403.6 3.5 3.58 405.4 3.5 3.58  0 0 -1  0.16  1.302 0.63 0.294  9.375
+light lock 404.8 6.2 1.8 0.21 0.42 0.714 4.375
+light lock 408.2 5.8 2.3 1.05 0.252 0.126 3.75
+
+# --- the cells
+sector cells slate 500 0 0 526 9 4
+look cells wall_brace floor_plate wall_vent
+portal lock_cells lock cells 409 2.7 1.2 0 1 0 0 0 1 1 2.4
+portal cells_lock cells lock 500 4.5 1.2 0 -1 0 0 0 1 1 2.4
+box cells 502.85 0 0 503.15 2.9 4 wall_vent
+box cells 509.85 0 0 510.15 2.9 4 wall_vent
+box cells 516.85 0 0 517.15 2.9 4 wall_vent
+box cells 523.85 0 0 524.15 2.9 4 wall_vent
+box cells 502.85 2.8 3 524.15 3 4 wall_vent
+box cells 502.85 6.1 0 503.15 9 4 wall_vent
+box cells 509.85 6.1 0 510.15 9 4 wall_vent
+box cells 516.85 6.1 0 517.15 9 4 wall_vent
+box cells 523.85 6.1 0 524.15 9 4 wall_vent
+box cells 502.85 6 3 524.15 6.2 4 wall_vent
+box cells 503.275 2.875 0 503.325 2.925 2.8 frame
+box cells 503.575 2.875 0 503.625 2.925 2.8 frame
+box cells 503.875 2.875 0 503.925 2.925 2.8 frame
+box cells 504.175 2.875 0 504.225 2.925 2.8 frame
+box cells 504.475 2.875 0 504.525 2.925 2.8 frame
+box cells 504.775 2.875 0 504.825 2.925 2.8 frame
+box cells 505.075 2.875 0 505.125 2.925 2.8 frame
+box cells 507.175 2.875 0 507.225 2.925 2.8 frame
+box cells 507.475 2.875 0 507.525 2.925 2.8 frame
+box cells 507.775 2.875 0 507.825 2.925 2.8 frame
+box cells 508.075 2.875 0 508.125 2.925 2.8 frame
+box cells 508.375 2.875 0 508.425 2.925 2.8 frame
+box cells 508.675 2.875 0 508.725 2.925 2.8 frame
+box cells 508.975 2.875 0 509.025 2.925 2.8 frame
+box cells 509.275 2.875 0 509.325 2.925 2.8 frame
+box cells 509.575 2.875 0 509.625 2.925 2.8 frame
+box cells 503.3 2.84 2.8 509.9 2.96 3 frame
+door cells cell_a 505.5 2.86 0.005 506.85 2.94 2.79 505.5 2.86 right grate_wide
+lock cell_a
+box cells 510.275 2.875 0 510.325 2.925 2.8 frame
+box cells 510.575 2.875 0 510.625 2.925 2.8 frame
+box cells 510.875 2.875 0 510.925 2.925 2.8 frame
+box cells 511.175 2.875 0 511.225 2.925 2.8 frame
+box cells 511.475 2.875 0 511.525 2.925 2.8 frame
+box cells 511.775 2.875 0 511.825 2.925 2.8 frame
+box cells 512.075 2.875 0 512.125 2.925 2.8 frame
+box cells 512.375 2.875 0 512.425 2.925 2.8 frame
+box cells 512.675 2.875 0 512.725 2.925 2.8 frame
+box cells 512.975 2.875 0 513.025 2.925 2.8 frame
+box cells 513.275 2.875 0 513.325 2.925 2.8 frame
+box cells 513.575 2.875 0 513.625 2.925 2.8 frame
+box cells 513.875 2.875 0 513.925 2.925 2.8 frame
+box cells 514.175 2.875 0 514.225 2.925 2.8 frame
+box cells 514.475 2.875 0 514.525 2.925 2.8 frame
+box cells 514.775 2.875 0 514.825 2.925 2.8 frame
+box cells 515.075 2.875 0 515.125 2.925 2.8 frame
+box cells 515.375 2.875 0 515.425 2.925 2.8 frame
+box cells 515.675 2.875 0 515.725 2.925 2.8 frame
+box cells 515.975 2.875 0 516.025 2.925 2.8 frame
+box cells 516.275 2.875 0 516.325 2.925 2.8 frame
+box cells 516.575 2.875 0 516.625 2.925 2.8 frame
+box cells 516.875 2.875 0 516.925 2.925 2.8 frame
+box cells 510.3 2.84 2.8 516.9 2.96 3 frame
+box cells 517.275 2.875 0 517.325 2.925 2.8 frame
+box cells 517.575 2.875 0 517.625 2.925 2.8 frame
+box cells 517.875 2.875 0 517.925 2.925 2.8 frame
+box cells 518.175 2.875 0 518.225 2.925 2.8 frame
+box cells 518.475 2.875 0 518.525 2.925 2.8 frame
+box cells 518.775 2.875 0 518.825 2.925 2.8 frame
+box cells 519.075 2.875 0 519.125 2.925 2.8 frame
+box cells 519.375 2.875 0 519.425 2.925 2.8 frame
+box cells 521.175 2.875 0 521.225 2.925 2.8 frame
+box cells 521.475 2.875 0 521.525 2.925 2.8 frame
+box cells 521.775 2.875 0 521.825 2.925 2.8 frame
+box cells 522.075 2.875 0 522.125 2.925 2.8 frame
+box cells 522.375 2.875 0 522.425 2.925 2.8 frame
+box cells 522.675 2.875 0 522.725 2.925 2.8 frame
+box cells 522.975 2.875 0 523.025 2.925 2.8 frame
+box cells 523.275 2.875 0 523.325 2.925 2.8 frame
+box cells 523.575 2.875 0 523.625 2.925 2.8 frame
+box cells 523.875 2.875 0 523.925 2.925 2.8 frame
+box cells 517.3 2.84 2.8 523.9 2.96 3 frame
+box cells 519.5 2.6 0 519.56 2.66 0.7 frame
+box cells 503.275 6.075 0 503.325 6.125 2.8 frame
+box cells 503.575 6.075 0 503.625 6.125 2.8 frame
+box cells 503.875 6.075 0 503.925 6.125 2.8 frame
+box cells 504.175 6.075 0 504.225 6.125 2.8 frame
+box cells 504.475 6.075 0 504.525 6.125 2.8 frame
+box cells 504.775 6.075 0 504.825 6.125 2.8 frame
+box cells 505.075 6.075 0 505.125 6.125 2.8 frame
+box cells 505.375 6.075 0 505.425 6.125 2.8 frame
+box cells 505.675 6.075 0 505.725 6.125 2.8 frame
+box cells 505.975 6.075 0 506.025 6.125 2.8 frame
+box cells 506.275 6.075 0 506.325 6.125 2.8 frame
+box cells 506.575 6.075 0 506.625 6.125 2.8 frame
+box cells 506.875 6.075 0 506.925 6.125 2.8 frame
+box cells 507.175 6.075 0 507.225 6.125 2.8 frame
+box cells 507.475 6.075 0 507.525 6.125 2.8 frame
+box cells 507.775 6.075 0 507.825 6.125 2.8 frame
+box cells 508.075 6.075 0 508.125 6.125 2.8 frame
+box cells 508.375 6.075 0 508.425 6.125 2.8 frame
+box cells 508.675 6.075 0 508.725 6.125 2.8 frame
+box cells 508.975 6.075 0 509.025 6.125 2.8 frame
+box cells 509.275 6.075 0 509.325 6.125 2.8 frame
+box cells 509.575 6.075 0 509.625 6.125 2.8 frame
+box cells 503.3 6.04 2.8 509.9 6.16 3 frame
+box cells 510.275 6.075 0 510.325 6.125 2.8 frame
+box cells 510.575 6.075 0 510.625 6.125 2.8 frame
+box cells 510.875 6.075 0 510.925 6.125 2.8 frame
+box cells 511.175 6.075 0 511.225 6.125 2.8 frame
+box cells 511.475 6.075 0 511.525 6.125 2.8 frame
+box cells 511.775 6.075 0 511.825 6.125 2.8 frame
+box cells 512.075 6.075 0 512.125 6.125 2.8 frame
+box cells 512.375 6.075 0 512.425 6.125 2.8 frame
+box cells 512.675 6.075 0 512.725 6.125 2.8 frame
+box cells 512.975 6.075 0 513.025 6.125 2.8 frame
+box cells 513.275 6.075 0 513.325 6.125 2.8 frame
+box cells 513.575 6.075 0 513.625 6.125 2.8 frame
+box cells 513.875 6.075 0 513.925 6.125 2.8 frame
+box cells 514.175 6.075 0 514.225 6.125 2.8 frame
+box cells 514.475 6.075 0 514.525 6.125 2.8 frame
+box cells 514.775 6.075 0 514.825 6.125 2.8 frame
+box cells 515.075 6.075 0 515.125 6.125 2.8 frame
+box cells 515.375 6.075 0 515.425 6.125 2.8 frame
+box cells 515.675 6.075 0 515.725 6.125 2.8 frame
+box cells 515.975 6.075 0 516.025 6.125 2.8 frame
+box cells 516.275 6.075 0 516.325 6.125 2.8 frame
+box cells 516.575 6.075 0 516.625 6.125 2.8 frame
+box cells 516.875 6.075 0 516.925 6.125 2.8 frame
+box cells 510.3 6.04 2.8 516.9 6.16 3 frame
+box cells 517.275 6.075 0 517.325 6.125 2.8 frame
+box cells 517.575 6.075 0 517.625 6.125 2.8 frame
+box cells 517.875 6.075 0 517.925 6.125 2.8 frame
+box cells 518.175 6.075 0 518.225 6.125 2.8 frame
+box cells 518.475 6.075 0 518.525 6.125 2.8 frame
+box cells 518.775 6.075 0 518.825 6.125 2.8 frame
+box cells 519.075 6.075 0 519.125 6.125 2.8 frame
+box cells 519.375 6.075 0 519.425 6.125 2.8 frame
+box cells 519.675 6.075 0 519.725 6.125 2.8 frame
+box cells 519.975 6.075 0 520.025 6.125 2.8 frame
+box cells 520.275 6.075 0 520.325 6.125 2.8 frame
+box cells 520.575 6.075 0 520.625 6.125 2.8 frame
+box cells 520.875 6.075 0 520.925 6.125 2.8 frame
+box cells 521.175 6.075 0 521.225 6.125 2.8 frame
+box cells 521.475 6.075 0 521.525 6.125 2.8 frame
+box cells 521.775 6.075 0 521.825 6.125 2.8 frame
+box cells 522.075 6.075 0 522.125 6.125 2.8 frame
+box cells 522.375 6.075 0 522.425 6.125 2.8 frame
+box cells 522.675 6.075 0 522.725 6.125 2.8 frame
+box cells 522.975 6.075 0 523.025 6.125 2.8 frame
+box cells 523.275 6.075 0 523.325 6.125 2.8 frame
+box cells 523.575 6.075 0 523.625 6.125 2.8 frame
+box cells 523.875 6.075 0 523.925 6.125 2.8 frame
+box cells 517.3 6.04 2.8 523.9 6.16 3 frame
+box cells 504 0.5 0.42 505.9 1.3 0.5 shelf
+box cells 504.1 0.6 0 504.16 1.2 0.42 frame
+box cells 505.75 0.6 0 505.81 1.2 0.42 frame
+box cells 511 0.5 0.42 512.9 1.3 0.5 shelf
+box cells 511.1 0.6 0 511.16 1.2 0.42 frame
+box cells 512.75 0.6 0 512.81 1.2 0.42 frame
+box cells 504 7.7 0.42 505.9 8.5 0.5 shelf
+box cells 504.1 7.8 0 504.16 8.4 0.42 frame
+box cells 505.75 7.8 0 505.81 8.4 0.42 frame
+box cells 511 7.7 0.42 512.9 8.5 0.5 shelf
+box cells 511.1 7.8 0 511.16 8.4 0.42 frame
+box cells 512.75 7.8 0 512.81 8.4 0.42 frame
+box cells 518 7.7 0.42 519.9 8.5 0.5 shelf
+box cells 518.1 7.8 0 518.16 8.4 0.42 frame
+box cells 519.75 7.8 0 519.81 8.4 0.42 frame
+body cells 512.6 7.0 .01 130 mechanic
+body cells 513.4 1.6 .01 -40 guard
+person cells mary 519.6 7.3 0 -110 mary
+person cells man_a 505.0 1.6 0 80 mechanic
+person cells man_b 508.0 1.4 0 110 mechanic
+breakable cells controls 525.8 4 1.1 526 5 1.9 frame 2 frame x- screens_on
+light cells 525.3 4.5 2.1 0.54 1.26 0.42 4.35
+strip cells 505.7 4.5 3.98 507.3 4.5 3.98  0 0 -1  0.16  1.74 0.72 0.36  10.15
+strip cells 512.7 4.5 3.98 514.3 4.5 3.98  0 0 -1  0.16  1.74 0.72 0.36  10.15
+strip cells 519.7 4.5 3.98 521.3 4.5 3.98  0 0 -1  0.16  1.74 0.72 0.36  10.15
+light cells 506.5 1.2 2.8 0.36 0.72 0.66 6.525
+light cells 520.5 7.8 2.8 0.36 0.72 0.66 6.525
+light cells 513.5 7.8 2.8 0.36 0.72 0.66 6.525
+light cells 520.5 1.2 2.8 0.36 0.72 0.66 6.525
+breakable cells hidden_panel 521 0.04 0 523.4 0.12 2.4 wall_brace 3 wall_brace
+
+# --- the back way and the stairs
+sector back rust 600 0 0 605 14 6.4
+look back wall_ribs grate_wide wires
+portal cells_back cells back 522.2 0 1.2 1 0 0 0 0 1 1 2.4
+portal back_cells back cells 602.5 14 1.2 -1 0 0 0 0 1 1 2.4
+box back 600 0 0 605 4.4 2.8 wall_vent z+ grate_wide
+box back 600 4.4 2.28 605 5.2 2.4 grate
+box back 600 5.2 1.88 605 6 2 grate
+box back 600 6 1.48 605 6.8 1.6 grate
+box back 600 6.8 1.08 605 7.6 1.2 grate
+box back 600 7.6 0.68 605 8.4 0.8 grate
+box back 600 8.4 0.28 605 9.2 0.4 grate
+light back 602.5 11.5 2.4 1.38 0.72 0.3 8.1
+strip back 600.02 2.2 5.6 600.02 3.4 5.6  1 0 0  0.14  1.2 1.56 1.26  10.8
+health back 605 2.4 4.25 -1 0 0
+brush back 0.92388 0 0.382683 561.089797 galvanized  0.382683 0 0.92388 236.966914 galvanized  -0.382683 0 0.92388 -225.849906 galvanized  -0.92388 0 0.382683 -556.250675 galvanized  -0.92388 0 -0.382683 -560.689797 galvanized  -0.382683 0 -0.92388 -236.566914 galvanized  0.382683 0 -0.92388 226.249906 galvanized  0.92388 0 -0.382683 556.650675 galvanized  0 1 0 14 galvanized  0 -1 0 0 galvanized
+
+# --- the hallway to the bridge
+sector upper slate 700 0 0 732 7 4.4
+look upper wall_plate floor_plate wall_vent
+portal back_upper back upper 600 1.6 4 0 -1 0 0 0 1 1 2.4
+portal upper_back upper back 700 3.5 1.2 0 -1 0 0 0 1 1 2.4
+box upper 704 0 0 704.6 0.55 4.4 beam
+strip upper 704.3 0.55 0.35 704.3 0.55 0.9  0 1 0  0.18  0.51 0.748 0.68  5.175
+box upper 704 6.45 0 704.6 7 4.4 beam
+strip upper 704.3 6.45 0.35 704.3 6.45 0.9  0 -1 0  0.18  0.51 0.748 0.68  5.175
+box upper 704 0.55 4.15 704.6 6.45 4.4 beam
+box upper 709.4 0 0 710 0.55 4.4 beam
+strip upper 709.7 0.55 0.35 709.7 0.55 0.9  0 1 0  0.18  0.51 0.748 0.68  5.175
+box upper 709.4 6.45 0 710 7 4.4 beam
+strip upper 709.7 6.45 0.35 709.7 6.45 0.9  0 -1 0  0.18  0.51 0.748 0.68  5.175
+box upper 709.4 0.55 4.15 710 6.45 4.4 beam
+box upper 714.8 0 0 715.4 0.55 4.4 beam
+strip upper 715.1 0.55 0.35 715.1 0.55 0.9  0 1 0  0.18  0.51 0.748 0.68  5.175
+box upper 714.8 6.45 0 715.4 7 4.4 beam
+strip upper 715.1 6.45 0.35 715.1 6.45 0.9  0 -1 0  0.18  0.51 0.748 0.68  5.175
+box upper 714.8 0.55 4.15 715.4 6.45 4.4 beam
+box upper 720.2 0 0 720.8 0.55 4.4 beam
+strip upper 720.5 0.55 0.35 720.5 0.55 0.9  0 1 0  0.18  0.51 0.748 0.68  5.175
+box upper 720.2 6.45 0 720.8 7 4.4 beam
+strip upper 720.5 6.45 0.35 720.5 6.45 0.9  0 -1 0  0.18  0.51 0.748 0.68  5.175
+box upper 720.2 0.55 4.15 720.8 6.45 4.4 beam
+box upper 725.6 0 0 726.2 0.55 4.4 beam
+strip upper 725.9 0.55 0.35 725.9 0.55 0.9  0 1 0  0.18  0.51 0.748 0.68  5.175
+box upper 725.6 6.45 0 726.2 7 4.4 beam
+strip upper 725.9 6.45 0.35 725.9 6.45 0.9  0 -1 0  0.18  0.51 0.748 0.68  5.175
+box upper 725.6 0.55 4.15 726.2 6.45 4.4 beam
+box upper 731 0 0 731.6 0.55 4.4 beam
+strip upper 731.3 0.55 0.35 731.3 0.55 0.9  0 1 0  0.18  0.51 0.748 0.68  5.175
+box upper 731 6.45 0 731.6 7 4.4 beam
+strip upper 731.3 6.45 0.35 731.3 6.45 0.9  0 -1 0  0.18  0.51 0.748 0.68  5.175
+box upper 731 0.55 4.15 731.6 6.45 4.4 beam
+strip upper 705.6 0.02 2.8 708.6 0.02 2.8  0 1 0  0.1  0.102 0.578 0.51  7.475
+strip upper 705.6 6.98 2.8 708.6 6.98 2.8  0 -1 0  0.1  0.102 0.578 0.51  7.475
+strip upper 711 0.02 2.8 714 0.02 2.8  0 1 0  0.1  0.102 0.578 0.51  7.475
+strip upper 711 6.98 2.8 714 6.98 2.8  0 -1 0  0.1  0.102 0.578 0.51  7.475
+strip upper 716.4 0.02 2.8 719.4 0.02 2.8  0 1 0  0.1  0.102 0.578 0.51  7.475
+strip upper 716.4 6.98 2.8 719.4 6.98 2.8  0 -1 0  0.1  0.102 0.578 0.51  7.475
+strip upper 721.8 0.02 2.8 724.8 0.02 2.8  0 1 0  0.1  0.102 0.578 0.51  7.475
+strip upper 721.8 6.98 2.8 724.8 6.98 2.8  0 -1 0  0.1  0.102 0.578 0.51  7.475
+strip upper 727.2 0.02 2.8 730.2 0.02 2.8  0 1 0  0.1  0.102 0.578 0.51  7.475
+strip upper 727.2 6.98 2.8 730.2 6.98 2.8  0 -1 0  0.1  0.102 0.578 0.51  7.475
+breakable upper stack1 708 4.4 0 709.2 5.7 1.2 wall_brace 7 wall_brace
+breakable upper stack2 713.4 1.2 0 714.6 2.5 1.2 wall_brace 7 wall_brace
+breakable upper stack3 719 4.6 0 720.2 5.9 1.2 wall_brace 7 wall_brace
+health upper 706.9 0 1.5 0 1 0
+
+# --- the bridge
+sector bridge slate 800 0 0 818 14 6
+look bridge wall_green floor_plate wall_vent
+portal upper_bridge upper bridge 732 3.5 1.2 0 1 0 0 0 1 1 2.4
+portal bridge_upper bridge upper 800 7 1.2 0 -1 0 0 0 1 1 2.4
+box bridge 800 5.5 0 800.22 5.8 2.7 trim_eye
+box bridge 800 8.2 0 800.22 8.5 2.7 trim_eye
+box bridge 800 5.8 2.4 800.22 8.2 2.7 trim_eye
+door bridge bridge_door 800.08 5.8 0.005 800.16 8.2 2.4 800.16 5.8 right wall_brace
+box bridge 817.9 1.4 1.2 818 12.6 4.9 space
+box bridge 817.5 1.1 1 818 1.4 5.1 beam
+box bridge 817.5 3.95 1 818 4.25 5.1 beam
+box bridge 817.5 6.85 1 818 7.15 5.1 beam
+box bridge 817.5 9.75 1 818 10.05 5.1 beam
+box bridge 817.5 12.6 1 818 12.9 5.1 beam
+box bridge 817.5 1.1 0.9 818 12.9 1.2 frame
+box bridge 817.5 1.1 4.9 818 12.9 5.2 frame
+box bridge 814.6 1.6 0 815.6 4.4 0.95 wall_shelf z+ frame
+breakable bridge console0 815 1.8 0.95 815.3 4.2 1.6 frame 2 frame x- screens_on
+light bridge 814.2 3 1.5 0.18 0.612 0.468 5.22
+box bridge 814.6 5.6 0 815.6 8.4 0.95 wall_shelf z+ frame
+breakable bridge console1 815 5.8 0.95 815.3 8.2 1.6 frame 2 frame x- screen_big
+light bridge 814.2 7 1.5 0.18 0.612 0.468 5.22
+box bridge 814.6 9.6 0 815.6 12.4 0.95 wall_shelf z+ frame
+breakable bridge console2 815 9.8 0.95 815.3 12.2 1.6 frame 2 frame x- screens
+light bridge 814.2 11 1.5 0.18 0.612 0.468 5.22
+brush bridge 0.92388 0.382683 -0 748.605029 beam  0.382683 0.92388 -0 312.670846 beam  -0.382683 0.92388 -0 -306.127565 beam  -0.92388 0.382683 -0 -745.308931 beam  -0.92388 -0.382683 0 -747.605029 beam  -0.382683 -0.92388 0 -311.670845 beam  0.382683 -0.92388 -0 307.127566 beam  0.92388 -0.382683 -0 746.308931 beam  0 0 1 6 beam  0 0 -1 0 beam
+brush bridge 0.92388 0.382683 -0 748.905029 frame  0.382683 0.92388 -0 312.970846 frame  -0.382683 0.92388 -0 -305.827565 frame  -0.92388 0.382683 -0 -745.008931 frame  -0.92388 -0.382683 0 -747.305029 frame  -0.382683 -0.92388 0 -311.370845 frame  0.382683 -0.92388 -0 307.427566 frame  0.92388 -0.382683 -0 746.608931 frame  0 0 1 0.4 frame  0 0 -1 0 frame
+brush bridge 0.92388 0.382683 -0 751.666493 beam  0.382683 0.92388 -0 320.061886 beam  -0.382683 0.92388 -0 -298.736525 beam  -0.92388 0.382683 -0 -742.247467 beam  -0.92388 -0.382683 0 -750.666493 beam  -0.382683 -0.92388 0 -319.061885 beam  0.382683 -0.92388 -0 299.736526 beam  0.92388 -0.382683 -0 743.247467 beam  0 0 1 6 beam  0 0 -1 0 beam
+brush bridge 0.92388 0.382683 -0 751.966493 frame  0.382683 0.92388 -0 320.361886 frame  -0.382683 0.92388 -0 -298.436525 frame  -0.92388 0.382683 -0 -741.947467 frame  -0.92388 -0.382683 0 -750.366493 frame  -0.382683 -0.92388 0 -318.761885 frame  0.382683 -0.92388 -0 300.036526 frame  0.92388 -0.382683 -0 743.547467 frame  0 0 1 0.4 frame  0 0 -1 0 frame
+box bridge 809.6 6.2 0 811.2 7.8 0.5 wall_shelf
+box bridge 809.9 6.5 0.5 810.9 7.5 0.62 shelf
+box bridge 809.7 6.4 0.62 809.95 7.6 1.9 wall_vent
+switch bridge seal 800 9.0 1.0 800.3 10.0 1.9
+box bridge 800 9.05 1.05 800.14 9.95 1.85 frame x+ readout
+light bridge 800.8 9.5 1.8 0.288 0.72 0.252 4.35
+strip bridge 805 7 5.98 807.4 7 5.98  0 0 -1  0.18  0.99 1.116 0.936  15.95
+light bridge 816.6 7 3 0.18 0.288 0.612 11.6
+person bridge friend_a 801.6 6.4 0 0 mechanic waits
+person bridge friend_b 801.6 7.6 0 0 mechanic waits
+
+# --- what happens
+group load_pack
+group load_beast waits
+group hall_beasts waits
+group hall_guards
+group bay
+group alarm waits
+group near_bridge waits
+group last_pack waits
+group swarm waits
+guard loading 12.6 11.4 0 -100 load_pack
+guard hall 121 1.4 0 180 hall_guards
+guard hall 123.2 2.7 0 180 hall_guards
+guard electric 306.2 3.6 0 150 bay
+guard cells 514 4 0 180 alarm
+guard cells 520 5 0 180 alarm
+guard upper 720.4 2.4 0 180 near_bridge
+guard upper 722.4 5 0 180 near_bridge
+guard upper 729 3.4 0 180 last_pack
+guard bridge 802 5.2 0 0 swarm
+guard bridge 802 8.8 0 0 swarm
+guard bridge 803.2 7 0 0 swarm
+guard bridge 802.2 3.4 0 30 swarm
+guard bridge 802.2 10.8 0 -30 swarm
+beast loading 16.6 11.6 0 200 load_beast
+beast hall 109 2.2 0 180 hall_beasts
+beast hall 117.5 2 0 180 hall_beasts
+beast upper 726 2 0 180 last_pack
+trigger hall_in hall 101.2 .8 0 104.8 4 3
+trigger behind_grating conduit 200 1.5 0 202.4 4 2.2
+trigger bay_in electric 300.4 .6 0 304 3 3
+trigger lock_in lock 401.6 .4 0 406 6.6 3
+trigger cells_in cells 501.2 3 0 503 6 3
+trigger by_mary cells 517.6 3 0 522 6 3
+trigger upper_in upper 703 0 0 706 7 3
+trigger halfway upper 711.5 0 0 714.5 7 3
+trigger at_bridge upper 727 0 0 732 7 3
+trigger bridge_in bridge 802.8 4 0 806 10 3
+on start text The ramp is shut. The only way now is through the ship.
+on start say return
+on dead load_pack bring load_beast
+on dead load_beast text That panel must work the door.
+on load_panel open load_door
+on load_panel text It is open.
+on hall_in bring hall_beasts
+on hall_in say spotted
+on dead hall_guards text Both doors work from here, one after the other.
+on behind_grating text Pipes and cables. Somebody has to repair this thing, too.
+on energy_gun text Full again. The plan on the wall shows two doors, a port, and cells behind.
+on door_panel open first_door
+on door_panel text The first door is open.
+on lock_in shut first_door
+on lock_in lock first_door
+on lock_in after 1.2 gas_comes
+on gas_comes gas lock fills
+on gas_comes text Gas! The port. Shoot out the port!
+on broken port0 gas lock clears
+on broken port0 open shield
+on broken port0 text The air is clearing, and that shutter has let go. The switch behind it holds the door.
+on broken port1 gas lock clears
+on broken port1 open shield
+on broken port1 text The air is clearing, and that shutter has let go. The switch behind it holds the door.
+on broken override open second_door
+on broken override text The second door. They know that I am here.
+on cells_in bring alarm
+on cells_in say spotted
+on dead alarm text There are people in here.
+on by_mary text Mary: Talon! They bend the bars, but nobody gets through. Get the others out. Go!
+on by_mary after 6 answer
+on answer text I will come back for you.
+on broken controls open cell_a
+on broken controls text The cell is open.
+on broken controls after 1.2 men_leave
+on men_leave run man_a 506.2 2.2 0
+on men_leave run man_b 506.6 1.2 0
+on men_leave after 1.4 step
+on step run man_a 506.2 4.6 0
+on step run man_b 506.3 3.7 0
+on men_leave after 5 hint
+on hint text Behind the wall of the last cell, where the bars are gone. There is a way out.
+on hint after 1 follow
+on follow run man_a 518.4 4.4 0
+on follow run man_b 516.8 4.0 0
+on broken hidden_panel text Stairs. The bridge must be up there.
+on broken hidden_panel after 6 ahead
+on ahead gone man_a
+on ahead gone man_b
+on upper_in bring near_bridge
+on upper_in say spotted
+on halfway bring last_pack
+on dead last_pack text The bridge is behind that door.
+on at_bridge open bridge_door
+on bridge_in run friend_a 813.6 5.4 0
+on bridge_in run friend_b 813.6 10.2 0
+on bridge_in text The bridge. That panel by the door must shut it.
+on seal shut bridge_door
+on seal lock bridge_door
+on seal text That will hold them. Now, how does one steer this?
+on seal after 8 noise
+on noise text Something is at the door.
+on noise after 3 burst
+on burst blast bridge 801.0 7 1.2 3
+on burst open bridge_door
+on burst after 0.3 swarm_in
+on swarm_in bring swarm
+on swarm_in say badly_hurt
+on swarm_in after 1.6 hit_a
+on hit_a fall friend_a
+on swarm_in after 2.4 hit_b
+on hit_b fall friend_b
+on swarm_in spare
+on swarm_in after 16 taken_alive
+on beaten dark
+on beaten text There were too many of them. Talon is a prisoner. Chapter 3 is still to be built.
+on taken_alive dark
+on taken_alive after 1 the_end
+on the_end text There were too many of them. Talon is a prisoner. Chapter 3 is still to be built.
+spawn loading 9 1.6 1.7 90

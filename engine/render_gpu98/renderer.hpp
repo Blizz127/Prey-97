@@ -99,6 +99,9 @@ class Renderer {
   Range text_, textBack_;
   std::unordered_map<uint32_t, Lit> lit_;
   uint64_t frame_{};
+  std::vector<float> gas_;  // per room, as in the World
+  float dark_{};
+  bool flat_{};             // drawing text rather than the room
   struct Flash { int sector{-1}; V3 at; float radius{1}; V3 color; } flash_;
   V3 watcher_;
   float screenAspect_{1};

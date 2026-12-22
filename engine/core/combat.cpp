@@ -167,7 +167,11 @@ void World::pullTrigger() {
 
 // Talon takes plain damage: the document exempts him from hit locations.
 void World::hurtPlayer(float amount, V3 push, bool viaPortal) {
-  if (playerDead()) return;
+  if (playerDead() || darkAt >= 0) return;
+  if (spared && player.health - amount < 5) {
+    if (player.health > 5) happenLater("beaten");
+    amount = player.health - 5;
+  }
   player.health = std::max(0.0f, player.health - amount);
   player.velocity = player.velocity + push;
   hurtTime = time;
@@ -931,6 +935,9 @@ void World::updatePeople(float dt) {
 
 void World::updateEvents(float dt) {
   updatePeople(dt);
+  for (Gas& g : gas) g.level = std::clamp(g.level + float(g.flow) * dt * (g.flow > 0 ? 1 / kGasFills : 1 / 2.5f), 0.0f, 1.0f);
+  // Thin gas only takes the view. Later it takes the breath, in gulps.
+  if (float level = gas[size_t(player.sector)].level; level > 0.4f && time - hurtTime > 0.7f) hurtPlayer(4 + 8 * (level - 0.4f), {}, false);
   if (!started_) {
     started_ = true;
     happen("start");
@@ -986,6 +993,16 @@ void World::happen(const std::string& event) {
     else if (s.action == "leave" && leaveFor.empty()) {
       leaveFor = s.a;
       events.push_back("leaving for " + s.a);
+    } else if (s.action == "gas") {
+      gas[size_t(s.sector)].flow = s.a == "fills" ? 1 : -1;
+      emit(Sound::kRipClose, s.sector, (map.sectors[size_t(s.sector)].box.min + map.sectors[size_t(s.sector)].box.max) * 0.5f);
+    } else if (s.action == "dark") {
+      if (darkAt < 0) darkAt = time;
+    } else if (s.action == "spare") {
+      spared = true;
+    } else if (s.action == "gone") {
+      for (size_t i = 0; i < people.size(); ++i)
+        if (map.people[i].name == s.a) people[i].state = Person::kGone;
     } else if (s.action == "run" || s.action == "fall" || s.action == "taken") {
       for (size_t i = 0; i < people.size(); ++i) {
         Person& p = people[i];

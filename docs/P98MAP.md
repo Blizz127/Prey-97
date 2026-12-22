@@ -82,6 +82,10 @@ The first two maps predate this document, and two fields had no written meaning.
 | `run` | person, xyz. In a straight line; `arrived NAME` happens there |
 | `fall` | person. Killed |
 | `taken` | person. A light takes them up |
+| `gone` | person. Not there any more |
+| `gas` | sector, `fills` or `clears`. It takes the view, after about six seconds also the breath |
+| `spare` | From now on the player is beaten rather than killed: `beaten` happens instead |
+| `dark` | The picture fades to black and nothing more can happen to the player |
 | `leave` | map |
 
 Any number of lines may answer the same event.

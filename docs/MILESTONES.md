@@ -8,7 +8,7 @@
 ## Order of work
 
 1. Single-player campaign, chapter by chapter, after the gameflow of 14 July 1998. Done: Chapter 1 (`talon_house`, `gas_station`, `missile_base`, `canyon`) with saving, health stations, switches and scripted events.
-2. Next: Chapter 2, the Trocaran shuttle: loading room, storage, service tunnels, a puzzle with two doors, captives in cells, the bridge. The 1995 level is a demonstration only.
+2. Done: the first level of Chapter 2 (`trocaran_shuttle`), with gas, captives and the capture. Next: its optional rooms, then Chapter 3, the prison. The 1995 level is a demonstration only.
 3. Walls that break and structures that topple.
 4. Multiplayer comes last.
 

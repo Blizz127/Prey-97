@@ -641,7 +641,13 @@ Map parseMap(std::istream& in, const std::string& source, const Base95& base95) 
       } else if (s.action == "say") {
         s.a = r.word("moment");
         must(std::find(kCueNames.begin(), kCueNames.end(), s.a) != kCueNames.end(), "moment");
-      } else if (s.action == "run" || s.action == "fall" || s.action == "taken") {
+      } else if (s.action == "gas") {
+        s.sector = sector();
+        s.a = r.word("fills or clears");
+        if (s.a != "fills" && s.a != "clears") r.fail("gas fills or clears a room");
+      } else if (s.action == "dark" || s.action == "spare") {
+        // Nothing more to say about these.
+      } else if (s.action == "gone" || s.action == "run" || s.action == "fall" || s.action == "taken") {
         s.a = r.word("person");
         auto who = std::find_if(map.people.begin(), map.people.end(), [&](const PersonSpawn& p) { return p.name == s.a; });
         must(who != map.people.end(), "person");

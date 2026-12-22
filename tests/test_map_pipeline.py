@@ -29,7 +29,7 @@ for m in maps:
         continue
     assert r.returncode == 0, r.stderr
 # These levels are written by scripts; the shipped maps must be what they write.
-for name in ('talon_house', 'gas_station', 'missile_base', 'canyon'):
+for name in ('talon_house', 'gas_station', 'missile_base', 'canyon', 'trocaran_shuttle'):
     subprocess.run([sys.executable, str(root / f'game/maps/src/{name}.py'), str(work / 'written.p98map')], check=True)
     assert (work / 'written.p98map').read_text() == (root / f'game/maps/{name}.p98map').read_text(), name
 sources = sorted((root / 'game/maps/src').glob('*.map'))

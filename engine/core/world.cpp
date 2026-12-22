@@ -60,6 +60,7 @@ World::World(Map m) : map(std::move(m)) {
     g.present = p.group < 0 || !map.groups[size_t(p.group)].waits;
     guards.push_back(g);
   }
+  gas.resize(map.sectors.size());
   for (const PersonSpawn& p : map.people) {
     Person who;
     who.feet = who.goal = p.feet;
@@ -444,7 +445,7 @@ void World::substep(float dt, const Input& input) {
   V3 up = player.up();
   V3 wish = player.heading() * input.forward + player.right() * input.strafe;
   if (length(wish) > 1) wish = normalize(wish);
-  if (playerDead()) wish = {};
+  if (playerDead() || darkAt >= 0) wish = {};
   float rise = dot(player.velocity, up);
   V3 run = player.velocity - up * rise;
   player.sprinting = input.sprint && length(wish) > 0.1f;

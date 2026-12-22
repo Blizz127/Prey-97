@@ -1,6 +1,7 @@
 // Game simulation: player movement, portal traversal, triggers, breakable walls.
 // Has no rendering or platform dependency, so all of it is unit-testable.
 #pragma once
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -223,6 +224,13 @@ struct Person {
 constexpr float kPersonSpeed = 2.9f;
 constexpr float kTakenTime = 4.0f;  // from the light around them to nothing left
 
+struct Gas {
+  float level{};  // 0..1
+  int flow{};     // 1 while it fills the room, -1 while it leaves
+};
+constexpr float kGasFills = 16.0f;  // seconds
+constexpr float kFadeTime = 2.5f;
+
 struct Kit {
   float health{kPlayerHealth}, battery{1};
   Player::Weapon weapon{Player::kRevolver};
@@ -286,6 +294,10 @@ class World {
   std::vector<Mine> mines;  // at most two
   std::vector<Guard> guards;
   std::vector<Person> people;
+  std::vector<Gas> gas;  // per room
+  bool spared{};  // beaten rather than killed: the event `beaten` happens instead of death
+  float darkAt{-1};      // when the picture began to fade, or -1
+  float dark() const { return darkAt < 0 ? 0 : std::min((time - darkAt) / kFadeTime, 1.0f); }
   std::vector<Bolt> bolts;
   std::vector<Impact> impacts;
   std::vector<Blast> blasts;

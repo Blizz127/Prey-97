@@ -185,6 +185,7 @@ assert changed(render('talon_house', front), render('talon_house', front, '--use
 # Every level of the chapter can be drawn, and none is lit brighter than the screenshots it
 # follows: their darker rooms average 28 to 55 out of 255.
 for scene, pose in (('talon_house', ('home', 41.2, 10, 1.7, 30, -6)), ('gas_station', ('road', 33, 20, 1.75, 85, 6)),
-                    ('missile_base', ('silo', 307, 8, 1.7, 90, 10)), ('missile_base', ('new_alien', 601, 4, 1.7, 0, 0)), ('canyon', ('canyon', 23, 24, 1.7, 90, 4))):
+                    ('missile_base', ('silo', 307, 8, 1.7, 90, 10)), ('missile_base', ('new_alien', 601, 4, 1.7, 0, 0)), ('canyon', ('canyon', 23, 24, 1.7, 90, 4)),
+                    ('trocaran_shuttle', ('loading', 9, 1.8, 1.7, 75, 0)), ('trocaran_shuttle', ('cells', 501.5, 4.5, 1.7, 0, 0))):
     r, g, b = mean(render(scene, pose), 0, 0, W, H)
     assert 12 < 0.3 * r + 0.59 * g + 0.11 * b < 70, (scene, pose, r, g, b)

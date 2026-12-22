@@ -38,6 +38,13 @@ struct Player98 : World {
     room = player.sector;
   }
 
+  int wallNamed(const std::string& name) const {
+    for (size_t i = 0; i < map.walls.size(); ++i)
+      if (map.walls[i].name == name) return int(i);
+    throw std::runtime_error("no breakable " + name);
+  }
+  // How far the doorways so far have turned the player: the yaw is relative to that.
+  float turned() const { V3 x = direction(player.frame, {1, 0, 0}); return std::atan2(x.y, x.x); }
   float normal() { return std::normal_distribution<float>()(random); }
 
   int enemy() {
@@ -87,7 +94,7 @@ struct Player98 : World {
         now += std::clamp(off, -skill.turn / 60, skill.turn / 60);
         return std::abs(off);
       };
-      float off = turn(player.yaw, std::atan2(to.y, to.x) + yawOff) + turn(player.pitch, std::atan2(to.z, flat) + pitchOff);
+      float off = turn(player.yaw, std::atan2(to.y, to.x) - turned() + yawOff) + turn(player.pitch, std::atan2(to.z, flat) + pitchOff);
       bool hands = player.weapon == Player::kWrench;
       if (player.has[Player::kRevolver] && hands) takeWeapon(Player::kRevolver);
       if (player.has[Player::kBlaster] && player.weapon != Player::kBlaster && player.battery > 0.5f) takeWeapon(Player::kBlaster);
@@ -119,7 +126,7 @@ struct Player98 : World {
       V3 d{goal.x - player.eye.x, goal.y - player.eye.y, 0};
       if (length(d) < 0.15f) return true;
       if (sawAt < 0 || time - sawAt <= skill.reaction) {
-        player.yaw = std::atan2(d.y, d.x);
+        player.yaw = std::atan2(d.y, d.x) - turned();
         if (level) player.pitch = 0;
       }
       if (tick({1, 0, false})) return false;
@@ -142,7 +149,7 @@ struct Player98 : World {
       V3 d = way->frame.center - player.eye;
       for (int i = 0; i < 2; ++i)
         if (i == way->axis) d[i] += way->maxSide ? 0.6f : -0.6f;
-      if (sawAt < 0) player.yaw = std::atan2(d.y, d.x);
+      if (sawAt < 0) player.yaw = std::atan2(d.y, d.x) - turned();
       tick({1, 0, false});
     }
   }
@@ -160,7 +167,7 @@ struct Player98 : World {
         if (length(d) < 6) {
           float end = time + 3;
           while (time < end && enemy() < 0 && length(V3{last.x - player.eye.x, last.y - player.eye.y, 0}) > 0.2f) {
-            player.yaw = std::atan2(last.y - player.eye.y, last.x - player.eye.x);
+            player.yaw = std::atan2(last.y - player.eye.y, last.x - player.eye.x) - turned();
             tick({1, 0, false});
           }
         }
@@ -172,7 +179,7 @@ struct Player98 : World {
 
   void face(float degrees, float pitch = 0) {
     while (enemy() >= 0) tick({});
-    player.yaw = degrees * 0.0174533f;
+    player.yaw = degrees * 0.0174533f - turned();
     player.pitch = pitch;
   }
   void press(float degrees, float pitch = 0) {
@@ -191,7 +198,7 @@ struct Player98 : World {
         if (door.from == player.sector && map.sectors[size_t(door.to)].name == room) {
           V3 d = door.frame.center - player.eye;
           d[door.axis] += door.maxSide ? 0.6f : -0.6f;
-          if (sawAt < 0) player.yaw = std::atan2(d.y, d.x);
+          if (sawAt < 0) player.yaw = std::atan2(d.y, d.x) - turned();
         }
       tick({1, 0, false});
     }
@@ -254,6 +261,35 @@ void canyon(Player98& p) {
   p.heal(23.9f, 4, 0); p.to(23.2f, 15); p.clear(4); p.to(24.0f, 21); p.to(23, 31.5f); p.clear(2); p.to(23, 36); p.clear(3); p.to(23, 40.5f); p.to(23, 43);
 }
 
+void shuttle(Player98& p) {
+  p.heal(0.9f, 1.8f, 180); p.to(2.2f, 2.2f); p.clear(1); p.to(6.0f, 3.0f); p.clear(4);
+  p.to(5.6f, 7.4f); p.to(4.4f, 11.9f); p.to(1.2f, 12); p.press(180, -0.1f); p.clear(1); p.to(4.4f, 11.9f); p.to(14.8f, 12.0f); p.into("hall", 90);
+  p.clear(3); p.to(110, 2); p.clear(2);
+  // The conduits are a detour, to heal and for the weapon. A player who feels well leaves them out.
+  if (p.player.health < 70 || !p.player.has[Player::kBlaster]) {
+    p.to(113, 2.4f); p.face(90, -0.3f);
+    for (int i = 0; i < 6; ++i) { p.pullTrigger(); p.wait(0.7f); p.face(90, -0.3f); }
+    p.into("conduit", 90); p.to(201.2f, 17); p.into("electric", 90); p.clear(1); p.to(302, 6.2f); p.to(301.4f, 6.2f); p.heal(308.2f, 6.2f, 0); p.to(302, 5); p.to(302, 1.2f); p.into("conduit", -90); p.to(201.2f, 3);
+    p.into("hall", -90);
+  }
+  p.to(118, 2); p.clear(2); p.to(125.05f, 1.3f); p.press(-90, -0.2f); p.to(125.0f, 2); p.into("lock", 0);
+  p.to(404.8f, 3.4f); p.wait(1.5f);
+  for (int i = 0; i < 8 && p.wallHealth[size_t(p.wallNamed("port0"))] > 0; ++i) { p.face(98, 0); p.pullTrigger(); p.wait(0.6f); }
+  p.wait(3);
+  p.to(406.2f, 4.4f);
+  for (int i = 0; i < 8 && p.wallHealth[size_t(p.wallNamed("override"))] > 0; ++i) { p.face(28.5f, -0.06f); p.pullTrigger(); p.wait(0.6f); }
+  p.wait(1); p.to(405.8f, 2.7f); p.into("cells", 0); p.clear(3);
+  p.to(519.5f, 4.5f); p.clear(1); p.to(523.5f, 4.5f);
+  for (int i = 0; i < 8 && p.wallHealth[size_t(p.wallNamed("controls"))] > 0; ++i) { p.face(0, -0.08f); p.pullTrigger(); p.wait(0.6f); }
+  p.to(520.2f, 4.2f); p.to(520.2f, 2.0f); p.to(521.9f, 1.9f);
+  for (int i = 0; i < 12 && p.wallHealth[size_t(p.wallNamed("hidden_panel"))] > 0; ++i) { p.face(-90, -0.2f); p.pullTrigger(); p.wait(0.6f); }
+  p.to(522.2f, 1.4f); p.into("back", -90); p.to(602.5f, 11); p.to(602.5f, 2.4f); p.heal(604.2f, 2.4f, 0); p.to(602.0f, 1.6f); p.into("upper", 180);
+  p.to(703.5f, 3.5f); p.clear(4); p.heal(706.9f, 0.9f, -90); p.to(710.4f, 3.4f); p.to(713, 3.6f); p.clear(4); p.to(722, 3.4f); p.clear(2);
+  p.to(729.5f, 3.5f); p.into("bridge", 0); p.to(804, 7);
+  p.to(802.8f, 9.5f); p.to(801.0f, 9.5f); p.press(180, -0.1f); p.to(810, 9.6f); p.wait(9);
+  while (p.dark() < 1) p.tick({});
+}
+
 struct Tally {
   int played{}, died{}, stuck{};
   float hurt{}, lowest{}, seconds{};
@@ -267,7 +303,7 @@ int main(int argc, char** argv) {
   const std::string name = argc > 2 ? argv[2] : "average";
   const Skill skill = name == "poor" ? kPoor : name == "good" ? kGood : kAverage;
   struct Level { const char* name; void (*play)(Player98&); Tally tally; };
-  Level levels[] = {{"talon_house", house, {}}, {"gas_station", station, {}}, {"missile_base", base, {}}, {"canyon", canyon, {}}};
+  Level levels[] = {{"talon_house", house, {}}, {"gas_station", station, {}}, {"missile_base", base, {}}, {"canyon", canyon, {}}, {"trocaran_shuttle", shuttle, {}}};
   for (int game = 0; game < games; ++game) {
     std::optional<Kit> kit;
     for (Level& l : levels) {

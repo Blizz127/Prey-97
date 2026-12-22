@@ -371,6 +371,21 @@ void Renderer::draw(Pass pass, const View& view, SDL_GPUBuffer* buffer, Range ra
   SDL_PushGPUVertexUniformData(cmd_, 0, &camera, sizeof camera);
   bool clear = view.sector == sector95_ || pass == kFireBlend;  // no fog in the 1995 map
   SurfaceUniform surface{{kFog[0], kFog[1], kFog[2], 1}, {clear ? 1e6f : kFogStart, clear ? 2e6f : kFogEnd, alpha, brightness}, {0, 0, 1e9f, 1}, {}};
+  if (!clear) {
+    if (float level = view.sector >= 0 && size_t(view.sector) < gas_.size() ? gas_[size_t(view.sector)] : 0; level > 0 && !flat_) {
+      const float thick = level, color[3] = {.17f, .25f, .06f}, thin = 1 - thick;
+      surface.params[0] = kFogStart * thin * thin;
+      surface.params[1] = 4.2f + (kFogEnd - 4.2f) * thin * thin * thin;
+      for (int i = 0; i < 3; ++i) surface.fog[i] += (color[i] - surface.fog[i]) * std::min(thick * 5, 1.0f);
+    }
+    if (dark_ > 0 && !flat_) {  // the same fog, black and right before the eyes
+      const float f = std::min(dark_, .999f);
+      surface.params[0] = std::min(surface.params[0], -f / (1 - f) * surface.params[1]);
+      for (int i = 0; i < 3; ++i) surface.fog[i] *= 1 - f;
+    }
+  } else if (dark_ > .4f && !flat_) {
+    return;
+  }
   if (flash_.sector == view.sector && pass != kFireBlend) {
     V3 at = point(view.view, flash_.at);
     surface.flash[0] = at.x;
@@ -892,6 +907,9 @@ void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const 
   int w = std::max(1, width * h / height);
   ensureTargets(w, h);
 
+  gas_.clear();
+  for (const Gas& g : world.gas) gas_.push_back(g.level);
+  dark_ = world.dark();
   watcher_ = options.camera ? options.camera->eye : world.player.viewEye();
   showGun_ = options.crosshair && !options.camera && !world.map.exact95;
   screenAspect_ = float(width) / float(height);
@@ -952,8 +970,10 @@ void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const 
     draw(kDepthReset, View{}, staticVertices_, scene_->fullscreen);
     View flat;
     flat.view = flat.viewProj = M4{};
+    flat_ = true;
     draw(kMirrorBlend, flat, movingVertices_, textBack_, .5f);
     draw(kFireBlend, flat, movingVertices_, text_, -1);
+    flat_ = false;
   }
   SDL_EndGPURenderPass(pass_);
 
@@ -968,12 +988,12 @@ void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const 
   const Player& p = world.player;
   float health = std::clamp(p.health / kPlayerHealth, 0.0f, 1.0f);
   // The meter beats along with the sound of the heart.
-  float crosshair = !options.crosshair || world.playerDead() ? 0.0f
+  float crosshair = !options.crosshair || world.playerDead() || world.darkAt >= 0 ? 0.0f
                     : world.time - world.hitTime > 0.25f     ? 1.0f
                     : world.lastHitHead                      ? 3.0f
                                                              : 2.0f;
   float params[12] = {float(w), float(h), options.dither16 ? 1.0f : 0.0f, crosshair,
-                      options.crosshair ? health : -1.0f, float(p.rounds),
+                      options.crosshair && world.dark() < .3f ? health : -1.0f, float(p.rounds),
                       options.crosshair ? std::clamp(1 - (world.time - world.hurtTime) * 2.5f, 0.0f, 1.0f) : 0.0f,
                       options.crosshair && world.playerDead() ? std::clamp(world.time - world.diedTime, 0.0f, 1.0f) : 0.0f,
                       std::exp(-world.heart * 5) * (health > 0 ? 1.0f : 0.0f),
