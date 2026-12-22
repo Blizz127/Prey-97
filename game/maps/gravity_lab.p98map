@@ -1,0 +1,26 @@
+# [reconstructed] Gravity test map, not a documented 1997-98 scene.
+# Each room has its own gravity, and portals may only link rooms where it lines up:
+#   walk_*  leaves the lobby through a wall and enters the tower through its floor,
+#           so you step out standing on the tower's wall
+#   drop_*  a hole in the lobby floor that comes out of a tower wall, so you fall sideways
+#   fall_*  a hole in the shaft floor that comes out of its ceiling: an endless fall
+version 1
+sector lobby blue 0 0 0 10 10 4
+sector tower amber 20 0 0 30 10 10
+sector shaft green 40 0 0 48 8 8
+gravity tower -1 0 0
+portal walk_out lobby tower 10 5 1 0 1 0 0 0 1 0 2
+portal drop_in lobby tower 3 8 0 0 1 0 1 0 0 0 2
+portal walk_back tower lobby 21 5 0 0 1 0 1 0 0 0 2
+portal drop_out tower lobby 30 5 7 0 1 0 0 0 1 0 2
+portal to_shaft lobby shaft 5 0 1 1 0 0 0 0 1 0 2
+portal from_shaft shaft lobby 44 8 1 -1 0 0 0 0 1 0 2
+portal fall_floor shaft shaft 44 4 0 0 1 0 1 0 0 0 2
+portal fall_ceiling shaft shaft 44 4 8 0 -1 0 1 0 0 0 2
+mirror_floor lobby 0 0 0 10 10 0.3
+light lobby 5 5 3.2 0.6 0.8 1 9
+light tower 25 5 3 1 0.6 0.25 9
+light tower 24 5 8 1 0.5 0.3 8
+light shaft 42 2 6 0.4 1 0.6 9
+spawn lobby 2 5 1.7 0
+creature tower 25.5 5 0 1.5

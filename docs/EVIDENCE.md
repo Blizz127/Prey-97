@@ -1,0 +1,55 @@
+# What we know about the 1997-98 Prey, and what we do about it
+
+The target is Paul Schuytema and William Scarboro's version (October 1996 to late 1998), not Tom Hall's 1995-96 design and not Human Head's 2006 game. Every rule in the runtime should either point to a row here or be marked as our own choice.
+
+Sources, all read on 2026-12-21:
+
+- **[Design 5]** "new whole design 5", an undated design document whose schedule starts in autumn 1997. A plan, not a description of finished code. https://duke4ever.altervista.org/prey/textdocs/new%20whole%20design%205.html
+- **[Gameflow]** "whole gameflow working july 14". https://duke4ever.altervista.org/prey/textdocs/whole%20gameflow%20working%20july%2014.html
+- **[Interviews]** Schuytema and Scarboro interviews collected at https://duke4ever.altervista.org/prey/textdocs.html and https://tcrf.net/Prerelease:Prey_(2006)/1998
+- **[Footage]** Descriptions and still frames of the E3 1997 and 1998 videos. https://duke4ever.altervista.org/prey/videos.html
+
+These were read through a summarising tool, so check the original page before relying on fine detail. The videos themselves have not been watched.
+
+| Topic | Evidence | Runtime |
+|---|---|---|
+| Portals | Invisible geometry that clips the view, can link a room to itself, can be dynamic, used instead of BSP [Interviews]. Dynamic ones are "limited" [Design 5] | Static portals and free-standing "rips" that drift and spin. Portals set in a wall cannot move |
+| Shooting through portals | Shown at E3 1998 with a pair of portal mines, through which players could see and shoot their own character [Interviews, Footage] | Done, and it hurts |
+| How mines behave | Beyond the above, not found | Our choice: right mouse throws one, it opens an upright 2 m rip facing the thrower, a third closes the pair |
+| Spinning portal | E3 1998 showed a portal inside three gyroscope rings, leading to a public bathroom [Footage] | Spinning rips work. That scene is not recreated |
+| Seeing yourself | A floor reflection of Talon was reported from E3 1998 [Interviews] | Player body visible in mirrors and portals. The figure is our own stand-in |
+| Gravity | Set per room or per level, along with viscosity [Design 5]. Nothing found about gravity flipping or wall walking as a player feature in this version; those belong to 1996 and 2006 | Per room. Viscosity missing |
+| Portal and gravity together | Not found | Our choice: linked rooms must agree on "down" |
+| Gaits | Walk 3, run 6, sprint 10, crouch 2 ft/s. No firing while sprinting [Design 5] | Done, except crouch |
+| Jump | 4 ft high; 5, 12 and 18 ft long by gait [Design 5] | 4 ft high. The lengths do not fit that height under Earth gravity (they need about a third of it), so they are **not met** |
+| Ledge grab | Up to 9 ft: hang, shuffle, pull up [Design 5] | Missing |
+| Sprint cost | Long sprints drain health [Design 5] | Missing |
+| Geometry | Rooms of about 2,000 to 3,000 faces; enemies use stairs [Design 5] | Convex brushes, slopes and stairs. The 0.45 m step and 45 degree limit are our choice |
+| Lighting | Radiosity and ray-traced light maps, several per face, plus Gouraud dynamic lights and limited dynamic shadows [Design 5] | One light map per face: ray-traced lamps plus bounced light. Creatures are Gouraud lit. **Switchable lights (several maps per face), dynamic lights and dynamic shadows missing** |
+| Light through portals | Not found | Our choice: lamps shine through up to two portals, bounces through up to six |
+| Light map detail | Not found | Our choice: a sample every 0.25 m, three bounces, brightness set by eye |
+| Textures | 16-bit, 9 mip levels, which implies 256x256 [Design 5] | 64x64 stand-ins. The older note in this repository saying "low resolution" is not supported |
+| Output | 16-bit colour on 3Dfx; up to about 800x600 [Interviews] | 16-bit with dithering by default; `--internal-height=600` |
+| Mirrors | Reflective floors [Footage] | Done |
+| Destruction | Elements tagged as destructible [Interviews] | Boxes only, no debris |
+| Chapter 1 | Reservation, trailer park and gas station, Nike missile base. Portals first appear later [Gameflow] | Our `ch01_earth_opening` does **not** match this |
+| E3 1997 rooms | One video has two rooms with coloured light, the other a green-lit room with a reflective floor and a two-legged creature [Footage] | Our `e3_97` only borrows the lighting idea |
+| Hit locations | Head, torso, arm "etc.": a head hit hurts more, an arm hit less. Armor absorbs per location. Critical hits by chance above a threshold. No numbers [Design 5] | Head, torso, arms and legs on guards. The factors (2, 1, 0.65, 0.65) are our choice. **Armor and critical hits missing** |
+| Damage to Talon | In single player he gets no hit locations and no critical hits [Design 5] | Followed: plain damage |
+| Health | A meter, with the heartbeat's speed telling the condition. No numbers [Design 5] | Both, beating together. The rates and the 100 points are our choice |
+| Healing | Health stations and a droid instead of pickups [Design 5] | Missing |
+| First weapon | Colt Peacemaker: six shots, reloads itself after the sixth, hits after a slight delay, no visible projectile, a second faster mode [Design 5] | Six shots, automatic reload, no projectile. Hits are immediate. Damage and timing are our choice. **Fast mode and the gun on screen missing** |
+| First enemy | Humanoid Guard: a basic grunt that uses technology. No numbers [Design 5] | Guard with a blaster. Its health, speed and looks are our own |
+| Enemy weapon | Multi-blaster pulse: normal damage and some kinetic punch [Design 5] | A slow glowing bolt that pushes the player. That it is slow enough to dodge is our choice |
+| Enemy behaviour | States include stasis, seek, ranged attack while zig-zagging closer, pain, dying, dead [Design 5] | All of these. A short alert before the first shot is our addition. **Hiding, fleeing, groups and melee missing**. Guards have no path-finding: they walk straight to where they last saw the player |
+| Being heard | Running footsteps are audible, walking is silent [Design 5, multiplayer] | Used for guards and for what the player hears. Guards notice running within 6 m, which is our choice |
+| Sound engine | Toltec Audio Engine; interactive music planned; KMFDM contributed music [Interviews] | Our own small mixer. **No music** |
+| Sound and portals | Not found | Our choice: sound takes the shortest way, through up to two portals, and comes from the opening. Walls muffle it |
+| Sound effects | No original files used | Built-in synthesized ones, or ElevenLabs ones made from our own prompts. Not recovered Prey sounds |
+| Enemies and portals | Not found | Our choice: guards see and shoot through portals, but do not walk through them |
+| Death | No single-player rule found | Our choice: the level starts over |
+| Look | The 1997 screenshots are dark, with separate pools of light [Footage] | `combat_lab` and the `slate` and `rust` themes aim for that. The place itself is our own |
+
+## Original content
+
+The runtime reproduces how the engine and its rules worked. The rooms, textures and creature in this repository are our own. They are not traced from screenshots, and should not be described as recovered or recreated Prey content.

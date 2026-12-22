@@ -1,0 +1,120 @@
+#include <sstream>
+
+#include "../engine/audio/mixer.hpp"
+#include "check.hpp"
+using namespace prey;
+
+static Map parse(const std::string& body) {
+  std::istringstream in("version 1\n" + body);
+  return parseMap(in, "test");
+}
+static double level(const std::vector<float>& s, int channel) {
+  double sum = 0;
+  for (size_t i = size_t(channel); i < s.size(); i += 2) sum += double(s[i]) * s[i];
+  return std::sqrt(sum / double(s.size() / 2));
+}
+// A bank where only one sound exists: a steady buzz with plenty of treble.
+static SoundBank only(Sound s, float seconds = 1) {
+  SoundBank bank;
+  bank[size_t(s)].resize(size_t(seconds * kSourceRate));
+  for (size_t i = 0; i < bank[size_t(s)].size(); ++i) bank[size_t(s)][i] = i % 6 < 3 ? 0.5f : -0.5f;
+  return bank;
+}
+struct Levels { double left, right; };
+static Levels play(World& w, V3 at, int sector, float yaw = 0) {
+  Mixer m(only(Sound::kBolt));
+  w.player.yaw = yaw;
+  w.sounds = {{Sound::kBolt, 1, false, sector, at}};
+  m.update(w);
+  std::vector<float> out(4096 * 2);
+  m.mix(out.data(), 4096);
+  return {level(out, 0), level(out, 1)};
+}
+
+int main() {
+  // Every built-in sound is audible, within range and starts without delay.
+  for (int i = 0; i < kSoundCount; ++i) {
+    Samples s = synthesize(Sound(i));
+    float peak = 0, early = 0;
+    bool sane = true;
+    for (size_t k = 0; k < s.size(); ++k) {
+      sane = sane && std::isfinite(s[k]) && std::abs(s[k]) <= 0.901f;
+      peak = std::max(peak, std::abs(s[k]));
+      if (k < size_t(0.15f * kSourceRate)) early = std::max(early, std::abs(s[k]));
+    }
+    CHECK(sane && peak > 0.85f && early > 0.05f);
+    if (loops(Sound(i))) CHECK(std::abs(s.front() - s.back()) < 0.12f);  // no click at the seam
+  }
+
+  // Sides, distance, walls.
+  const std::string room = "sector a green 0 0 0 40 20 5\nspawn a 20 10 1.7\n";
+  World w(parse(room));
+  Levels left = play(w, {20, 14, 1.7f}, 0), right = play(w, {20, 6, 1.7f}, 0), front = play(w, {24, 10, 1.7f}, 0);
+  CHECK(left.left > 3 * left.right && right.right > 3 * right.left);
+  CHECK_NEAR(front.left, front.right, 1e-3);
+  Levels turned = play(w, {20, 14, 1.7f}, 0, 3.1415927f);
+  CHECK(turned.right > 3 * turned.left);  // facing the other way swaps the ears
+  Levels far = play(w, {36, 10, 1.7f}, 0);
+  CHECK(front.left > 3 * far.left && far.left > 0.001);
+  World walled(parse(room + "brush a 1 0 0 22.5 auto -1 0 0 -22 auto 0 1 0 20 auto 0 -1 0 0 auto 0 0 1 5 auto 0 0 -1 0 auto\n"));
+  CHECK(play(walled, {24, 10, 1.7f}, 0).left < 0.4 * front.left);
+
+  // Through a portal: from where the opening is, over the length of the way.
+  World p(parse("sector a green 0 0 0 10 10 4\nsector b blue 20 0 0 30 10 4\nspawn a 5 5 1.7\n"
+                "portal p a b 5 10 1 -1 0 0 0 0 1 0 2\nportal q b a 20 5 1 0 -1 0 0 0 1 0 2\n"));
+  Heard h = p.hear(1, {22, 5, 1.7f});
+  CHECK(h.audible && h.clear && h.toward.y > 0.95f);
+  CHECK_NEAR(h.distance, 5.05 + 2.12, 0.05);
+  Levels door = play(p, {22, 5, 1.7f}, 1);
+  CHECK(door.left > 2 * door.right);
+  World apart(parse("sector a green 0 0 0 10 10 4\nsector b blue 20 0 0 30 10 4\nspawn a 5 5 1.7\n"));
+  CHECK(!apart.hear(1, {22, 5, 1.7f}).audible && play(apart, {22, 5, 1.7f}, 1).left == 0);
+
+  // One-shots end; loops go on, follow their rip and fade when it is gone.
+  Mixer once(only(Sound::kBolt, 0.2f));
+  w.sounds = {{Sound::kBolt, 1, true, 0, {}}};
+  once.update(w);
+  std::vector<float> out(kOutputRate * 2);
+  CHECK(once.playing() == 1);
+  once.mix(out.data(), kOutputRate / 2);
+  CHECK(once.playing() == 0 && w.sounds.empty());
+  World r(parse(room + "rip p q a 23 10 0 0 2\nrip q p a 36 10 0 0 2\n"));
+  Mixer hum(only(Sound::kRipHum));
+  for (int i = 0; i < 5; ++i) { hum.update(r); hum.mix(out.data(), kOutputRate); }
+  CHECK(hum.playing() == 2 && level(out, 0) > 0.01);
+  r.rips.clear();
+  for (int i = 0; i < 3; ++i) { hum.update(r); hum.mix(out.data(), kOutputRate); }
+  CHECK(hum.playing() == 0 && level(out, 0) < 1e-3);
+
+  // The loudest pile-up stays in range.
+  Mixer loud(only(Sound::kShot));
+  for (int i = 0; i < 64; ++i) w.sounds.push_back({Sound::kShot, 1, true, 0, {}});
+  loud.update(w);
+  loud.mix(out.data(), 4096);
+  bool inRange = true;
+  for (int i = 0; i < 8192; ++i) inRange = inRange && std::abs(out[size_t(i)]) <= 1;
+  CHECK(inRange && loud.playing() == 40);
+
+  // What the simulation reports: gaits, the heart, a guard's steps.
+  auto count = [](World& g, float seconds, Input in, Sound s, bool own) {
+    int n = 0;
+    for (int i = 0; i < int(seconds * 60); ++i) {
+      g.step(1 / 60.f, in);
+      for (const SoundEvent& e : g.sounds) n += e.sound == s && e.own == own;
+      g.sounds.clear();
+    }
+    return n;
+  };
+  World g(parse(room));
+  CHECK(count(g, 4, {1, 0, false, true, false}, Sound::kStep, true) == 0);  // walking is silent
+  int ran = count(g, 4, {-1, 0, false, false, false}, Sound::kStep, true);
+  CHECK(ran >= 8 && ran <= 11);
+  int calm = count(g, 10, {}, Sound::kHeartbeat, true);
+  g.player.health = 15;
+  int hurt = count(g, 10, {}, Sound::kHeartbeat, true);
+  CHECK(calm >= 10 && calm <= 12 && hurt > 2 * calm);
+  World enemy(parse(room + "guard a 32 10 0 180\n"));
+  CHECK(count(enemy, 5, {}, Sound::kStep, false) > 3);
+  CHECK(count(enemy, 5, {}, Sound::kBolt, false) > 0);
+  return finish("audio");
+}

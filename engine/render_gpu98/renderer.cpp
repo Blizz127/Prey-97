@@ -1,0 +1,622 @@
+#include "renderer.hpp"
+
+#include <algorithm>
+#include <cstring>
+#include <stdexcept>
+
+#include "shaders/generated.hpp"
+
+namespace prey {
+namespace {
+
+constexpr SDL_GPUTextureFormat kColorFormat = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+constexpr float kNear = 0.02f, kFar = 200.0f, kFovY = 1.22f;
+constexpr float kFog[4] = {0.015f, 0.03f, 0.035f, 1};
+constexpr float kFogStart = 8, kFogEnd = 46;
+
+template <class T>
+T* need(T* p, const char* what) {
+  if (!p) throw std::runtime_error(std::string(what) + ": " + SDL_GetError());
+  return p;
+}
+void need(bool ok, const char* what) {
+  if (!ok) throw std::runtime_error(std::string(what) + ": " + SDL_GetError());
+}
+
+struct CameraUniform { M4 viewProj, view; };
+struct SurfaceUniform { float fog[4], params[4]; };
+
+}  // namespace
+
+Renderer::Renderer(SDL_Window* window, const World& world, LightOptions light) : window_(window) {
+  try {
+    createResources(world, light);
+  } catch (...) {
+    release();
+    throw;
+  }
+}
+
+Renderer::~Renderer() { release(); }
+
+void Renderer::release() {
+  if (!device_) return;
+  SDL_WaitForGPUIdle(device_);
+  for (auto& pair : pipelines_)
+    for (auto* p : pair) SDL_ReleaseGPUGraphicsPipeline(device_, p);
+  SDL_ReleaseGPUGraphicsPipeline(device_, windowPost_);
+  SDL_ReleaseGPUGraphicsPipeline(device_, capturePost_);
+  SDL_ReleaseGPUSampler(device_, textureSampler_);
+  SDL_ReleaseGPUSampler(device_, sceneSampler_);
+  SDL_ReleaseGPUSampler(device_, lightSampler_);
+  for (auto* t : {textures_, lightMap_, color_, depth_}) SDL_ReleaseGPUTexture(device_, t);
+  for (auto* b : {staticVertices_, movingVertices_}) SDL_ReleaseGPUBuffer(device_, b);
+  if (window_) SDL_ReleaseWindowFromGPUDevice(device_, window_);
+  SDL_DestroyGPUDevice(device_);
+  device_ = nullptr;
+}
+
+const char* Renderer::driver() const { return SDL_GetGPUDeviceDriver(device_); }
+
+SDL_GPUShader* Renderer::shader(SDL_GPUShaderStage stage, const uint32_t* spirv, size_t bytes, const char* msl,
+                                int samplers, int uniforms) {
+  SDL_GPUShaderCreateInfo info{};
+  if (SDL_GetGPUShaderFormats(device_) & SDL_GPU_SHADERFORMAT_SPIRV) {
+    info.format = SDL_GPU_SHADERFORMAT_SPIRV;
+    info.code = reinterpret_cast<const Uint8*>(spirv);
+    info.code_size = bytes;
+    info.entrypoint = "main";
+  } else {
+    info.format = SDL_GPU_SHADERFORMAT_MSL;
+    info.code = reinterpret_cast<const Uint8*>(msl);
+    info.code_size = std::strlen(msl);
+    info.entrypoint = "main0";
+  }
+  info.stage = stage;
+  info.num_samplers = Uint32(samplers);
+  info.num_uniform_buffers = Uint32(uniforms);
+  return need(SDL_CreateGPUShader(device_, &info), "create shader");
+}
+
+SDL_GPUGraphicsPipeline* Renderer::worldPipeline(Pass pass, bool flipped) {
+  SDL_GPUGraphicsPipelineCreateInfo info{};
+  info.vertex_shader = shader(SDL_GPU_SHADERSTAGE_VERTEX, shaders::world_vert_spv, sizeof shaders::world_vert_spv,
+                              shaders::world_vert_msl, 0, 1);
+  info.fragment_shader = shader(SDL_GPU_SHADERSTAGE_FRAGMENT, shaders::world_frag_spv, sizeof shaders::world_frag_spv,
+                                shaders::world_frag_msl, 2, 1);
+  SDL_GPUVertexBufferDescription buffer{};
+  buffer.pitch = sizeof(Vertex);
+  SDL_GPUVertexAttribute attributes[4]{};
+  for (Uint32 i = 0; i < 3; ++i) attributes[i] = {i, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, i * 12};
+  attributes[3] = {3, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, 36};
+  info.vertex_input_state = {&buffer, 1, attributes, 4};
+  info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+  info.rasterizer_state.cull_mode = pass == kDepthReset ? SDL_GPU_CULLMODE_NONE : SDL_GPU_CULLMODE_BACK;
+  // A mirrored view reverses screen-space winding.
+  info.rasterizer_state.front_face = flipped ? SDL_GPU_FRONTFACE_CLOCKWISE : SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE;
+  info.rasterizer_state.enable_depth_clip = true;
+
+  bool rewriteDepth = pass == kDepthReset || pass == kMaskPop;
+  auto& ds = info.depth_stencil_state;
+  ds.enable_depth_test = true;
+  ds.enable_depth_write = pass == kOpaque || rewriteDepth;
+  ds.compare_op = rewriteDepth ? SDL_GPU_COMPAREOP_ALWAYS : SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
+  ds.enable_stencil_test = true;
+  ds.compare_mask = ds.write_mask = 0xff;
+  SDL_GPUStencilOp op = pass == kMaskPush  ? SDL_GPU_STENCILOP_INCREMENT_AND_CLAMP
+                        : pass == kMaskPop ? SDL_GPU_STENCILOP_DECREMENT_AND_CLAMP
+                                           : SDL_GPU_STENCILOP_KEEP;
+  ds.front_stencil_state = {SDL_GPU_STENCILOP_KEEP, op, SDL_GPU_STENCILOP_KEEP, SDL_GPU_COMPAREOP_EQUAL};
+  ds.back_stencil_state = ds.front_stencil_state;
+
+  SDL_GPUColorTargetDescription color{};
+  color.format = kColorFormat;
+  color.blend_state.enable_color_write_mask = true;  // mask 0 = depth/stencil only
+  if (pass == kOpaque || pass == kMirrorBlend) color.blend_state.color_write_mask = 0xf;
+  if (pass == kMirrorBlend) {
+    color.blend_state.enable_blend = true;
+    color.blend_state.src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA;
+    color.blend_state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
+    color.blend_state.color_blend_op = SDL_GPU_BLENDOP_ADD;
+    color.blend_state.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
+    color.blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
+    color.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
+  }
+  info.target_info.color_target_descriptions = &color;
+  info.target_info.num_color_targets = 1;
+  info.target_info.depth_stencil_format = depthFormat_;
+  info.target_info.has_depth_stencil_target = true;
+  auto* p = SDL_CreateGPUGraphicsPipeline(device_, &info);
+  SDL_ReleaseGPUShader(device_, info.vertex_shader);
+  SDL_ReleaseGPUShader(device_, info.fragment_shader);
+  return need(p, "create world pipeline");
+}
+
+SDL_GPUGraphicsPipeline* Renderer::postPipeline(SDL_GPUTextureFormat format) {
+  SDL_GPUGraphicsPipelineCreateInfo info{};
+  info.vertex_shader = shader(SDL_GPU_SHADERSTAGE_VERTEX, shaders::post_vert_spv, sizeof shaders::post_vert_spv,
+                              shaders::post_vert_msl, 0, 0);
+  info.fragment_shader = shader(SDL_GPU_SHADERSTAGE_FRAGMENT, shaders::post_frag_spv, sizeof shaders::post_frag_spv,
+                                shaders::post_frag_msl, 1, 1);
+  info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+  SDL_GPUColorTargetDescription color{};
+  color.format = format;
+  info.target_info.color_target_descriptions = &color;
+  info.target_info.num_color_targets = 1;
+  auto* p = SDL_CreateGPUGraphicsPipeline(device_, &info);
+  SDL_ReleaseGPUShader(device_, info.vertex_shader);
+  SDL_ReleaseGPUShader(device_, info.fragment_shader);
+  return need(p, "create post pipeline");
+}
+
+void Renderer::createResources(const World& world, LightOptions light) {
+  // DXIL is deliberately not requested: there is no DXIL bytecode in the tree
+  // yet, so on Windows SDL picks its Vulkan driver instead of D3D12.
+  device_ = need(SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_MSL,
+                                     SDL_getenv("PREY_GPU_DEBUG") != nullptr, nullptr), "create GPU device");
+  if (window_ && !SDL_ClaimWindowForGPUDevice(device_, window_)) {
+    window_ = nullptr;
+    need(false, "claim window");
+  }
+  depthFormat_ = SDL_GPU_TEXTUREFORMAT_D24_UNORM_S8_UINT;
+  if (!SDL_GPUTextureSupportsFormat(device_, depthFormat_, SDL_GPU_TEXTURETYPE_2D,
+                                    SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET))
+    depthFormat_ = SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT;
+
+  for (int p = 0; p < kPassCount; ++p)
+    for (int f = 0; f < 2; ++f) pipelines_[p][f] = worldPipeline(Pass(p), f);
+  capturePost_ = postPipeline(kColorFormat);
+  if (window_) windowPost_ = postPipeline(SDL_GetGPUSwapchainTextureFormat(device_, window_));
+
+  SDL_GPUSamplerCreateInfo sampler{};
+  sampler.min_filter = sampler.mag_filter = SDL_GPU_FILTER_LINEAR;
+  sampler.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_LINEAR;
+  sampler.max_lod = 16;
+  textureSampler_ = need(SDL_CreateGPUSampler(device_, &sampler), "create sampler");
+  sampler.max_lod = 0;
+  sampler.address_mode_u = sampler.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+  lightSampler_ = need(SDL_CreateGPUSampler(device_, &sampler), "create sampler");
+  sampler = {};
+  sceneSampler_ = need(SDL_CreateGPUSampler(device_, &sampler), "create sampler");
+
+  scene_.emplace(buildScene(world.map, light));
+  SDL_GPUBufferCreateInfo buffer{};
+  buffer.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
+  buffer.size = uint32_t(scene_->vertices.size() * sizeof(Vertex));
+  staticVertices_ = need(SDL_CreateGPUBuffer(device_, &buffer), "create vertex buffer");
+
+  int levels = 1;
+  while ((kTextureSize >> levels) > 0) ++levels;
+  SDL_GPUTextureCreateInfo texture{};
+  texture.type = SDL_GPU_TEXTURETYPE_2D_ARRAY;
+  texture.format = kColorFormat;
+  texture.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER | SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;  // target: for mipmaps
+  texture.width = texture.height = kTextureSize;
+  texture.layer_count_or_depth = kLayerCount;
+  texture.num_levels = Uint32(levels);
+  textures_ = need(SDL_CreateGPUTexture(device_, &texture), "create texture array");
+
+  const Lighting& baked = scene_->lighting;
+  texture.type = SDL_GPU_TEXTURETYPE_2D;
+  texture.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+  texture.width = Uint32(baked.width());
+  texture.height = Uint32(baked.height());
+  texture.layer_count_or_depth = texture.num_levels = 1;
+  lightMap_ = need(SDL_CreateGPUTexture(device_, &texture), "create light map");
+
+  auto* cmd = need(SDL_AcquireGPUCommandBuffer(device_), "acquire command buffer");
+  upload(cmd, staticVertices_, scene_->vertices.data(), uint32_t(scene_->vertices.size() * sizeof(Vertex)), false);
+  constexpr uint32_t layerBytes = kTextureSize * kTextureSize * 4;
+  SDL_GPUTransferBufferCreateInfo staging{SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD,
+                                          layerBytes * kLayerCount + uint32_t(baked.pixels().size()), 0};
+  auto* transfer = need(SDL_CreateGPUTransferBuffer(device_, &staging), "create transfer buffer");
+  auto* mapped = static_cast<uint8_t*>(need(SDL_MapGPUTransferBuffer(device_, transfer, false), "map transfer buffer"));
+  for (int i = 0; i < kLayerCount; ++i) {
+    auto pixels = buildTexture(i);
+    std::copy(pixels.begin(), pixels.end(), mapped + uint32_t(i) * layerBytes);
+  }
+  std::copy(baked.pixels().begin(), baked.pixels().end(), mapped + layerBytes * kLayerCount);
+  SDL_UnmapGPUTransferBuffer(device_, transfer);
+  auto* copy = SDL_BeginGPUCopyPass(cmd);
+  for (Uint32 i = 0; i < kLayerCount; ++i) {
+    SDL_GPUTextureTransferInfo from{transfer, i * layerBytes, 0, 0};
+    SDL_GPUTextureRegion to{};
+    to.texture = textures_;
+    to.layer = i;
+    to.w = to.h = kTextureSize;
+    to.d = 1;
+    SDL_UploadToGPUTexture(copy, &from, &to, false);
+  }
+  SDL_GPUTextureTransferInfo from{transfer, layerBytes * kLayerCount, 0, 0};
+  SDL_GPUTextureRegion to{};
+  to.texture = lightMap_;
+  to.w = Uint32(baked.width());
+  to.h = Uint32(baked.height());
+  to.d = 1;
+  SDL_UploadToGPUTexture(copy, &from, &to, false);
+  SDL_EndGPUCopyPass(copy);
+  SDL_ReleaseGPUTransferBuffer(device_, transfer);
+  SDL_GenerateMipmapsForGPUTexture(cmd, textures_);
+  need(SDL_SubmitGPUCommandBuffer(cmd), "submit uploads");
+}
+
+void Renderer::upload(SDL_GPUCommandBuffer* cmd, SDL_GPUBuffer* buffer, const void* data, uint32_t size, bool cycle) {
+  SDL_GPUTransferBufferCreateInfo info{SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, size, 0};
+  auto* transfer = need(SDL_CreateGPUTransferBuffer(device_, &info), "create transfer buffer");
+  std::memcpy(need(SDL_MapGPUTransferBuffer(device_, transfer, false), "map transfer buffer"), data, size);
+  SDL_UnmapGPUTransferBuffer(device_, transfer);
+  auto* copy = SDL_BeginGPUCopyPass(cmd);
+  SDL_GPUTransferBufferLocation from{transfer, 0};
+  SDL_GPUBufferRegion to{buffer, 0, size};
+  SDL_UploadToGPUBuffer(copy, &from, &to, cycle);
+  SDL_EndGPUCopyPass(copy);
+  SDL_ReleaseGPUTransferBuffer(device_, transfer);  // freed once the GPU is done with it
+}
+
+void Renderer::ensureTargets(int width, int height) {
+  if (color_ && width == targetWidth_ && height == targetHeight_) return;
+  SDL_ReleaseGPUTexture(device_, color_);
+  SDL_ReleaseGPUTexture(device_, depth_);
+  color_ = depth_ = nullptr;
+  SDL_GPUTextureCreateInfo info{};
+  info.type = SDL_GPU_TEXTURETYPE_2D;
+  info.format = kColorFormat;
+  info.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+  info.width = Uint32(width);
+  info.height = Uint32(height);
+  info.layer_count_or_depth = info.num_levels = 1;
+  color_ = need(SDL_CreateGPUTexture(device_, &info), "create color target");
+  info.format = depthFormat_;
+  info.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
+  depth_ = need(SDL_CreateGPUTexture(device_, &info), "create depth target");
+  targetWidth_ = width;
+  targetHeight_ = height;
+}
+
+void Renderer::setScissor(const Rect& r) {
+  int x0 = std::clamp(int(std::floor((r.x0 * .5f + .5f) * float(targetWidth_))), 0, targetWidth_);
+  int x1 = std::clamp(int(std::ceil((r.x1 * .5f + .5f) * float(targetWidth_))), x0, targetWidth_);
+  int y0 = std::clamp(int(std::floor((.5f - r.y1 * .5f) * float(targetHeight_))), 0, targetHeight_);
+  int y1 = std::clamp(int(std::ceil((.5f - r.y0 * .5f) * float(targetHeight_))), y0, targetHeight_);
+  SDL_Rect rect{x0, y0, x1 - x0, y1 - y0};
+  SDL_SetGPUScissor(pass_, &rect);
+}
+
+// Intersects `out` with the screen bounds of a planar quad. False if nothing is visible.
+bool Renderer::projectBounds(const View& view, const V3 (&corners)[4], Rect& out) {
+  // View-space z >= kNear, tested with the rigid view matrix because viewProj may be oblique.
+  Rect box{1e9f, 1e9f, -1e9f, -1e9f};
+  auto add = [&](V3 world) {
+    V4 c = transform(view.viewProj, {world.x, world.y, world.z, 1});
+    float w = std::max(c.w, 1e-6f);
+    box = {std::min(box.x0, c.x / w), std::min(box.y0, c.y / w), std::max(box.x1, c.x / w), std::max(box.y1, c.y / w)};
+  };
+  for (int i = 0; i < 4; ++i) {
+    V3 a = corners[i], b = corners[(i + 1) % 4];
+    float za = point(view.view, a).z - kNear, zb = point(view.view, b).z - kNear;
+    if (za >= 0) add(a);
+    if ((za >= 0) != (zb >= 0)) add(a + (b - a) * (za / (za - zb)));
+  }
+  out = {std::max(out.x0, box.x0), std::max(out.y0, box.y0), std::min(out.x1, box.x1), std::min(out.y1, box.y1)};
+  return out.x0 < out.x1 && out.y0 < out.y1;
+}
+
+void Renderer::draw(Pass pass, const View& view, SDL_GPUBuffer* buffer, Range range, float alpha, float brightness) {
+  if (!range.count) return;
+  SDL_BindGPUGraphicsPipeline(pass_, pipelines_[pass][view.flipped]);
+  SDL_GPUBufferBinding vertices{buffer, 0};
+  SDL_BindGPUVertexBuffers(pass_, 0, &vertices, 1);
+  SDL_GPUTextureSamplerBinding textures[2]{{textures_, textureSampler_}, {lightMap_, lightSampler_}};
+  SDL_BindGPUFragmentSamplers(pass_, 0, textures, 2);
+  SDL_SetGPUStencilReference(pass_, Uint8(view.level));
+  CameraUniform camera{view.viewProj, view.view};
+  SDL_PushGPUVertexUniformData(cmd_, 0, &camera, sizeof camera);
+  SurfaceUniform surface{{kFog[0], kFog[1], kFog[2], 1}, {kFogStart, kFogEnd, alpha, brightness}};
+  SDL_PushGPUFragmentUniformData(cmd_, 0, &surface, sizeof surface);
+  SDL_DrawGPUPrimitives(pass_, range.count, 1, range.first, 0);
+}
+
+// Draws `inner` inside the pixels of `mask`, then seals the hole: afterwards
+// stencil is back at the outer level and depth holds the mask surface.
+void Renderer::drawThrough(const World& world, const View& outer, const View& inner, SDL_GPUBuffer* buffer, Range mask) {
+  setScissor(inner.bounds);
+  draw(kMaskPush, outer, buffer, mask);
+  View reset;
+  reset.level = inner.level;
+  draw(kDepthReset, reset, staticVertices_, scene_->fullscreen);
+  drawView(world, inner);
+  setScissor(inner.bounds);
+  View seal = outer;
+  seal.level = inner.level;
+  draw(kMaskPop, seal, buffer, mask);
+  setScissor(outer.bounds);
+}
+
+void Renderer::drawView(const World& world, const View& view) {
+  ++views_;
+  const Map& map = world.map;
+  setScissor(view.bounds);
+  draw(kOpaque, view, staticVertices_, scene_->rooms[view.sector]);
+  for (size_t i = 0; i < map.walls.size(); ++i)
+    if (map.walls[i].sector == view.sector && world.wallHealth[i] > 0)
+      draw(kOpaque, view, staticVertices_, scene_->walls[i], 1, 0.4f + 0.6f * float(world.wallHealth[i]) / kWallHealth);
+  for (size_t i = 0; i < map.creatures.size(); ++i)
+    if (map.creatures[i].sector == view.sector) draw(kOpaque, view, movingVertices_, creatures_[i]);
+  for (size_t i = 0; i < world.mines.size(); ++i)
+    if (world.mines[i].sector == view.sector) draw(kOpaque, view, movingVertices_, mines_[i]);
+  for (size_t i = 0; i < world.rips.size(); ++i)
+    if (world.rips[i].sector == view.sector) draw(kOpaque, view, movingVertices_, rims_[i]);
+  for (size_t i = 0; i < world.guards.size(); ++i)
+    if (world.guards[i].sector == view.sector) draw(kOpaque, view, movingVertices_, guards_[i]);
+  for (const Body& b : sparks_)
+    if (b.sector == view.sector) draw(kOpaque, view, movingVertices_, b.range);
+  // Nobody sees their own body straight on, nor from inside a copy of it.
+  for (const Body& b : bodies_)
+    if (view.level > 0 && b.sector == view.sector && length(b.eye - view.eye) > 0.3f) draw(kOpaque, view, movingVertices_, b.range);
+
+  // Clips everything on the near side of a plane given in the inner room's space.
+  auto finish = [&](View& inner, V3 n, V3 onPlane) {
+    inner.level = view.level + 1;
+    V3 vn = direction(inner.view, n);
+    inner.viewProj = obliqueNear(projection_, {vn.x, vn.y, vn.z, -dot(vn, point(inner.view, onPlane))}) * inner.view;
+  };
+
+  if (view.level < maxDepth_) {
+    for (size_t i = 0; i < map.portals.size(); ++i) {
+      const Portal& p = map.portals[i];
+      float behind = dot(p.frame.center - view.eye, p.frame.normal);
+      if (p.from != view.sector || behind <= 0) continue;
+      View inner;
+      inner.bounds = view.bounds;
+      V3 r = p.frame.right * p.half, u = p.frame.up * p.half, c = p.frame.center;
+      // Within reach of the near plane the projected quad understates the opening.
+      if (behind > 0.15f && !projectBounds(view, {c - r - u, c + r - u, c + r + u, c - r + u}, inner.bounds)) continue;
+      const Portal& exit = map.portals[p.link];
+      inner.sector = p.to;
+      inner.flipped = view.flipped;
+      inner.eye = point(p.through, view.eye);
+      inner.view = view.view * exit.through;  // exit.through is the inverse of p.through
+      finish(inner, -exit.frame.normal, exit.frame.center);
+      drawThrough(world, view, inner, staticVertices_, scene_->portalMasks[i]);
+    }
+    for (size_t i = 0; i < world.rips.size(); ++i) {
+      const Rip& p = world.rips[i];
+      float ahead = dot(p.frame.center - view.eye, p.frame.normal);
+      if (p.sector != view.sector || int(i) == view.fromRip) continue;
+      View inner;
+      inner.bounds = view.bounds;
+      V3 r = p.frame.right * p.half, u = p.frame.up * p.half, c = p.frame.center;
+      if (std::abs(ahead) > 0.15f && !projectBounds(view, {c - r - u, c + r - u, c + r + u, c - r + u}, inner.bounds)) continue;
+      const Rip& exit = world.rips[size_t(p.link)];
+      inner.sector = exit.sector;
+      inner.fromRip = p.link;
+      inner.flipped = view.flipped;
+      inner.eye = point(p.through, view.eye);
+      inner.view = view.view * exit.through;
+      finish(inner, ahead > 0 ? -exit.frame.normal : exit.frame.normal, exit.frame.center);
+      drawThrough(world, view, inner, movingVertices_, ripMasks_[i][ahead > 0]);
+    }
+  }
+  for (size_t i = 0; i < map.mirrors.size(); ++i) {
+    const MirrorFloor& m = map.mirrors[i];
+    const Box& b = map.sectors[m.sector].box;
+    if (m.sector != view.sector || view.eye.z <= b.min.z) continue;
+    View inner;
+    inner.bounds = view.bounds;
+    float z = b.min.z, alpha = 1;
+    if (view.level < maxDepth_) {
+      if (!projectBounds(view, {b.min, {b.max.x, b.min.y, z}, {b.max.x, b.max.y, z}, {b.min.x, b.max.y, z}}, inner.bounds))
+        continue;
+      M4 reflect = mirrorZ(z);
+      inner.sector = view.sector;
+      inner.flipped = !view.flipped;
+      inner.eye = point(reflect, view.eye);
+      inner.view = view.view * reflect;
+      finish(inner, {0, 0, 1}, b.min);
+      drawThrough(world, view, inner, staticVertices_, scene_->mirrorFloors[i]);
+      alpha = 1 - m.reflectivity;
+    }
+    // Past the recursion limit the floor is simply opaque.
+    draw(kMirrorBlend, view, staticVertices_, scene_->mirrorFloors[i], alpha);
+  }
+}
+
+void Renderer::buildMovingParts(const World& world) {
+  const Lighting& light = scene_->lighting;
+  moving_.clear();
+  creatures_.clear();
+  rims_.clear();
+  mines_.clear();
+  ripMasks_.clear();
+  bodies_.clear();
+  guards_.clear();
+  sparks_.clear();
+  auto record = [&](auto&& emit) {
+    Range r{uint32_t(moving_.size()), 0};
+    emit();
+    r.count = uint32_t(moving_.size()) - r.first;
+    return r;
+  };
+  for (const auto& c : world.map.creatures) creatures_.push_back(record([&] { appendCreature(moving_, light, c, world.time); }));
+  for (const Mine& m : world.mines)
+    mines_.push_back(record([&] { appendMine(moving_, m.position, world.map.sectors[size_t(m.sector)].up, m.armed, world.time); }));
+  for (const Rip& p : world.rips) {
+    rims_.push_back(record([&] { appendRim(moving_, p.frame, p.half); }));
+    ripMasks_.push_back({record([&] { appendPortalMask(moving_, reversed(p.frame), p.half); }),
+                         record([&] { appendPortalMask(moving_, p.frame, p.half); })});
+  }
+
+  for (const Guard& g : world.guards) {
+    Figure f;
+    f.sector = g.sector;
+    f.place = world.guardPlace(g);
+    f.walked = g.walked;
+    f.stride = std::min(length(g.velocity) / 1.5f, 1.0f);
+    f.guard = true;
+    f.fallen = g.state == Guard::kDead ? 1 : g.state == Guard::kDying ? std::min((world.time - g.since) / 0.8f, 1.0f) : 0;
+    f.flash = std::max(0.0f, 1 - (world.time - g.hurtAt) * 5);
+    f.charge = g.charge;
+    guards_.push_back(record([&] { appendFigure(moving_, light, f); }));
+  }
+  auto spark = [&](int sector, V3 at, float radius, V3 color) {
+    sparks_.push_back({sector, at, record([&] { appendSpark(moving_, at, radius, color); })});
+  };
+  for (const Bolt& b : world.bolts) {
+    V3 along = normalize(b.velocity);
+    for (int i = 0; i < 4; ++i) spark(b.sector, b.position - along * (0.08f * float(i)), 0.09f - 0.018f * float(i), {.4f, 1, .5f});
+  }
+  for (const Impact& h : world.impacts) {
+    float age = (world.time - h.at) / 0.25f;
+    spark(h.sector, h.position + h.normal * (0.03f + 0.1f * age), 0.09f * (1 - age), h.flesh ? V3{1, .15f, .1f} : V3{1, .8f, .4f});
+  }
+
+  const Player& p = world.player;
+  M4 place;
+  V3 axes[3] = {p.heading(), -p.right(), p.up()}, feet = p.viewEye() - p.up() * kEyeHeight;
+  for (int i = 0; i < 3; ++i) {
+    for (int k = 0; k < 3; ++k) place.at(i, k) = axes[k][i];
+    place.at(i, 3) = feet[i];
+  }
+  float stride = std::min(length(p.velocity) / 1.5f, 1.0f);
+  auto body = [&](int sector, const M4& at) {
+    Figure f;
+    f.sector = sector;
+    f.place = at;
+    f.walked = p.walked;
+    f.stride = stride;
+    f.fallen = world.playerDead() ? std::min((world.time - world.diedTime) / 0.8f, 1.0f) : 0;
+    f.flash = std::max(0.0f, 1 - (world.time - world.hurtTime) * 5);
+    Range r = record([&] { appendFigure(moving_, light, f); });
+    bodies_.push_back({sector, point(at, {0, 0, kEyeHeight}), r});
+  };
+  body(p.sector, place);
+  // Halfway through a portal the body is in both places.
+  auto straddles = [&](const PortalFrame& f, float half) {
+    V3 d = p.eye - f.center;
+    return std::abs(dot(d, f.normal)) < 0.5f && std::abs(dot(d, f.right)) < half && std::abs(dot(d, f.up)) < half;
+  };
+  for (const Portal& q : world.map.portals)
+    if (q.from == p.sector && straddles(q.frame, q.half)) body(q.to, q.through * place);
+  for (const Rip& q : world.rips)
+    if (q.sector == p.sector && straddles(q.frame, q.half)) body(world.rips[size_t(q.link)].sector, q.through * place);
+}
+
+void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const RenderOptions& options,
+                           SDL_GPUTexture* output, SDL_GPUGraphicsPipeline* post, int width, int height) {
+  int h = options.internalHeight > 0 ? std::min(options.internalHeight, height) : height;
+  int w = std::max(1, width * h / height);
+  ensureTargets(w, h);
+
+  buildMovingParts(world);
+  if (uint32_t size = uint32_t(moving_.size() * sizeof(Vertex))) {
+    if (size > movingCapacity_) {
+      SDL_ReleaseGPUBuffer(device_, movingVertices_);  // freed once the GPU is done with it
+      movingVertices_ = nullptr;
+      movingCapacity_ = size * 2;
+      SDL_GPUBufferCreateInfo buffer{};
+      buffer.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
+      buffer.size = movingCapacity_;
+      movingVertices_ = need(SDL_CreateGPUBuffer(device_, &buffer), "create moving vertex buffer");
+    }
+    upload(cmd, movingVertices_, moving_.data(), size, true);
+  }
+
+  SDL_GPUColorTargetInfo color{};
+  color.texture = color_;
+  color.clear_color = {kFog[0], kFog[1], kFog[2], 1};
+  color.load_op = SDL_GPU_LOADOP_CLEAR;
+  color.store_op = SDL_GPU_STOREOP_STORE;
+  color.cycle = true;
+  SDL_GPUDepthStencilTargetInfo depth{};
+  depth.texture = depth_;
+  depth.clear_depth = 1;
+  depth.load_op = depth.stencil_load_op = SDL_GPU_LOADOP_CLEAR;
+  depth.store_op = depth.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
+  depth.cycle = true;
+  cmd_ = cmd;
+  pass_ = SDL_BeginGPURenderPass(cmd, &color, 1, &depth);
+  maxDepth_ = std::clamp(options.portalDepth, 0, 8);
+  views_ = 0;
+  projection_ = projection(kFovY, float(width) / float(height), kNear, kFar);
+  View view;
+  view.sector = world.player.sector;
+  view.eye = world.player.viewEye();
+  view.view = viewMatrix(view.eye, world.player.forward(), world.player.right());
+  view.viewProj = projection_ * view.view;
+  drawView(world, view);
+  SDL_EndGPURenderPass(pass_);
+
+  SDL_GPUColorTargetInfo target{};
+  target.texture = output;
+  target.load_op = SDL_GPU_LOADOP_DONT_CARE;
+  target.store_op = SDL_GPU_STOREOP_STORE;
+  pass_ = SDL_BeginGPURenderPass(cmd, &target, 1, nullptr);
+  SDL_BindGPUGraphicsPipeline(pass_, post);
+  SDL_GPUTextureSamplerBinding scene{color_, sceneSampler_};
+  SDL_BindGPUFragmentSamplers(pass_, 0, &scene, 1);
+  const Player& p = world.player;
+  float health = std::clamp(p.health / kPlayerHealth, 0.0f, 1.0f);
+  // The meter beats along with the sound of the heart.
+  float crosshair = !options.crosshair || world.playerDead() ? 0.0f
+                    : world.time - world.hitTime > 0.25f     ? 1.0f
+                    : world.lastHitHead                      ? 3.0f
+                                                             : 2.0f;
+  float params[12] = {float(w), float(h), options.dither16 ? 1.0f : 0.0f, crosshair,
+                      options.crosshair ? health : -1.0f, float(p.rounds),
+                      options.crosshair ? std::clamp(1 - (world.time - world.hurtTime) * 2.5f, 0.0f, 1.0f) : 0.0f,
+                      options.crosshair && world.playerDead() ? std::clamp(world.time - world.diedTime, 0.0f, 1.0f) : 0.0f,
+                      std::exp(-world.heart * 5) * (health > 0 ? 1.0f : 0.0f),
+                      world.reloading() ? std::clamp(1 - (p.readyAt - world.time) / kReloadTime, 0.0f, 1.0f) : 0.0f, 0, 0};
+  SDL_PushGPUFragmentUniformData(cmd, 0, params, sizeof params);
+  SDL_DrawGPUPrimitives(pass_, 3, 1, 0, 0);
+  SDL_EndGPURenderPass(pass_);
+}
+
+void Renderer::drawToWindow(const World& world, const RenderOptions& options) {
+  auto* cmd = need(SDL_AcquireGPUCommandBuffer(device_), "acquire command buffer");
+  SDL_GPUTexture* swapchain = nullptr;
+  Uint32 w = 0, h = 0;
+  bool acquired = SDL_WaitAndAcquireGPUSwapchainTexture(cmd, window_, &swapchain, &w, &h);
+  if (acquired && swapchain) renderFrame(cmd, world, options, swapchain, windowPost_, int(w), int(h));
+  need(SDL_SubmitGPUCommandBuffer(cmd), "submit frame");
+  if (!acquired || !swapchain) SDL_Delay(10);  // minimized
+}
+
+SDL_Surface* Renderer::capture(const World& world, const RenderOptions& options, int width, int height) {
+  SDL_GPUTextureCreateInfo info{};
+  info.type = SDL_GPU_TEXTURETYPE_2D;
+  info.format = kColorFormat;
+  info.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
+  info.width = Uint32(width);
+  info.height = Uint32(height);
+  info.layer_count_or_depth = info.num_levels = 1;
+  auto* output = need(SDL_CreateGPUTexture(device_, &info), "create capture target");
+  SDL_GPUTransferBufferCreateInfo staging{SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD, Uint32(width * height * 4), 0};
+  auto* transfer = need(SDL_CreateGPUTransferBuffer(device_, &staging), "create download buffer");
+
+  auto* cmd = need(SDL_AcquireGPUCommandBuffer(device_), "acquire command buffer");
+  renderFrame(cmd, world, options, output, capturePost_, width, height);
+  auto* copy = SDL_BeginGPUCopyPass(cmd);
+  SDL_GPUTextureRegion from{};
+  from.texture = output;
+  from.w = Uint32(width);
+  from.h = Uint32(height);
+  from.d = 1;
+  SDL_GPUTextureTransferInfo to{transfer, 0, 0, 0};
+  SDL_DownloadFromGPUTexture(copy, &from, &to);
+  SDL_EndGPUCopyPass(copy);
+  auto* fence = need(SDL_SubmitGPUCommandBufferAndAcquireFence(cmd), "submit capture");
+  need(SDL_WaitForGPUFences(device_, true, &fence, 1), "wait for capture");
+  SDL_ReleaseGPUFence(device_, fence);
+
+  auto* surface = need(SDL_CreateSurface(width, height, SDL_PIXELFORMAT_RGBA32), "create surface");
+  auto* pixels = static_cast<const uint8_t*>(need(SDL_MapGPUTransferBuffer(device_, transfer, false), "map capture"));
+  for (int y = 0; y < height; ++y)
+    std::memcpy(static_cast<uint8_t*>(surface->pixels) + y * surface->pitch, pixels + y * width * 4, size_t(width) * 4);
+  SDL_UnmapGPUTransferBuffer(device_, transfer);
+  SDL_ReleaseGPUTransferBuffer(device_, transfer);
+  SDL_ReleaseGPUTexture(device_, output);
+  return surface;
+}
+
+}  // namespace prey

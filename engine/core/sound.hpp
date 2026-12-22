@@ -1,0 +1,41 @@
+// What can be heard. The simulation says what happens and where; engine/audio
+// turns that into sound. File names in sounds/ are these names plus ".wav".
+#pragma once
+#include <array>
+
+#include "math.hpp"
+
+namespace prey {
+
+enum class Sound {
+  kShot, kReload, kHitWall, kHitFlesh, kCharge, kBolt, kBoltHit,
+  kGuardAlert, kGuardPain, kGuardDeath, kHurt, kDeath, kHeartbeat,
+  kStep, kJump, kLand, kCross, kMineThrow, kMineLand, kRipOpen, kRipClose, kBreak,
+  kRipHum, kAmbience,  // these two loop
+  kCount
+};
+constexpr int kSoundCount = int(Sound::kCount);
+constexpr std::array<const char*, kSoundCount> kSoundNames = {
+    "shot", "reload", "hit_wall", "hit_flesh", "charge", "bolt", "bolt_hit",
+    "guard_alert", "guard_pain", "guard_death", "hurt", "death", "heartbeat",
+    "step", "jump", "land", "cross", "mine_throw", "mine_land", "rip_open", "rip_close", "break",
+    "rip_hum", "ambience"};
+constexpr bool loops(Sound s) { return s == Sound::kRipHum || s == Sound::kAmbience; }
+
+struct SoundEvent {
+  Sound sound{};
+  float volume{1};
+  bool own{};  // the player's own, heard without direction or distance
+  int sector{};
+  V3 position;
+};
+
+// How a place sounds to the player.
+struct Heard {
+  bool audible{};
+  V3 toward;         // direction it seems to come from, unit length or zero
+  float distance{};  // along the way the sound takes, through portals if need be
+  bool clear{};      // false: something solid is in between
+};
+
+}  // namespace prey

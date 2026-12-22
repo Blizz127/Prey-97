@@ -1,0 +1,235 @@
+// Game simulation: player movement, portal traversal, triggers, breakable walls.
+// Has no rendering or platform dependency, so all of it is unit-testable.
+#pragma once
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "map.hpp"
+#include "sound.hpp"
+
+namespace prey {
+
+constexpr float kPlayerRadius = 0.35f;
+constexpr float kPlayerHeight = 1.8f;
+constexpr float kEyeHeight = 1.7f;
+constexpr float kStepHeight = 0.45f;   // stairs up to this high are walked up
+constexpr float kWalkable = 0.7f;      // steepest floor: about 45 degrees
+constexpr int kWallHealth = 3;
+
+// The 1997 design names these hit locations: a head hit hurts more, an arm hit
+// less. It gives no numbers, so all of the ones below are ours.
+enum class Zone { kHead, kTorso, kArm, kLeg };
+constexpr float zoneFactor(Zone z) { return z == Zone::kHead ? 2.0f : z == Zone::kTorso ? 1.0f : 0.65f; }
+constexpr float kPlayerHealth = 100;
+constexpr float kGuardHealth = 70;
+constexpr float kShotDamage = 25;
+constexpr float kBoltDamage = 12;
+constexpr int kCylinder = 6;             // documented: six shots, then it reloads by itself
+constexpr float kShotInterval = 0.4f;
+constexpr float kReloadTime = 1.8f;
+constexpr float kStride = 0.748f;        // metres per footstep, matching the leg animation
+// The document lets the heartbeat's speed tell the player's health. Beats per second.
+constexpr float heartRate(float health) { return 1.1f + 1.6f * (1 - health / kPlayerHealth); }
+
+// Walk, run, sprint and jump height are the figures in the team's 1997 design
+// document (3, 6 and 10 ft/s, 4 ft). See docs/EVIDENCE.md.
+struct Movement {
+  float walk{0.9144f}, run{1.8288f}, sprint{3.048f};
+  float jumpHeight{1.2192f};
+  float gravity{9.81f};  // not documented; ordinary Earth gravity
+};
+
+struct Input {
+  float forward{}, strafe{};  // -1..1; strafe is positive to the right
+  bool jump{}, walk{}, sprint{};  // running is the default gait
+};
+
+// The eye is the reference point: rooms switch exactly when it crosses a portal.
+struct Player {
+  int sector{};
+  V3 eye, velocity;
+  // Rotation from the player's own axes to the world. Its third column is the
+  // player's up; gravity pulls the other way. Portals rotate it, so yaw and
+  // pitch, which are relative to it, never jump. Always axis-aligned, and its
+  // up always matches the room: gravity belongs to rooms, not to the player.
+  M4 frame;
+  float yaw{}, pitch{};
+  bool grounded{}, sprinting{};
+  float health{kPlayerHealth};
+  int rounds{kCylinder};
+  float readyAt{};  // when the revolver can fire next
+  float walked{};  // distance covered on foot, drives the leg animation
+  float stepLag{};  // how far the drawn eye trails behind after a stair; fades out
+
+  V3 up() const { return direction(frame, {0, 0, 1}); }
+  V3 viewEye() const { return eye - up() * stepLag; }
+  V3 feet() const { return eye - up() * kEyeHeight; }
+  V3 forward() const { return direction(frame, forwardFrom(yaw, pitch)); }
+  V3 heading() const { return direction(frame, forwardFrom(yaw, 0)); }  // forward without pitch
+  V3 right() const { return cross(heading(), up()); }
+  Box body() const;
+};
+
+struct RayHit {
+  int sector{};
+  V3 position;
+  float distance{};
+  int wall{-1};  // destructible wall index, or -1 for anything else
+  V3 normal;     // of the surface that was hit
+  int portalsCrossed{};
+  bool self{};   // hit the player
+  int guard{-1};
+  Zone zone{Zone::kTorso};
+  M4 turned;     // rotation picked up from the portals on the way
+};
+
+// What a ray can hit besides the level.
+struct Targets {
+  bool guards{}, player{};
+  // Whose shot it is: nobody hits themselves before the first portal.
+  bool byPlayer{};
+  int byGuard{-1};
+};
+
+// The first enemy, after the document's humanoid Guard: a basic grunt that uses
+// technology. The states follow its list; Alert is our addition.
+struct Guard {
+  enum State { kStasis, kAlert, kAttack, kSeek, kPain, kDying, kDead };
+  int sector{};
+  V3 feet, velocity;
+  float yaw{};
+  float health{kGuardHealth};
+  State state{kStasis};
+  float since{};        // when the state began
+  bool grounded{};
+  float walked{};
+  float nextLook{}, nextShot{}, painFreeUntil{};
+  float charge{-1};     // 0..1 while about to shoot, else -1
+  bool sees{};
+  V3 aim;               // where the player appears to be, possibly through a portal
+  float seenAt{-100};
+  float weave{1}, nextWeave{};  // side to side, as it closes in
+  float hurtAt{-100};
+  bool alive() const { return state != kDying && state != kDead; }
+};
+
+struct Bolt {
+  int sector{}, owner{};
+  V3 position, velocity;
+  float born{};
+  int portalsCrossed{};
+};
+
+struct Impact {
+  int sector{};
+  V3 position, normal;
+  float at{};
+  bool flesh{};
+};
+
+// A free-standing portal as it is right now.
+struct Rip {
+  int sector{}, link{};
+  PortalFrame frame;
+  float half{};
+  M4 through;  // the same for both sides
+};
+
+struct Mine {
+  int sector{};
+  V3 position, velocity, facing;
+  bool armed{};
+};
+
+class World {
+ public:
+  explicit World(Map map);
+
+  void look(float mouseRight, float mouseDown);
+  void step(float dt, const Input& input);
+  // Moves the player by a world-space offset through normal collision and portals.
+  void push(V3 offset);
+  static constexpr float kEndless = 1e30f;
+  RayHit trace(int sector, V3 origin, V3 dir, float range = kEndless, Targets targets = {}) const;
+  // One shot along the view, if the player is able to shoot at all.
+  RayHit fire();
+  // The trigger: fire() limited by the revolver's six rounds and rate of fire.
+  void pullTrigger();
+  // Starts the level over, after a death.
+  void restart();
+  bool playerDead() const { return player.health <= 0; }
+  bool reloading() const { return player.rounds == 0; }
+  void hurtPlayer(float amount, V3 push, bool viaPortal);
+  void hurtGuard(int guard, float amount, V3 from);
+  Box guardBody(const Guard& g) const;
+  M4 guardPlace(const Guard& g) const;  // standing space at the feet to the world
+
+  Map map;
+  Player player;
+  Movement movement;
+  // Throws a portal mine. Where two have landed, a linked pair of rips opens.
+  // A third mine closes the pair and starts a new one.
+  void throwMine();
+
+  std::vector<Rip> rips;    // those of the map, then the mines' pair if open
+  std::vector<Mine> mines;  // at most two
+  std::vector<Guard> guards;
+  std::vector<Bolt> bolts;
+  std::vector<Impact> impacts;
+  // For the crosshair and screen: when the last shot landed, and when it hurt.
+  float hitTime{-100}, hurtTime{-100}, diedTime{-100};
+  bool lastHitHead{}, lastHurtViaPortal{};
+  std::vector<int> wallHealth;
+  std::vector<bool> triggerFired;
+  Heard hear(int sector, V3 position) const;
+  std::vector<SoundEvent> sounds;  // like events: the host drains it
+  float heart{};                   // position in the current heartbeat, 0..1
+  std::vector<std::string> events;  // appended to; the host drains it
+  float time{};
+  int portalCrossings{};
+
+ private:
+  void emit(Sound s, int sector, V3 position, float volume = 1);
+  void emitOwn(Sound s, float volume = 1);
+  bool clearLine(int sector, V3 a, V3 b) const;
+  Heard hearFrom(int earSector, V3 ear, int sector, V3 position, int portals) const;
+  void addImpact(const RayHit& hit);
+  void updateGuard(int index, float dt);
+  bool findPlayer(const Guard& g, V3& seenAs) const;
+  bool hears(const Guard& g) const;
+  void setState(Guard& g, Guard::State s);
+  void moveGuard(int index, V3 wish, float dt);
+  bool slideGuard(int index, int axis, float delta);
+  void updateBolts(float dt);
+  void soundAlarm(int sector);
+  float random();
+  void updateRips();
+  void moveMine(Mine& mine, float dt);
+  bool settle(Mine& mine, V3 floor) const;
+  bool roomFor(const Player& p, float tolerance) const;
+  void crossRips(V3 oldEye, const std::vector<Rip>& before);
+  bool enterRip(const Rip& rip);
+  enum class Move { kFree, kBlocked, kCrossed };
+
+  void substep(float dt, const Input& input);
+  // With mayCross false the player stays put, half way, instead of changing room.
+  Move moveAxis(int axis, float delta, bool mayCross = true);
+  bool stepUp(int axis, int vertical, float delta, V3 velocity);
+  void stepDown(int vertical);
+  Hit sweepSolids(V3 motion, const Portal* doorway) const;
+  void stopAtFarSide(int axis, float delta);
+  void block(int axis, float delta);
+  void hitSurface(int axis, float delta, V3 normal);
+  void enter(const Portal& p);
+  bool fits(const Portal& p) const;
+  const Portal* occupiedPortal() const;
+
+  float minesOpened_{};
+  std::vector<Solid> wallSolids_;
+  std::vector<Box> guardBoxes_;  // living guards, as the player bumps into them
+  std::vector<int> guardSectors_;
+  uint32_t seed_{1};
+};
+
+}  // namespace prey

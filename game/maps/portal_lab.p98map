@@ -1,0 +1,17 @@
+# [reconstructed] Portal test map, not a documented 1997-98 scene.
+# hall_loop_* face each other, so looking down the hall recurses.
+# turn_* joins two walls at right angles, so walking through turns the player.
+version 1
+sector hall blue 0 0 0 12 6 4
+sector vault alien 20 0 0 28 8 5
+portal hall_loop_east hall hall 12 3 1 0 1 0 0 0 1 0 2
+portal hall_loop_west hall hall 0 3 1 0 -1 0 0 0 1 0 2
+portal turn_hall hall vault 6 6 1.5 -1 0 0 0 0 1 0 3
+portal turn_vault vault hall 20 4 1.5 0 -1 0 0 0 1 0 3
+mirror_floor vault 20 0 0 28 8 0.4
+light hall 3 3 3.2 0.7 0.8 1 7
+light hall 9 3 3.2 0.3 0.5 1 7
+light vault 24 4 4 1 0.3 0.1 8
+spawn hall 4 3 1.7 0
+creature vault 24.5 4 0 1.5
+destructible_wall hall crate 8 0.5 0 9 1.5 1

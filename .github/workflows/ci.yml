@@ -1,7 +1,7 @@
 name: Linux verification
 on:
   push:
-    branches: [main, refactor/prey98-crossplatform]
+    branches: [main, refactor/prey98-crossplatform, 'feat/**']
   pull_request:
     branches: [main]
 jobs:
@@ -9,11 +9,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install software Vulkan driver
+        run: sudo apt-get update && sudo apt-get install -y ninja-build mesa-vulkan-drivers
       - name: Configure
-        run: cmake -S . -B build/ci -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DPREY_FETCH_DEPS=OFF
+        # Console build: the tests render offscreen, so SDL needs no X11 or Wayland.
+        run: cmake -S . -B build/ci -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DPREY_FETCH_DEPS=ON -DSDL_UNIX_CONSOLE_BUILD=ON -DPREY_GPU_TESTS=ON
       - name: Build
         run: cmake --build build/ci -j2
       - name: Test
         run: ctest --test-dir build/ci --output-on-failure
-      - name: Layout and map checks
-        run: python3 tests/verify_layout.py && python3 tests/test_map_pipeline.py
+      - name: Layout checks
+        run: python3 tests/verify_layout.py

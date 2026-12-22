@@ -1,5 +1,51 @@
 # Prey 1997-98 Restoration
 
-Clean-room, cross-platform native reimplementation targeting Windows 11 D3D12, Linux/Bazzite Vulkan, and macOS Metal. Default runtime mode is `gpu98`. The protected prototype is never copied into Git. Use `--mode=soft95 --asset-root=/path/to/assets/1995_original` for the compatibility loader.
+Clean-room, native reimplementation. The protected prototype is never copied into Git.
 
-Research source notes are retained in the originating archive's `outputs/` directory and summarized in `docs/`.
+- `prey_gpu98` is the 1998-style runtime: brush levels with ramps and stairs, seamless recursive portals on walls, floors and ceilings, per-room gravity, mirror floors, light maps with bounced light, fog and 16-bit dithered output. Textures and the creature are original procedural stand-ins, not recovered assets.
+- `prey_soft95` is the compatibility loader for the 1995 prototype: `prey_soft95 --asset-root=/path/to/assets/1995_original --output=frame.ppm`.
+
+## Build and run
+
+Needs CMake 3.24, Ninja, a C++20 compiler and SDL3 3.2 or newer. Add `-DPREY_FETCH_DEPS=ON` to download and build SDL3 instead.
+
+    cmake --preset linux-clang
+    cmake --build --preset linux-clang
+    ./build/linux-clang/prey_gpu98                      # E3 Green Room
+    ./build/linux-clang/prey_gpu98 --scene=portal_lab   # recursion and turning portals
+    ./build/linux-clang/prey_gpu98 --scene=gravity_lab  # rooms with different gravity
+    ./build/linux-clang/prey_gpu98 --scene=service_deck # built from a TrenchBroom map
+    ./build/linux-clang/prey_gpu98 --scene=rip_lab      # drifting and spinning portals
+    ./build/linux-clang/prey_gpu98 --scene=combat_lab   # three guards who shoot back
+    ./build/linux-clang/prey_gpu98 --help
+
+WASD runs, Shift sprints (you cannot fire), Alt walks, the mouse looks, Space jumps, left mouse fires (and restarts after a death), right mouse throws portal mines (two make a pair), F1 toggles dithering, Esc quits.
+
+## Sound
+
+The game has simple built-in sounds. For better ones, make them with your own ElevenLabs account. Python is all it needs:
+
+    python3 tools/generate_sounds.py --list    # see the prompts, make nothing
+    python3 tools/generate_sounds.py           # asks for the API key without showing it
+
+The files go to `sounds/`, and the game uses any it finds there. Edit a prompt in `tools/sounds.json` and run it again to remake just that sound. You can also put your own `NAME.wav` there.
+
+`sounds/` is ignored by Git on purpose. The ElevenLabs terms allow the sounds inside a game but not as loose files, and this repository is public.
+
+## Test
+
+    ctest --test-dir build/linux-clang --output-on-failure
+
+Configure with `-DPREY_GPU_TESTS=ON` to also render frames and check them; a software Vulkan driver is enough. Set `PREY_GPU_DEBUG=1` for the GPU validation layers and `PREY_ASSET_ROOT` to check the loaders against the original 1995 files.
+
+After editing a shader, run `tools/compile_shaders.py`.
+
+## Platform status
+
+| Platform | State |
+|---|---|
+| Linux, Vulkan | Tested on a software driver (llvmpipe). Not yet run on a real GPU |
+| Windows | Should run through Vulkan, untested. No D3D12: DXIL shaders are not built yet |
+| macOS, Metal | Shaders are translated but have never been compiled or run |
+
+What is known about the original, and how closely we follow it: [docs/EVIDENCE.md](docs/EVIDENCE.md). Making levels: [tools/trenchbroom/README.md](tools/trenchbroom/README.md). Map format: [docs/P98MAP.md](docs/P98MAP.md). Research notes stay in the originating archive's `outputs/` directory and are summarized in `docs/`.
