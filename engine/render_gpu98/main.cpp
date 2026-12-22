@@ -8,6 +8,7 @@
 #include <string>
 
 #include "../core/world.hpp"
+#include "../render_soft95/prototype_adapter.hpp"
 #ifdef PREY_HAS_SDL3
 #include <SDL3/SDL_main.h>
 
@@ -21,6 +22,7 @@ const char* kUsage = R"(usage: prey_gpu98 [options]
   --scene=NAME        map from game/maps (e3_97, ch01_earth_opening, portal_lab,
                       gravity_lab, service_deck, rip_lab, combat_lab)
   --map=FILE          load a .p98map file directly
+  --prototype95-root=DIR  load real [1995-verified] DEMO4.BSP and MACT.WAD
   --check             validate the map and exit; needs no GPU
   --portal-depth=N    portal and mirror recursion limit, 0-8 (default 3)
   --light-bounces=N   bounced light passes, 0-8 (default 3)
@@ -43,7 +45,7 @@ controls: WASD run, shift sprint (no firing), alt walk, mouse look, space jump,
 )";
 
 struct Options {
-  std::string scene{"e3_97"}, map, capture, pose, push, mines, sounds;
+  std::string scene{"e3_97"}, map, prototypeRoot, capture, pose, push, mines, sounds;
   bool check{}, dither{true}, hud{};
   int portalDepth{3}, bounces{3}, internalHeight{0}, width{1280}, height{720}, volume{70};
   float walk{}, wait{};
@@ -68,6 +70,7 @@ Options parseArgs(int argc, char** argv) {
     }
     if (a == "--scene") o.scene = value;
     else if (a == "--map") o.map = value;
+    else if (a == "--prototype95-root") o.prototypeRoot = value;
     else if (a == "--check") o.check = true;
     else if (a == "--sounds") o.sounds = value;
     else if (a == "--volume") o.volume = integer(value, 0, 100, "--volume");
@@ -237,7 +240,8 @@ int main(int argc, char** argv) {
   try {
     Options o = parseArgs(argc, argv);
     std::string path = o.map.empty() ? scenePath(o.scene, argv[0]) : o.map;
-    prey::World world(prey::loadMap(path));
+    prey::Map loaded = o.prototypeRoot.empty() ? prey::loadMap(path) : prey::loadPrototypeMap(o.prototypeRoot);
+    prey::World world(std::move(loaded));
     const prey::Map& m = world.map;
     std::cout << "map " << path << ": " << m.sectors.size() << " sectors, " << m.portals.size() << " portals, "
               << m.mirrors.size() << " mirrors, " << m.lights.size() << " lights, " << m.walls.size() << " walls, "

@@ -67,6 +67,8 @@ struct RipSpawn {
   float period{};     // seconds for a full round trip
   float spin{};       // radians per second about the room's up
 };
+struct PrototypeVertex { V3 position, uvLayer, color; };
+
 struct Map {
   std::vector<RipSpawn> rips;
   std::vector<GuardSpawn> guards;
@@ -78,6 +80,8 @@ struct Map {
   std::vector<DestructibleWall> walls;
   std::vector<Brush> brushes;
   std::vector<CreatureSpawn> creatures;
+  std::vector<PrototypeVertex> prototypeVertices;
+  bool prototypeOnly{};
   int spawnSector{-1};
   V3 spawnEye;
   float spawnYaw{};
