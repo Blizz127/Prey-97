@@ -117,11 +117,12 @@ RayHit World::fire() {
     lastHitHead = false;
     events.push_back("shot yourself");
     hurtPlayer(kShotDamage, along * kKick, true);
+    if (!playerDead()) cues.push_back(Cue::kShotSelf);
   } else if (hit.guard >= 0) {
     hitTime = time;
     lastHitHead = hit.zone == Zone::kHead;
     events.push_back(std::string("guard hit: ") + zoneName(hit.zone));
-    hurtGuard(hit.guard, kShotDamage * zoneFactor(hit.zone), hit.position - along * 4);
+    hurtGuard(hit.guard, kShotDamage * zoneFactor(hit.zone), hit.position - along * 4, lastHitHead ? Blow::kHead : Blow::kShot);
   } else if (hit.wall >= 0) {
     hitWall(hit.wall, 1, hit.position, along);
   }
@@ -146,7 +147,11 @@ void World::pullTrigger() {
   if (player.sprinting || playerDead() || time < player.readyAt) return;
   if (player.weapon == Player::kWrench) return swing();
   if (player.weapon == Player::kBlaster) {
-    if (player.battery < kPulseCost) return;
+    if (player.battery < kPulseCost) {
+      if (time - lastFlat_ > 30) cues.push_back(Cue::kFlat);
+      lastFlat_ = time;
+      return;
+    }
     player.battery -= kPulseCost;
     player.readyAt = time + kPulseInterval;
     shotTime = time;
@@ -185,7 +190,7 @@ void World::hurtPlayer(float amount, V3 push, bool viaPortal) {
   emitOwn(playerDead() ? Sound::kDeath : Sound::kHurt);
 }
 
-void World::hurtGuard(int index, float amount, V3 from) {
+void World::hurtGuard(int index, float amount, V3 from, Blow how) {
   Guard& g = guards[size_t(index)];
   if (!g.alive()) return;
   g.health -= amount;
@@ -194,7 +199,9 @@ void World::hurtGuard(int index, float amount, V3 from) {
     setState(g, Guard::kDying);
     events.push_back(g.beast ? "beast killed" : "guard killed");
     bool last = std::none_of(guards.begin(), guards.end(), [](const Guard& o) { return o.alive(); });
-    cues.push_back(last && !tellsStory() ? Cue::kClear : g.beast ? Cue::kKillBeast : Cue::kKill);
+    cues.push_back(last && !tellsStory() ? Cue::kClear : time - lastKill_ < 2.5f ? Cue::kStreak : how == Blow::kBlast ? Cue::kBlownUp
+                   : how == Blow::kUpClose ? Cue::kUpClose : g.beast ? Cue::kKillBeast : how == Blow::kHead ? Cue::kHeadshot : Cue::kKill);
+    lastKill_ = time;
     V3 up = map.sectors[size_t(g.sector)].up;
     emit(g.beast ? Sound::kBeastDeath : Sound::kGuardDeath, g.sector, g.feet + up * kChest);
     if (g.group >= 0 && std::none_of(guards.begin(), guards.end(), [&](const Guard& o) { return o.group == g.group && o.alive(); })) happenLater("dead " + map.groups[size_t(g.group)].name);
@@ -700,7 +707,7 @@ void World::blastRoom(int sector, V3 at, float reach, float radius, float damage
     if (s <= 0 || !clearLine(sector, at, chest)) continue;
     bleed(sector, chest, normalize(to));
     g.velocity = g.velocity + normalize(normalize(to) + up * 0.5f) * (6 * s);
-    hurtGuard(int(i), damage * s, at);
+    hurtGuard(int(i), damage * s, at, Blow::kBlast);
   }
   for (auto [i, s] : broken) {
     const Box& b = map.walls[size_t(i)].box;
@@ -869,7 +876,7 @@ void World::use() {
     }
     switchUsed[size_t(found)] = true;
     events.push_back("used " + w.name);
-    emitOwn(Sound::kSwitch, 0.8f);
+    if (!w.quiet) emitOwn(Sound::kSwitch, 0.8f);
     happen(w.name);
     return;
   }
@@ -880,6 +887,7 @@ void World::use() {
     if (door.key.empty() || !carries(door.key)) {
       say(door.key.empty() ? "It is locked." : "Locked. You need the " + plain(door.key) + ".");
       emit(Sound::kLocked, h.sector, h.position, 0.7f);
+      cues.push_back(Cue::kLocked);
       return;
     }
     d.locked = false;
@@ -898,6 +906,8 @@ void World::keepUsing(float dt) {
     float give = std::min({kStationRate * dt, stationCharge[i], kPlayerHealth - player.health});
     int before = int(player.health / 5);
     player.health += give;
+    if (time - lastHeal_ > 20) cues.push_back(Cue::kHeal);
+    lastHeal_ = time;
     stationCharge[i] -= give;
     if (int(player.health / 5) != before) emitOwn(Sound::kHeal, 0.5f);
     if (stationCharge[i] <= 0) events.push_back("station empty");
@@ -917,6 +927,17 @@ void World::take(int index) {
   // Unless somebody has something better to say about it.
   if (std::none_of(map.scripts.begin(), map.scripts.end(), [&](const Script& s) { return s.event == t.name && s.action == "speak"; })) say("You have the " + plain(t.name) + ".");
   happen(t.name);
+}
+
+// Nothing done for a while, and nobody about.
+void World::watchIdle(float dt, const Player& before) {
+  bool busy = inScene() || playerDead() || length(player.eye - before.eye) > 0.002f || player.yaw != lookedAt_.x || player.pitch != lookedAt_.y || time - shotTime < 1 || time - messageAt < messageFor ||
+              std::any_of(guards.begin(), guards.end(), [](const Guard& g) { return g.alive() && g.state != Guard::kStasis; });
+  lookedAt_ = {player.yaw, player.pitch, 0};
+  still_ = busy ? 0 : still_ + dt;
+  if (still_ < 40) return;
+  still_ = -30;
+  cues.push_back(Cue::kIdle);
 }
 
 // --- things that the map ties together ---
@@ -1018,6 +1039,9 @@ void World::happen(const std::string& event) {
     } else if (s.action == "blast") pending_.push_back({s.sector, s.position, s.number});
     else if (s.action == "text") say(s.b);
     else if (s.action == "speak") speak(s);
+    else if (s.action == "aside") {  // never talks over anything that matters
+      if (!inScene() && !playerDead() && time - messageAt > messageFor) speak(s);
+    }
     else if (s.action == "after") timers_.push_back({time + s.number, s.a});
     else if (s.action == "leave" && leaveFor.empty()) {
       leaveFor = s.a;
@@ -1108,7 +1132,7 @@ void World::swing() {
       bleed(hit.sector, hit.position, along);
       Guard& g = guards[size_t(hit.guard)];
       g.velocity = g.velocity + along * 2.5f;
-      hurtGuard(hit.guard, damage * zoneFactor(hit.zone), player.eye);
+      hurtGuard(hit.guard, damage * zoneFactor(hit.zone), player.eye, Blow::kUpClose);
       return;
     }
     if (length(off) == 0 && length(hit.normal) > 0.5f) {

@@ -576,9 +576,11 @@ void World::step(float dt, const Input& input) {
   dt = std::clamp(dt, 0.0f, 0.1f);  // a long stall must not become one huge move
   if (map.exact95) return step95(dt, input);
   if (inScene() && (input.forward != 0 || input.strafe != 0 || input.jump || input.rise != 0)) return step(dt, {});
+  const Player before = player;
   int n = std::max(1, int(std::ceil(dt / kMaxStep)));
   for (int i = 0; i < n; ++i) substep(dt / float(n), input);
   updateChunks(dt);
+  watchIdle(dt, before);
 }
 
 RayHit World::trace(int sector, V3 origin, V3 dir, float range, Targets targets) const {

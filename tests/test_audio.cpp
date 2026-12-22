@@ -142,6 +142,19 @@ int main() {
     }
     CHECK(said > 20 && said < 70 && !repeated);
     CHECK(Narrator{}.next({Cue::kStart}, 1, false) == -1);
+    // Rare moments are always worth a word if nobody is talking; without one of their own, a
+    // special kill is still a kill. The story hushes whatever was about to be said.
+    Narrator r({Cue::kKill, Cue::kShotSelf});
+    CHECK(r.next({Cue::kShotSelf}, .5f, false) == -1 && r.next({}, .5f, false) == 1);
+    for (int i = 0; i < 10; ++i) r.next({}, 1, false);
+    CHECK(r.next({Cue::kStreak}, .1f, false) == -1 && r.next({}, .5f, false) == 0);
+    for (int i = 0; i < 10; ++i) r.next({}, 1, false);
+    r.next({Cue::kShotSelf}, .1f, false);
+    r.hush();
+    CHECK(r.next({}, .5f, false) == -1);
+    std::istringstream captions("# of 1998\nTBx01 Two words.\r\n\nTBy01\n");
+    auto words = parseCaptions(captions);
+    CHECK(words.size() == 1 && words.at("TBx01") == "Two words.");
 
     Mixer m(SoundBank{});
     std::vector<float> out(2000);

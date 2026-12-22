@@ -552,10 +552,11 @@ Map parseMap(std::istream& in, const std::string& source, const Base95& base95) 
       w.name = r.word("switch name");
       w.box = r.box("switch");
       while (r.more()) {
-        std::string word = r.word("needs or again");
+        std::string word = r.word("needs, again or quiet");
         if (word == "needs") w.needs = r.word("item");
         else if (word == "again") w.again = true;
-        else r.fail("a switch can have 'needs ITEM' and 'again'");
+        else if (word == "quiet") w.quiet = true;
+        else r.fail("a switch can have 'needs ITEM', 'again' and 'quiet'");
       }
       map.switches.push_back(w);
     } else if (kind == "health") {
@@ -636,7 +637,7 @@ Map parseMap(std::istream& in, const std::string& source, const Base95& base95) 
         s.sector = sector();
         s.position = r.vec("blast middle");
         s.number = r.number("blast radius");
-      } else if (s.action == "speak") {
+      } else if (s.action == "speak" || s.action == "aside") {
         s.a = r.word("line's name");
         s.who = r.word("who speaks");
         s.b = r.rest();

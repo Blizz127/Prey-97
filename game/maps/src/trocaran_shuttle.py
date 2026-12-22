@@ -353,16 +353,18 @@ say('trigger upper_in upper 703 0 0 706 7 3')
 say('trigger halfway upper 711.5 0 0 714.5 7 3')
 say('trigger at_bridge upper 727 0 0 732 7 3')
 say('trigger bridge_in bridge 802.8 4 0 806 10 3')
+say('switch electric use_map 303.2 7.86 1.2 304.2 7.98 2 again quiet')
+say('switch bridge use_bridge 814.9 1.8 .9 815.3 12.2 1.7 again quiet')
 say("""on start camera loading 4.6 10.6 5.6 1.1 at talon 9.7 4.5 1.5 at talon
 on start after .8 inside
 on inside speak ship_start talon rec=TBSameShit01 The ramp's shut. Only way now is through the ship.
 on dead load_pack bring load_beast
-on dead load_beast unless load_panel speak ship_panel talon That panel has to work the door.
+on dead load_beast unless load_panel speak ship_panel talon That panel has to work the door. Please don't need a card.
 on load_panel open load_door
 on load_panel speak ship_open talon There we go.
 on hall_in bring hall_beasts
-on dead hall_guards speak ship_doors talon Two doors, one after the other. I don't like it.
-on behind_grating speak ship_pipes talon Pipes and cables. I guess even these things need a mechanic.
+on dead hall_guards speak ship_doors talon Two doors, one after the other. Paranoid, aren't they?
+on behind_grating speak ship_pipes talon Pipes and cables. Light years from home, and somebody still used duct tape.
 on energy_gun speak ship_plan talon Full charge. And a floor plan. Two doors, a window, and cells behind it.
 on door_panel open first_door
 on door_panel speak ship_first talon First door's open.
@@ -377,8 +379,10 @@ on broken port1 port_gone""".replace('on broken port0 port_gone\non broken port1
 on broken port{i} open shield
 on broken port{i} speak ship_air talon Air's clearing. And that shutter let go. Whatever's behind it holds the door.""" for i in range(2))))
 say("""on broken override open second_door
-on broken override speak ship_second talon Second door. And now they know I'm here.
+on broken override speak ship_second talon Second door. And now the whole ship knows I'm here. Hi, everybody.
 on cells_in bring alarm
+on use_map unless map_screen aside ship_map talon You are here. Yeah. Thanks.
+on use_bridge unless seal aside ship_wheel talon No wheel. No pedals. No cup holder.
 on dead alarm unless by_mary speak ship_people talon There are people in here.
 on by_mary stand cells 518.4 4.1 0 65
 on by_mary camera cells 6.2 518.95 4.9 1.55 at mary 519.25 5.7 1.5 at mary
@@ -415,7 +419,7 @@ on bridge_in camera bridge 4.6 803.0 1.4 3.4 813.0 7.4 1.8 805.6 1.6 2.9 815.0 7
 on bridge_in speak ship_shut talon This is it. That panel by the door has to shut it.
 on seal shut bridge_door
 on seal lock bridge_door
-on seal speak ship_steer talon That'll hold them. Okay. How do you drive this thing?
+on seal speak ship_steer talon That'll hold them. Okay. Where's the clutch on this thing?
 on seal after 8 noise
 on noise speak ship_noise talon Something's at the door.
 on noise after 3 burst

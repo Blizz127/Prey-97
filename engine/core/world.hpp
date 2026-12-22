@@ -274,7 +274,8 @@ class World {
   bool playerDead() const { return player.health <= 0; }
   bool reloading() const { return player.weapon == Player::kRevolver && player.rounds == 0; }
   void hurtPlayer(float amount, V3 push, bool viaPortal);
-  void hurtGuard(int guard, float amount, V3 from);
+  enum class Blow { kShot, kHead, kUpClose, kBlast };
+  void hurtGuard(int guard, float amount, V3 from, Blow how = Blow::kShot);
   Box guardBody(const Guard& g) const;
   M4 guardPlace(const Guard& g) const;  // standing space at the feet to the world
 
@@ -411,6 +412,10 @@ class World {
   std::vector<std::string> past_;  // events so far
   std::vector<std::pair<float, std::string>> timers_;
   bool started_{};
+  // Only for remarks, so not saved.
+  float lastKill_{-100}, lastHeal_{-100}, lastFlat_{-100}, still_{};
+  V3 lookedAt_;
+  void watchIdle(float dt, const Player& before);
   void swing();
   float updateBeast(int index, float dt, float distance, float facing);
   void happenLater(const std::string& event);

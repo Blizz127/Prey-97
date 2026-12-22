@@ -37,7 +37,7 @@ dark_wood - 1.2 .8 1 wood .46 .25 .14
 beam - 1.5 .6 1 wood .38 .25 .14
 white_trim - 1 1 1 plaster .85 .83 .78
 shelf - 1 1 1 metal .42 .43 .46
-counter - .8 .8 1 rock .46 .46 .36
+counter - .8 .8 1 plaster .40 .40 .32
 glass - 0 0 1 plaster .10 .15 .18
 frame - 1 .5 1 metal .40 .41 .44
 sign_gas detail_ear_lettersign2.tga 0 0 1.1 plaster .85 .30 .25
@@ -270,7 +270,12 @@ for x, y, yaw, pack in ((44.0, 25.0, 180, 'pumps'), (30.0, 33.0, -90, 'pumps'), 
 say(f'trigger near_pumps {R} {f(22.5, 14, 0, 31, 30, 3)}')
 say(f'trigger in_shop {R} {f(26.3, 35.4, 0, 30.5, 43.6, 3)}')
 say(f'trigger in_park {R} {f(53.2, 24, 0, 60, 44, 3)}')
+for name, box_ in (('use_pump0', (32.52, 27.12, .2, 33.28, 27.78, 1.75)), ('use_pump1', (34.62, 27.12, .2, 35.38, 27.78, 1.75)), ('use_pump2', (36.72, 27.12, .2, 37.48, 27.78, 1.75)),
+                   ('use_cooler', (30.4, 43.05, .12, 34.28, 43.75, 2.32)), ('use_till', (27.5, 39.6, 1.12, 27.95, 40.0, 1.42))):
+    say(f'switch {R} {name} {f(*box_)} again quiet')
 say(f'lock shop_door')
+for i in range(3):
+    say(f"on use_pump{i} unless pump{i} aside gas_pump talon A dollar nine a gallon. And they call the other guys invaders.")
 say("""on start camera road 5.3 27.0 13.2 2.4 17.5 19.8 1.2 25.6 13.6 2.2 18.6 19.6 1.3
 on start after 5 look_up
 on look_up camera road 5.4 20.4 16.9 1.35 at shuttle
@@ -279,8 +284,11 @@ on look_up speak gas_start talon East. They're taking her east. And there goes t
 on look_up after 5.3 gone_east
 on gone_east gone shuttle
 on near_pumps bring pumps
-on dead pumps unless truck_keys speak gas_front talon Rico should be in there. Front's locked. I'll try the workshop.
-on in_shop camera road 4.4 28.9 38.3 2.0 26.9 40.2 .4 28.1 39.0 1.6 26.9 40.2 .4
+on use_cooler aside gas_cooler talon Warm. End of the world, and the beer's warm.
+on use_till unless till aside gas_till talon Eleven bucks and a button. I'll owe you, Rico.
+on broken price_sign aside gas_sign talon Prices are coming down.
+on dead pumps unless truck_keys speak gas_front talon Rico should be in there. Front's locked. Closed for invasion, I guess. I'll try the workshop.
+on in_shop camera road 4.4 26.75 42.9 1.9 26.95 40.3 .2 26.8 42.2 1.5 26.95 40.2 .25
 on in_shop after .8 rico
 on rico speak gas_rico talon rec=TBAvenge01 Rico. I'm sorry, man. They're going to pay for this.
 on truck_keys speak gas_keys talon Rico's keys. His truck is over at the trailer park.

@@ -140,6 +140,7 @@ struct Switch {
   Box box;
   std::string needs;   // an item
   bool again{};        // works more than once
+  bool quiet{};        // does not click: something to look at, or to make a remark about
 };
 // Heals whoever uses it until it is empty.
 struct HealthStation {

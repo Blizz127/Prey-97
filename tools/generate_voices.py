@@ -51,7 +51,7 @@ def story(maps, voices):
     found = {}
     for level in sorted(maps.glob('*.p98map')):
         for text in level.read_text(encoding='utf-8').splitlines():
-            m = re.match(r'on .+? speak (\w+) (\w+) (?:rec=\w+ )?(.+)$', text)
+            m = re.match(r'on .+? (?:speak|aside) (\w+) (\w+) (?:rec=\w+ )?(.+)$', text)
             if not m or m[2] not in voices:
                 continue
             name, line = 'line_' + m[1], [m[2], m[3]]

@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <map>
 #include <sstream>
 
 #include "../engine/core/world.hpp"
@@ -904,6 +905,11 @@ struct Walk : World {
     if (leaveFor.empty()) std::cerr << "  stuck at " << player.eye.x << " " << player.eye.y << " on the way to " << x << " " << y << "\n";
     return !leaveFor.empty();
   }
+  Person& who(const std::string& name) {
+    for (size_t i = 0; i < people.size(); ++i)
+      if (map.people[i].name == name) return people[i];
+    throw std::runtime_error("nobody is called " + name);
+  }
   // Straight ahead until the player is in that room.
   bool into(const char* room, float degrees) {
     face(degrees);
@@ -952,18 +958,30 @@ static void testHouse() {
   CHECK(w.alive() == 2 && w.player.feet().z < 0.1f);
   w.go(9);
   CHECK(saw(w, "bitten"));
-  CHECK(w.people.size() == 2 && w.people[0].state == Person::kFallen && w.people[1].state == Person::kWaits);
-  w.killAll();
-  w.go(1.5f);
-  CHECK(w.people[1].state == Person::kRuns);
-  w.go(2.5f);
-  CHECK(w.people[1].state == Person::kTaken);
-  const std::string saved = w.save();
+  CHECK(w.who("old_man").state == Person::kFallen && w.who("elder").state == Person::kGone && w.who("mary").state == Person::kWaits);
+  // Mary runs out and is taken, in full view of the camera, where nothing can happen to the player.
+  for (size_t i = 0; i < w.guards.size(); ++i)
+    if (w.guards[i].alive()) w.hurtGuard(int(i), 1000, w.player.eye);
+  std::string saved;
+  bool ran = false;
+  for (int i = 0; i < 60 * 12 && w.who("mary").state != Person::kTaken; ++i) {
+    w.step(1 / 60.f, {1, 0, false});
+    if (w.who("mary").state == Person::kRuns) {
+      ran = true;
+      const V3 stood = w.player.eye;
+      const float health = w.player.health;
+      w.step(1 / 60.f, {1, 0, false});
+      w.hurtPlayer(50, {}, false);
+      CHECK(w.inScene() && length(w.player.eye - stood) < .05f && w.player.health == health);
+    }
+  }
+  CHECK(ran && w.who("mary").state == Person::kTaken);
+  saved = w.save();
   w.go(9);
-  CHECK(w.people[1].state == Person::kGone && w.message.find("bus") != std::string::npos);
+  CHECK(w.who("mary").state == Person::kGone && w.message.find("bus") != std::string::npos);
   World again(w.map);
   again.load(saved);
-  CHECK(again.people[1].state == Person::kTaken && again.save() == saved);
+  CHECK(again.people.size() == w.people.size() && std::any_of(again.people.begin(), again.people.end(), [](const Person& p) { return p.state == Person::kTaken; }) && again.save() == saved);
   // The bus needs its keys, which are down in the pit; one can climb out again.
   CHECK(w.to(31, 9.5f) && w.to(38.5f, 11.07f) && w.to(42, 11.07f) && w.to(43.3f, 12.65f) && w.to(43.8f, 14.6f) && w.carries("crowbar") && w.player.crowbar);
   CHECK(w.to(43.3f, 12.65f) && w.to(48.9f, 12.75f) && w.player.feet().z < -1.5f && w.carries("bus_keys") && w.alive() == 2);
@@ -1066,7 +1084,7 @@ static void testShuttle() {
   w.happen("swarm_in");
   w.hurtPlayer(500, {}, false);
   CHECK(!w.playerDead() && w.dark() == 0);
-  wait(3);
+  wait(12);
   CHECK(w.dark() == 1 && w.message.find("prisoner") != std::string::npos);
   w.hurtPlayer(500, {}, false);
   CHECK(!w.playerDead());
@@ -1129,7 +1147,54 @@ static void testMissileBase() {
   CHECK(c.alive() == 2);
   CHECK(c.to(24.0f, 21) && c.to(23, 31.5f) && c.to(23, 36));
   c.killAll();
-  CHECK(c.to(23, 40.5f) && c.player.feet().z > 2.3f && c.to(23, 43) && c.message.find("Chapter 1") != std::string::npos);
+  CHECK(c.to(23, 40.5f) && c.player.feet().z > 2.3f && c.to(23, 43));
+  c.go(1);
+  CHECK(c.leaveFor == "trocaran_shuttle" && std::any_of(c.events.begin(), c.events.end(), [](const std::string& e) { return e.find("Chapter 1") != std::string::npos; }));
+}
+
+// What is said, and when nobody would want to hear it.
+static void testLines() {
+  auto world = [](const std::string& text) {
+    std::istringstream in("version 1\nsector room slate 0 0 0 10 10 3\nspawn room 2 2 1.7 0\n" + text);
+    return World(parseMap(in, "t"));
+  };
+  auto wait = [](World& w, float s) { for (int i = 0; i < int(s * 60); ++i) w.step(1 / 60.f, {}); };
+  World w = world("person room mary 5 5 0 0 mary\non one speak a talon Words.\non one after 1 two\non two unless one speak b talon Never.\non joke aside c talon Ha.\n"
+                  "on film camera room 2 8 8 2 at mary\non film after 1.8 more\non more camera room 2 8 8 2 5 5 1\non film glide mary 8 5 0 1\n");
+  wait(w, 1);
+  w.happen("one");
+  CHECK(w.message == "Words." && w.spoken.size() == 1 && w.spoken[0].line == "a" && w.tellsStory());
+  w.happen("joke");  // somebody is talking
+  CHECK(w.spoken.size() == 1);
+  wait(w, 6);
+  CHECK(w.spoken.size() == 1);  // "two" came after "one"
+  w.happen("joke");
+  CHECK(w.spoken.size() == 2 && w.message == "Ha.");
+  // A scene can be skipped, all of it, and leaves everything as if it had been watched.
+  w.happen("film");
+  CHECK(w.inScene());
+  w.skipScene();
+  CHECK(!w.inScene() && length(w.people[0].feet - V3{8, 5, 0}) < .01f);
+  // Doing nothing gets a remark, but not all the time.
+  w.cues.clear();
+  wait(w, 30);
+  CHECK(w.cues.empty());
+  wait(w, 30);
+  CHECK(w.cues.size() == 1 && w.cues[0] == Cue::kIdle);
+  // Each line is said by one person, in the same words everywhere.
+  std::map<std::string, std::string> all;
+  for (const char* level : {"talon_house", "gas_station", "missile_base", "canyon", "trocaran_shuttle"})
+    for (const Script& s : loadMap(maps + "/" + level + ".p98map").scripts)
+      if (s.action == "speak" || s.action == "aside") CHECK(all.emplace(s.a, s.who + s.b).first->second == s.who + s.b);
+  CHECK(all.size() > 60);
+  // The house has things to try.
+  Walk h("talon_house");
+  h.go(3);
+  h.player.eye = {14.2f, 23.2f, 1.75f};
+  h.messageAt = -100;
+  h.face(180, -.6f);
+  h.use();
+  CHECK(h.spoken.size() > 0 && h.spoken.back().line == "house_toilet");
 }
 
 static void testInteraction() {
@@ -1166,6 +1231,7 @@ int main() {
   testHouse();
   testGasStation();
   testOrder();
+  testLines();
   testPursuit();
   testShuttle();
   testMissileBase();

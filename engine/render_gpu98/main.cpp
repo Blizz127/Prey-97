@@ -84,7 +84,8 @@ struct Options {
   bool skip{};        // the scene that a level opens with
   std::string event;  // of the level, made to happen before --wait
   std::string game, voices, voiceSet, scene, map, prototypeRoot, assets95, textures, demo, capture, pose, push, mines, sounds;
-  bool check{}, dither{true}, hud{};
+  bool check{}, hud{};
+  std::optional<bool> dither;  // unless asked for: only with the graphics of 1997
   int demoFrame{0}, portalDepth{3}, bounces{3}, internalHeight{0}, width{1280}, height{720}, volume{70}, shots{}, weapon{1}, nuke{-1};
   bool use{}, resume{};
   std::string saves;
@@ -602,7 +603,7 @@ int main(int argc, char** argv) {
     render.portalDepth = o.portalDepth;
     render.internalHeight = o.internalHeight;
     render.rich = o.graphics == "1999";
-    render.dither16 = o.dither;
+    render.dither16 = o.dither.value_or(!render.rich);
     if (world.map.exact95) render.dither16 = false;  // it already has only 256 colours
     std::vector<prey::CameraPose> demo;
     if (!o.demo.empty()) {

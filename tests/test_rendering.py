@@ -31,14 +31,15 @@ def changed(a, b, threshold=24):
 
 
 def jumped(a, b, threshold=24):
-    """Like changed(), but an edge that moved by one pixel does not count."""
+    """Like changed(), but an edge that moved by one pixel does not count, and neither does a
+    smoothed edge that now mixes the colours beside it in another proportion."""
     def close(p, q):
         return max(abs(m - n) for m, n in zip(p, q)) <= threshold
 
     def moved(i):
         x, y = i % W, i // W
-        return not any(close(a[i], b[v * W + u]) for v in range(max(y - 1, 0), min(y + 2, H))
-                       for u in range(max(x - 1, 0), min(x + 2, W)))
+        near = [b[v * W + u] for v in range(max(y - 1, 0), min(y + 2, H)) for u in range(max(x - 1, 0), min(x + 2, W)) if (u, v) != (x, y)]
+        return not all(min(c) - 8 <= p <= max(c) + 8 for p, c in zip(a[i], zip(*near)))
     return sum(not close(a[i], b[i]) and moved(i) for i in range(len(a))) / len(a)
 
 
@@ -189,3 +190,12 @@ for scene, pose in (('talon_house', ('home', 41.2, 10, 1.7, 30, -6)), ('gas_stat
                     ('trocaran_shuttle', ('loading', 9, 1.8, 1.7, 75, 0)), ('trocaran_shuttle', ('cells', 501.5, 4.5, 1.7, 0, 0))):
     r, g, b = mean(render(scene, pose), 0, 0, W, H)
     assert 12 < 0.3 * r + 0.59 * g + 0.11 * b < 70, (scene, pose, r, g, b)
+
+# The graphics of 1999 add to those of 1997, but do not make it brighter; a scene has black bars.
+kitchen = ('home', 24.9, 17.4, 1.75, -35, -14)
+plain, rich = (render('talon_house', kitchen, '--skip', f'--graphics={y}') for y in (1997, 1999))
+assert changed(plain, rich, 6) > 0.1
+light = [sum(mean(p, 0, 0, W, H)) for p in (plain, rich)]
+assert 0.85 < light[1] / light[0] < 1.15, light
+film = render('talon_house', None, '--wait=2')
+assert max(mean(film, 0, 0, W, 8)) < 2 and sum(mean(film, 0, 60, W, 120)) > 20

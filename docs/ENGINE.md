@@ -14,7 +14,7 @@ A game is a folder:
 | `maps/*.p98map` | Levels, see [P98MAP.md](P98MAP.md). TrenchBroom can write them |
 | `textures/` | Optional. Pictures that `material` and `reskin` lines in maps refer to |
 | `models/*.p98model` | Guard, player, hand and energy gun, see [MODELS.md](MODELS.md) |
-| `voices.cfg` | Optional. Which recorded line is spoken when, in one or more casts (`--voice-set`), and which recordings replace built-in sounds. `tools/generate_voices.py` makes lines in newly designed voices |
+| `voices.cfg` | Optional. Which recorded line is spoken when, in one or more casts (`--voice-set`), and which recordings replace built-in sounds. `tools/generate_voices.py` makes lines in newly designed voices. Until then `tools/standin_voices.py` can speak all of them with a free model on this computer. Files are looked for in `$PREY_AUDIO98`, `$PREY_VOICES`, then `voices/` in the game's folder |
 | `sounds/*.wav` | Optional. Missing ones use the built-in sounds |
 
 ## What is general already

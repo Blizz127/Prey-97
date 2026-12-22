@@ -3,7 +3,7 @@
 Native reimplementation. The protected prototype is never copied into Git. How the 1995 rules were found, and where that stops being strictly clean-room, is in [docs/PROTOTYPE95.md](docs/PROTOTYPE95.md).
 
 - **The game** is the November 1995 prototype upgraded with the features of the 1997-98 version. With the original 1995 files (`--assets95=DIR` or `PREY_ASSET_ROOT`) it plays Chapter 1 of the campaign: Talon's house, the gas station, the missile base and the canyon, then the shuttle that begins Chapter 2. `--scene=demo4_97` is the real 1995 level as a demonstration, with portals, mines, guards, the revolver and sound added, lit and textured in the manner of the 1998 screenshots. `docs/ENGINE.md` says how to run another game on the engine.
-- `prey_gpu98` is the 1998-style runtime: brush levels with ramps and stairs, seamless recursive portals on walls, floors and ceilings, per-room gravity, mirror floors, light maps with bounced light, fog and 16-bit dithered output. Textures and the creature are original procedural stand-ins, not recovered assets.
+- `prey_gpu98` is the 1998-style runtime: brush levels with ramps and stairs, seamless recursive portals on walls, floors and ceilings, per-room gravity, mirror floors, light maps with bounced light, fog and, with the graphics of 1997, 16-bit dithered output. Textures and the creature are original procedural stand-ins, not recovered assets.
 - `prey_soft95` draws the 1995 prototype map on the CPU: `prey_soft95 --asset-root=/path/to/assets/1995_original --output=frame.ppm`.
 - `prey_gpu98 --prototype95-root=/path/to/assets/1995_original` walks through the same map on the GPU, with its original textures, light and movement (G turns gravity on, V goes through walls). Add `--demo95=/path/to/MARK2.DMO` to watch a flight recorded in 1995. At 320x200 about 9 in 10 pixels match the original program exactly; `tools/compare_prey95.py` repeats that check in DOSBox.
 
@@ -22,7 +22,7 @@ Needs CMake 3.24, Ninja, a C++20 compiler and SDL3 3.2 or newer. Add `-DPREY_FET
     ./build/linux-clang/prey_gpu98 --scene=combat_lab   # three guards who shoot back
     ./build/linux-clang/prey_gpu98 --help
 
-WASD runs, Shift sprints (you cannot fire), Alt walks, the mouse looks, Space jumps, left mouse fires (and restarts after a death), right mouse throws a portal mine, then a second, then switches them on, 1, 2, 3 or the wheel change weapons, middle mouse or F fires the energy gun's nuke, E uses doors, switches and health stations, F5 saves and F9 loads, F1 toggles dithering, Esc quits.
+WASD runs, Shift sprints (you cannot fire), Alt walks, the mouse looks, Space jumps, left mouse fires (and restarts after a death), right mouse throws a portal mine, then a second, then switches them on, 1, 2, 3 or the wheel change weapons, middle mouse or F fires the energy gun's nuke, E uses doors, switches and health stations, F5 saves and F9 loads, F1 toggles dithering, F3 changes between the graphics of 1997 and 1999, any key skips a scene, Esc quits. `--bob=0` stops the bobbing.
 
 ## Sound
 
@@ -33,7 +33,12 @@ The game has simple built-in sounds. For better ones, make them with your own El
 
 The files go to `sounds/`, and the game uses any it finds there. Edit a prompt in `tools/sounds.json` and run it again to remake just that sound. You can also put your own `NAME.wav` there.
 
-`sounds/` is ignored by Git on purpose. The ElevenLabs terms allow the sounds inside a game but not as loose files, and this repository is public.
+Every line of the story and about eighty remarks can be spoken too:
+
+    python3 tools/generate_voices.py           # with ElevenLabs, in voices designed for the game
+    python3 tools/standin_voices.py --help     # with a free model on this computer, until then
+
+`sounds/` and `voices/` are ignored by Git on purpose. The ElevenLabs terms allow the sounds inside a game but not as loose files, and this repository is public.
 
 ## Test
 

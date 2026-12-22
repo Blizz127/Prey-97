@@ -7,8 +7,17 @@
 namespace prey {
 namespace {
 // Moments of the story are always spoken about. In a fight, only now and then.
-bool matters(Cue c) { return c != Cue::kSpotted && c != Cue::kKill && c != Cue::kSpottedBeast && c != Cue::kKillBeast && c != Cue::kRip; }
-constexpr float kPause = 9;     // seconds of silence before the next remark in a fight
+bool matters(Cue c) {
+  switch (c) {
+    case Cue::kStart: case Cue::kMines: case Cue::kBadlyHurt: case Cue::kDeath: case Cue::kReturn: case Cue::kClear: return true;
+    default: return false;
+  }
+}
+// Something that does not happen all the time is worth a word whenever nobody is talking.
+bool rare(Cue c) { return int(c) >= int(Cue::kStreak); }
+// What to say if nobody has written anything for this moment.
+Cue instead(Cue c) { return c == Cue::kStreak || c == Cue::kHeadshot || c == Cue::kUpClose || c == Cue::kBlownUp ? Cue::kKill : c; }
+constexpr float kPause = 7;     // seconds of silence before the next remark in a fight
 constexpr float kPatience = 6;  // a remark about something longer ago is dropped
 }  // namespace
 
@@ -67,7 +76,7 @@ int Narrator::next(const std::vector<Cue>& cues, float elapsed, bool speaking) {
   waited_ += elapsed;
   for (Cue c : cues) {
     if (pending_ && matters(wanted_) && !matters(c)) continue;
-    if (!matters(c) && (speaking || quiet_ < kPause || random() > .6f)) continue;
+    if (!matters(c) && (speaking || quiet_ < (rare(c) ? kPause / 2 : kPause) || (!rare(c) && random() > .6f))) continue;
     pending_ = true;
     wanted_ = c;
     waited_ = 0;
@@ -76,6 +85,7 @@ int Narrator::next(const std::vector<Cue>& cues, float elapsed, bool speaking) {
   if (!pending_ || speaking || waited_ < .35f) return -1;
   pending_ = false;
   if (waited_ > kPatience) return -1;
+  if (std::find(lines_.begin(), lines_.end(), wanted_) == lines_.end()) wanted_ = instead(wanted_);
   // The least used line for this moment, but not the same one twice running.
   int best = -1;
   float bestScore = 1e9f;

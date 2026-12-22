@@ -20,11 +20,11 @@
 | `door` | sector, name, min xyz, max xyz when shut, hinge xy, `left` or `right`, material. Turns a quarter about the hinge, seen from above, when the player uses it |
 | `item` | sector, name, `revolver` `blaster` `crowbar` or `thing`, foot xyz, yaw in degrees, model. Picked up by touch. A `thing` is only carried, such as a key |
 | `unarmed` | The player starts with nothing but a wrench |
-| `switch` | sector, name, min xyz, max xyz, then optionally `needs` and an item, and `again`. Works when the player looks at it and uses it. It is not drawn: put something there |
+| `switch` | sector, name, min xyz, max xyz, then optionally `needs` and an item, `again` and `quiet`. A quiet one does not click: something to make a remark about. Works when the player looks at it and uses it. It is not drawn: put something there |
 | `lock` | door, and optionally the item that opens it |
 | `group` | name, and optionally `waits`: its enemies are not there until something brings them. Must come before them |
 | `beast` | sector, feet xyz, yaw in degrees, and optionally a group. `guard` can have a group too |
-| `person` | sector, name, feet xyz, yaw in degrees, model, and optionally `waits`. Somebody whom the events direct; they neither fight nor can be hurt, and pass through things |
+| `person` | sector, name, feet xyz, yaw in degrees, model, and optionally `waits` and `thing` (a vehicle: its model has no limbs). Somebody whom the events direct; they neither fight nor can be hurt, and pass through things |
 | `body` | sector, feet xyz, yaw in degrees, and optionally a model of a person. Somebody who was too late |
 | `health` | sector, middle xyz on a wall, facing xyz. Heals while the player holds the use key, until it is empty |
 | `fire` | sector, foot xyz, size. Burns, gives light and hurts |
@@ -68,7 +68,7 @@ The first two maps predate this document, and two fields had no written meaning.
 
 ## Things that happen
 
-`on EVENT ACTION`. An event is the name of a trigger, a switch, an item that was taken or a timer, or `start`, `broken NAME` for a breakable, `dead GROUP` when the last of a group dies, `arrived NAME` when a person has run where they were told. Actions:
+`on EVENT [unless NAME] ACTION`. With `unless`, nothing happens if NAME has happened already, has been broken, or is a group that is dead. An event is the name of a trigger, a switch, an item that was taken or a timer, or `start`, `broken NAME` for a breakable, `dead GROUP` when the last of a group dies, `arrived NAME` when a person has run where they were told. Actions:
 
 | Action | What |
 |---|---|
@@ -78,6 +78,12 @@ The first two maps predate this document, and two fields had no written meaning.
 | `blast` | sector, xyz, radius |
 | `text` | the rest of the line, shown for five seconds |
 | `say` | one of the moments in `voices.cfg` |
+| `speak` | line's name, who, optionally `rec=FILE`, then the words. Shown, and spoken if there is a file `line_NAME.wav` or the recording. The words shown for a recording come from `captions.txt` beside it. A name always means the same words |
+| `aside` | the same, but only if nobody is talking and no scene is running |
+| `camera` | sector, seconds, xyz of the eye, where it looks, and optionally both again for where it moves to. Where it looks is xyz, `at PERSON` or `at talon`. Enemies hold still and the player cannot be hurt meanwhile. Any key skips the scene, together with the ones that follow without a gap |
+| `stand` | sector, xyz, yaw. The player's mark for a scene, if they are in that sector |
+| `glide` | person, xyz, seconds. For what flies |
+| `place` | person, xyz, yaw |
 | `after` | seconds, event. A timer |
 | `run` | person, xyz. In a straight line; `arrived NAME` happens there |
 | `fall` | person. Killed |

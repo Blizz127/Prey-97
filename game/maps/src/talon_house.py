@@ -116,7 +116,7 @@ beam - 1.5 .6 1 wood .38 .25 .14
 white_trim - 1 1 1 plaster .85 .83 .78
 frame - 1 .5 1 wood .12 .34 .26
 blind - .5 .14 1 planks 1.0 .92 .62
-counter - .8 .8 1 rock .46 .46 .36
+counter - .8 .8 1 plaster .40 .40 .32
 rug_green - 2.1 1.3 1 rug .9 .95 .9
 rug_rose - 1.2 1.2 1 cloth .85 .62 .58
 siding - 2.4 .9 1 planks .74 .68 .60
@@ -434,6 +434,9 @@ say(f'person {R} elder {f(8.7, 10.6, 0, -12)} mechanic')
 say(f'person {R} elder2 {f(10.7, 11.9, 0, -100)} old_man')
 say(f'person {R} shuttle {f(60.0, 5.0, 12.0, 165)} shuttle waits thing')
 say(f'person {R} mary {f(37.0, 9.6, 0, 180)} mary waits')
+for name, box_ in (('use_toilet', (12.25, 22.9, FLOOR, 13.0, 23.4, FLOOR + .8)), ('use_tv', (19.42, 12.88, .82, 19.92, 13.62, 1.36)), ('use_fridge', (27.05, 18.45, FLOOR, 27.8, 19.4, FLOOR + 1.8)),
+                   ('use_stove', (27.18, 16.8, FLOOR, 27.8, 17.5, 1.13)), ('use_painting', (15.6, 19.9, 1.45, 16.7, 20.0, 2.15))):
+    say(f'switch {R} {name} {f(*box_)} again quiet')
 say(f'trigger porch {R} {f(16.9, 9.4, 0, 19.3, 12.0, 2.5)}')
 say(f'trigger at_garage {R} {f(36.5, 9.5, 0, 40, 12.5, 2.5)}')
 say(f"""on start camera {R} 6.4 14.3 11.3 1.0 10.0 10.0 1.15 13.6 11.0 1.1 9.8 10.2 1.2
@@ -456,6 +459,13 @@ on at_home after 5 at_window
 on at_window camera {R} 5.6 20.2 16.4 1.55 at talon 19.4 17.4 1.65 at talon
 on at_window after 5.4 boom
 on revolver speak house_gun talon Six rounds. Beats a wrench.
+on use_toilet unless toilet aside house_toilet talon Aliens on the lawn. This can wait.
+on use_tv unless television aside house_tv talon Three channels. And not one of them mentioned this.
+on use_fridge unless fridge aside house_fridge talon Half a burrito. Pretty sure it's older than me.
+on use_stove unless stove aside house_stove talon If I'd known we were having company, I still wouldn't have cooked.
+on use_painting unless canvas_painting aside house_painting talon Mary picked that one. I just hung it crooked.
+on broken toilet aside house_toilet2 talon There goes the deposit.
+on broken television aside house_tv2 talon And I still had payments on that.
 on boom blast {R} {f(29.5, 24.5, .6)} 4
 on boom after 1 heard
 on heard speak house_heard talon What the hell was that? That came from outside.
