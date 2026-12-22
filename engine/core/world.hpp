@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "map.hpp"
+#include "sound.hpp"
 
 namespace prey {
 
@@ -27,6 +28,9 @@ constexpr float kBoltDamage = 12;
 constexpr int kCylinder = 6;             // documented: six shots, then it reloads by itself
 constexpr float kShotInterval = 0.4f;
 constexpr float kReloadTime = 1.8f;
+constexpr float kStride = 0.748f;        // metres per footstep, matching the leg animation
+// The document lets the heartbeat's speed tell the player's health. Beats per second.
+constexpr float heartRate(float health) { return 1.1f + 1.6f * (1 - health / kPlayerHealth); }
 
 // Walk, run, sprint and jump height are the figures in the team's 1997 design
 // document (3, 6 and 10 ft/s, 4 ft). See docs/EVIDENCE.md.
@@ -178,11 +182,18 @@ class World {
   bool lastHitHead{}, lastHurtViaPortal{};
   std::vector<int> wallHealth;
   std::vector<bool> triggerFired;
+  Heard hear(int sector, V3 position) const;
+  std::vector<SoundEvent> sounds;  // like events: the host drains it
+  float heart{};                   // position in the current heartbeat, 0..1
   std::vector<std::string> events;  // appended to; the host drains it
   float time{};
   int portalCrossings{};
 
  private:
+  void emit(Sound s, int sector, V3 position, float volume = 1);
+  void emitOwn(Sound s, float volume = 1);
+  bool clearLine(int sector, V3 a, V3 b) const;
+  Heard hearFrom(int earSector, V3 ear, int sector, V3 position, int portals) const;
   void addImpact(const RayHit& hit);
   void updateGuard(int index, float dt);
   bool findPlayer(const Guard& g, V3& seenAs) const;

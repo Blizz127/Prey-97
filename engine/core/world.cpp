@@ -99,6 +99,7 @@ bool World::enterRip(const Rip& rip) {
     if (lift > 0) q.stepLag = std::min(q.stepLag + lift, kStepHeight);
     player = q;
     ++portalCrossings;
+    emitOwn(Sound::kCross, 0.8f);
     events.push_back(rip.link < int(map.rips.size()) ? "rip " + map.rips[size_t(exit.link)].name : "rip mine");
     return true;
   }
@@ -133,6 +134,7 @@ void World::throwMine() {
   if (mines.size() == 2) {
     mines.clear();
     events.push_back("mines closed");
+    emitOwn(Sound::kRipClose, 0.7f);
   }
   Mine m;
   V3 f = player.forward();
@@ -142,6 +144,7 @@ void World::throwMine() {
   m.velocity = direction(clear.turned, f * kMineSpeed + player.up() * 1.5f);
   m.facing = direction(clear.turned, player.heading());
   mines.push_back(m);
+  emitOwn(Sound::kMineThrow, 0.7f);
   updateRips();
 }
 
@@ -156,6 +159,7 @@ void World::moveMine(Mine& m, float dt) {
   if (length(h.normal) < 0.5f) return;
   up = map.sectors[m.sector].up;
   if (dot(h.normal, up) < kWalkable) {
+    if (length(m.velocity) > 1) emit(Sound::kMineLand, m.sector, m.position, 0.5f);
     m.velocity = (m.velocity - h.normal * (2 * dot(m.velocity, h.normal))) * 0.35f;
     return;
   }
@@ -166,9 +170,11 @@ void World::moveMine(Mine& m, float dt) {
     m.armed = true;
     m.velocity = {};
     events.push_back("mine armed");
+    emit(Sound::kMineLand, m.sector, m.position + up * 0.2f);
     if (mines.size() == 2) {
       minesOpened_ = time;
       events.push_back("mines opened");
+      for (const Mine& o : mines) emit(Sound::kRipOpen, o.sector, o.position + map.sectors[size_t(o.sector)].up);
     }
   } else {
     events.push_back("mine fizzled");
@@ -301,6 +307,7 @@ void World::enter(const Portal& p) {
   for (float& v : player.frame.m) v = std::round(v);  // axis-aligned, so rounding error cannot build up
   player.sector = p.to;
   ++portalCrossings;
+  emitOwn(Sound::kCross, 0.6f);
   events.push_back("portal " + p.name);
   V3 up = player.up();
   if (dot(up, oldUp) < 0.5f)
@@ -414,13 +421,18 @@ void World::substep(float dt, const Input& input) {
   run = run + (wish * speed - run) * (1 - std::exp(-kResponse * dt));
   bool jump = input.jump && player.grounded && !playerDead();
   bool walking = player.grounded && !jump;
-  if (jump) rise = std::sqrt(2 * movement.gravity * movement.jumpHeight);
+  if (jump) {
+    emitOwn(Sound::kJump, 0.5f);
+    rise = std::sqrt(2 * movement.gravity * movement.jumpHeight);
+  }
   rise = std::clamp(rise - movement.gravity * dt, -kMaxFall, kMaxFall);
   player.velocity = run + up * rise;
 
   // Sideways first, then along gravity. Crossing a portal changes the axes, so
   // whatever is left waits for the next substep.
   int vertical = std::abs(up.x) > 0.5f ? 0 : std::abs(up.y) > 0.5f ? 1 : 2;
+  bool wasGrounded = player.grounded;
+  float falling = -rise;
   player.grounded = false;
   player.stepLag *= std::exp(-14 * dt);
   bool crossed = false;
@@ -435,7 +447,21 @@ void World::substep(float dt, const Input& input) {
   }
   if (walking && !crossed && !player.grounded) stepDown(vertical);
 
-  if (player.grounded) player.walked += length(player.velocity) * dt;
+  if (player.grounded) {
+    int steps = int(player.walked / kStride);
+    player.walked += length(player.velocity) * dt;
+    if (!wasGrounded && falling > 2.5f) emitOwn(Sound::kLand, std::min(falling / 8, 1.0f));
+    // Walking is silent, as documented.
+    else if (int(player.walked / kStride) != steps && !input.walk) emitOwn(Sound::kStep, player.sprinting ? 0.8f : 0.45f);
+  }
+  if (!playerDead()) {
+    heart += heartRate(player.health) * dt;
+    if (heart >= 1) {
+      heart -= 1;
+      // Barely there when healthy, hard to ignore when nearly dead.
+      emitOwn(Sound::kHeartbeat, 0.12f + 0.88f * (1 - player.health / kPlayerHealth));
+    }
+  }
   if (!crossed) crossRips(oldEye, before);
   if (!mines.empty() && !mines.back().armed) {
     size_t fizzled = events.size();

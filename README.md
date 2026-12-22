@@ -21,6 +21,17 @@ Needs CMake 3.24, Ninja, a C++20 compiler and SDL3 3.2 or newer. Add `-DPREY_FET
 
 WASD runs, Shift sprints (you cannot fire), Alt walks, the mouse looks, Space jumps, left mouse fires (and restarts after a death), right mouse throws portal mines (two make a pair), F1 toggles dithering, Esc quits.
 
+## Sound
+
+The game has simple built-in sounds. For better ones, make them with your own ElevenLabs account. Python is all it needs:
+
+    python3 tools/generate_sounds.py --list    # see the prompts, make nothing
+    python3 tools/generate_sounds.py           # asks for the API key without showing it
+
+The files go to `sounds/`, and the game uses any it finds there. Edit a prompt in `tools/sounds.json` and run it again to remake just that sound. You can also put your own `NAME.wav` there.
+
+`sounds/` is ignored by Git on purpose. The ElevenLabs terms allow the sounds inside a game but not as loose files, and this repository is public.
+
 ## Test
 
     ctest --test-dir build/linux-clang --output-on-failure

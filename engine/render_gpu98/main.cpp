@@ -11,6 +11,7 @@
 #ifdef PREY_HAS_SDL3
 #include <SDL3/SDL_main.h>
 
+#include "../audio/player.hpp"
 #include "renderer.hpp"
 #endif
 
@@ -25,6 +26,8 @@ const char* kUsage = R"(usage: prey_gpu98 [options]
   --light-bounces=N   bounced light passes, 0-8 (default 3)
   --internal-height=N render at N lines and upscale, e.g. 480
   --no-dither16       full colour instead of 16-bit output with 4x4 Bayer dithering
+  --sounds=FOLDER     WAV files to use (default: sounds/ next to the game)
+  --volume=N          0-100 (default 70); 0 turns sound off
   --hud               show the crosshair and meters in captures
   --capture=FILE.bmp  render one frame offscreen and exit
     --size=WxH        capture size (default 1280x720)
@@ -40,9 +43,9 @@ controls: WASD run, shift sprint (no firing), alt walk, mouse look, space jump,
 )";
 
 struct Options {
-  std::string scene{"e3_97"}, map, capture, pose, push, mines;
+  std::string scene{"e3_97"}, map, capture, pose, push, mines, sounds;
   bool check{}, dither{true}, hud{};
-  int portalDepth{3}, bounces{3}, internalHeight{0}, width{1280}, height{720};
+  int portalDepth{3}, bounces{3}, internalHeight{0}, width{1280}, height{720}, volume{70};
   float walk{}, wait{};
 };
 
@@ -66,6 +69,8 @@ Options parseArgs(int argc, char** argv) {
     if (a == "--scene") o.scene = value;
     else if (a == "--map") o.map = value;
     else if (a == "--check") o.check = true;
+    else if (a == "--sounds") o.sounds = value;
+    else if (a == "--volume") o.volume = integer(value, 0, 100, "--volume");
     else if (a == "--hud") o.hud = true;
     else if (a == "--dither16") o.dither = true;
     else if (a == "--no-dither16") o.dither = false;
@@ -159,6 +164,17 @@ int captureFrame(prey::World& world, const Options& o, prey::RenderOptions rende
   return 0;
 }
 
+// sounds/ in the working folder, next to the program, or in the source tree.
+std::string soundFolder(const Options& o) {
+  namespace fs = std::filesystem;
+  if (!o.sounds.empty()) return o.sounds;
+  std::error_code ignored;
+  const char* base = SDL_GetBasePath();
+  for (fs::path root : {fs::path("."), fs::path(base ? base : "."), fs::path(PREY_SOURCE_DIR)})
+    if (fs::is_directory(root / "sounds", ignored)) return (root / "sounds").string();
+  return {};
+}
+
 int play(prey::World& world, const Options& o, prey::RenderOptions render) {
   SdlSession sdl(false);
   struct Window {
@@ -169,6 +185,15 @@ int play(prey::World& world, const Options& o, prey::RenderOptions render) {
   prey::Renderer renderer(window.w, world, lightOptions(o));
   printLighting(renderer);
   std::cout << "renderer: SDL_GPU/" << renderer.driver() << "\n";
+  int recorded = 0;
+  prey::SoundBank bank;
+  if (o.volume > 0) bank = prey::loadSounds(soundFolder(o), recorded);
+  prey::AudioPlayer audio(std::move(bank), float(o.volume) / 100);
+  if (audio.working())
+    std::cout << "sound: " << SDL_GetCurrentAudioDriver() << ", " << recorded << " recorded, "
+              << (o.volume ? prey::kSoundCount - recorded : 0) << " built in\n";
+  else
+    std::cout << "sound: off (" << SDL_GetError() << ")\n";
   SDL_SetWindowRelativeMouseMode(window.w, true);
 
   Uint64 last = SDL_GetTicksNS();
@@ -198,6 +223,7 @@ int play(prey::World& world, const Options& o, prey::RenderOptions render) {
     world.step(float(double(now - last) * 1e-9), input);
     last = now;
     printEvents(world);
+    audio.update(world);
     renderer.drawToWindow(world, render);
   }
   return 0;

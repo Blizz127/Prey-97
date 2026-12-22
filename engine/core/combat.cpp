@@ -36,6 +36,54 @@ void World::restart() {
   events.push_back("restarted");
 }
 
+// --- sound ---
+
+void World::emit(Sound s, int sector, V3 position, float volume) {
+  if (sounds.size() < 64) sounds.push_back({s, volume, false, sector, position});
+}
+void World::emitOwn(Sound s, float volume) {
+  if (sounds.size() < 64) sounds.push_back({s, volume, true, player.sector, player.eye});
+}
+
+bool World::clearLine(int sector, V3 a, V3 b) const {
+  for (const Brush& brush : map.brushes)
+    if (brush.sector == sector && sweep(brush.solid, {}, a, b - a).t < 1) return false;
+  for (size_t i = 0; i < map.walls.size(); ++i)
+    if (map.walls[i].sector == sector && wallHealth[i] > 0 && sweep(wallSolids_[i], {}, a, b - a).t < 1) return false;
+  return true;
+}
+
+// The shortest way from the source to the ear: straight, or through up to
+// `portals` openings, in which case the sound comes from the opening.
+Heard World::hearFrom(int earSector, V3 ear, int sector, V3 position, int portals) const {
+  Heard best;
+  auto cost = [](const Heard& h) { return h.distance * (h.clear ? 1.0f : 2.5f); };
+  auto consider = [&](const Heard& h) {
+    if (!best.audible || cost(h) < cost(best)) best = h;
+  };
+  if (earSector == sector) {
+    V3 d = position - ear;
+    consider({true, normalize(d), length(d), clearLine(sector, ear, position)});
+  }
+  if (portals == 0) return best;
+  auto opening = [&](V3 center, const M4& through, int to) {
+    V3 d = center - ear;
+    Heard beyond = hearFrom(to, point(through, center), sector, position, portals - 1);
+    if (!beyond.audible) return;
+    V3 toward = normalize(d);
+    // Standing in the opening, its middle says nothing about the direction.
+    if (length(d) < 1.2f) toward = normalize(toward * (length(d) / 1.2f) + direction(rigidInverse(through), beyond.toward));
+    consider({true, toward, length(d) + beyond.distance, beyond.clear && clearLine(earSector, ear, center)});
+  };
+  for (const Portal& p : map.portals)
+    if (p.from == earSector) opening(p.frame.center, p.through, p.to);
+  for (const Rip& p : rips)
+    if (p.sector == earSector) opening(p.frame.center, p.through, rips[size_t(p.link)].sector);
+  return best;
+}
+
+Heard World::hear(int sector, V3 position) const { return hearFrom(player.sector, player.eye, sector, position, 2); }
+
 // --- the player's side ---
 
 void World::addImpact(const RayHit& h) {
@@ -50,6 +98,8 @@ RayHit World::fire() {
   RayHit hit = trace(player.sector, player.eye, player.forward(), kEndless, targets);
   V3 along = direction(hit.turned, player.forward());
   addImpact(hit);
+  emitOwn(Sound::kShot);
+  emit(hit.self || hit.guard >= 0 ? Sound::kHitFlesh : Sound::kHitWall, hit.sector, hit.position + hit.normal * 0.05f, 0.7f);
   soundAlarm(player.sector);
   if (hit.sector != player.sector) soundAlarm(hit.sector);
   if (hit.self) {
@@ -65,6 +115,7 @@ RayHit World::fire() {
   } else if (hit.wall >= 0) {
     const std::string& name = map.walls[size_t(hit.wall)].name;
     events.push_back((--wallHealth[size_t(hit.wall)] > 0 ? "hit " : "destroyed ") + name);
+    if (wallHealth[size_t(hit.wall)] == 0) emit(Sound::kBreak, hit.sector, hit.position);
   }
   return hit;
 }
@@ -74,6 +125,7 @@ void World::pullTrigger() {
   --player.rounds;
   player.readyAt = time + (player.rounds ? kShotInterval : kReloadTime);
   fire();
+  if (player.rounds == 0) emitOwn(Sound::kReload, 0.7f);
 }
 
 // Talon takes plain damage: the document exempts him from hit locations.
@@ -87,6 +139,7 @@ void World::hurtPlayer(float amount, V3 push, bool viaPortal) {
     diedTime = time;
     events.push_back("you died");
   }
+  emitOwn(playerDead() ? Sound::kDeath : Sound::kHurt);
 }
 
 void World::hurtGuard(int index, float amount, V3 from) {
@@ -97,6 +150,7 @@ void World::hurtGuard(int index, float amount, V3 from) {
   if (g.health <= 0) {
     setState(g, Guard::kDying);
     events.push_back("guard killed");
+    emit(Sound::kGuardDeath, g.sector, g.feet + map.sectors[size_t(g.sector)].up * kChest);
     return;
   }
   if (!g.sees) {
@@ -104,6 +158,7 @@ void World::hurtGuard(int index, float amount, V3 from) {
     g.seenAt = time;
   }
   if (time >= g.painFreeUntil) {
+    emit(Sound::kGuardPain, g.sector, g.feet + map.sectors[size_t(g.sector)].up * kChest);
     setState(g, Guard::kPain);
     g.painFreeUntil = time + 1.2f;  // so quick shots cannot hold it still for good
   } else if (g.state == Guard::kStasis) {
@@ -141,7 +196,10 @@ M4 World::guardPlace(const Guard& g) const {
 }
 
 void World::setState(Guard& g, Guard::State s) {
-  if (g.state == Guard::kStasis && s != Guard::kStasis && s != Guard::kDying) events.push_back("guard alerted");
+  if (g.state == Guard::kStasis && s != Guard::kStasis && s != Guard::kDying) {
+    events.push_back("guard alerted");
+    emit(Sound::kGuardAlert, g.sector, g.feet + map.sectors[size_t(g.sector)].up * kChest);
+  }
   g.state = s;
   g.since = time;
   g.charge = -1;
@@ -238,7 +296,11 @@ void World::moveGuard(int index, V3 wish, float dt) {
     if ((feet - g.feet[vertical]) * sign > 0.06f + std::abs(rise) * dt - 1e-4f) g.feet[vertical] = feet + sign * rise * dt;
   }
   g.velocity = run + up * rise;
-  if (g.grounded) g.walked += length(run) * dt;
+  if (g.grounded) {
+    int steps = int(g.walked / kStride);
+    g.walked += length(run) * dt;
+    if (int(g.walked / kStride) != steps) emit(Sound::kStep, g.sector, g.feet + up * 0.1f, 0.8f);
+  }
 }
 
 void World::updateGuard(int index, float dt) {
@@ -306,11 +368,13 @@ void World::updateGuard(int index, float dt) {
         g.charge = -1;
         g.nextShot = time + 0.9f + 0.6f * random();
         V3 from = g.feet + up * kChest;
+        emit(Sound::kBolt, g.sector, from);
         bolts.push_back({g.sector, index, from, normalize(g.aim - from) * kBoltSpeed, time, 0});
         break;
       }
       if (g.sees && time >= g.nextShot && dot(ahead, to) > 0.95f) {
         g.charge = 0;
+        emit(Sound::kCharge, g.sector, g.feet + up * kChest, 0.7f);
         break;
       }
       // The document has it zig-zag closer while it shoots.
@@ -340,7 +404,10 @@ void World::updateBolts(float dt) {
     b.portalsCrossed += h.portalsCrossed;
     V3 along = normalize(b.velocity);
     bool landed = h.self || h.guard >= 0 || length(h.normal) > 0.5f;
-    if (landed) addImpact(h);
+    if (landed) {
+      addImpact(h);
+      emit(Sound::kBoltHit, h.sector, h.position + h.normal * 0.05f, 0.8f);
+    }
     if (h.self) {
       events.push_back("hit by a bolt");
       hurtPlayer(kBoltDamage, along * kKick, b.portalsCrossed > 0);

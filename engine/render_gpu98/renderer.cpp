@@ -556,8 +556,7 @@ void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const 
   SDL_BindGPUFragmentSamplers(pass_, 0, &scene, 1);
   const Player& p = world.player;
   float health = std::clamp(p.health / kPlayerHealth, 0.0f, 1.0f);
-  // The document ties the heartbeat's speed to health. Without sound, the meter beats.
-  float rate = 1.1f + 1.6f * (1 - health), beat = std::fmod(world.time * rate, 1.0f);
+  // The meter beats along with the sound of the heart.
   float crosshair = !options.crosshair || world.playerDead() ? 0.0f
                     : world.time - world.hitTime > 0.25f     ? 1.0f
                     : world.lastHitHead                      ? 3.0f
@@ -566,7 +565,7 @@ void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const 
                       options.crosshair ? health : -1.0f, float(p.rounds),
                       options.crosshair ? std::clamp(1 - (world.time - world.hurtTime) * 2.5f, 0.0f, 1.0f) : 0.0f,
                       options.crosshair && world.playerDead() ? std::clamp(world.time - world.diedTime, 0.0f, 1.0f) : 0.0f,
-                      std::exp(-beat * 5) * (health > 0 ? 1.0f : 0.0f),
+                      std::exp(-world.heart * 5) * (health > 0 ? 1.0f : 0.0f),
                       world.reloading() ? std::clamp(1 - (p.readyAt - world.time) / kReloadTime, 0.0f, 1.0f) : 0.0f, 0, 0};
   SDL_PushGPUFragmentUniformData(cmd, 0, params, sizeof params);
   SDL_DrawGPUPrimitives(pass_, 3, 1, 0, 0);
