@@ -505,11 +505,12 @@ M4 gunPlace(const HeldGun& g) {
     }
     return tool;
   }
-  V3 at = g.eye + g.forward * ((g.blaster ? 0.38f : 0.36f) - (g.blaster ? 0.035f : 0.05f) * kick - 0.04f * down) +
-          g.right * ((g.blaster ? 0.125f : 0.115f) - 0.05f * down + std::sin(swing) * 0.015f * g.stride) -
-          up * ((g.blaster ? 0.215f : 0.105f) + 0.03f * down - 0.012f * kick + std::abs(std::cos(swing)) * 0.010f * g.stride + 0.28f * away);
+  const float hip = 1 - g.aim;  // raised, the gun lies under the middle of the view and hardly sways
+  V3 at = g.eye + g.forward * ((g.blaster ? 0.38f : 0.36f) + (g.blaster ? 0.02f : 0.10f) * g.aim - (g.blaster ? 0.035f : 0.05f) * kick - 0.04f * down) +
+          g.right * (((g.blaster ? 0.125f : 0.115f) * hip - (g.blaster ? 0.019f : 0.0f) * g.aim) - 0.05f * down + std::sin(swing) * 0.015f * g.stride * (0.25f + 0.75f * hip)) -
+          up * ((g.blaster ? 0.215f : 0.105f) - (g.blaster ? 0.078f : 0.081f) * g.aim + 0.03f * down - 0.012f * kick + std::abs(std::cos(swing)) * 0.010f * g.stride + 0.28f * away);
   // Barrel up when it kicks, turned a little towards the middle of the view.
-  float rise = (g.blaster ? 0.07f : 0.45f) * kick + 0.75f * down - 0.7f * away, turn = 0.05f + 0.35f * down + (g.blaster ? 0.02f + 0.015f * kick * g.side : 0);
+  float rise = (g.blaster ? 0.07f : 0.45f - 0.2f * g.aim) * kick + 0.75f * down - 0.7f * away, turn = 0.05f * hip + 0.35f * down + (g.blaster ? 0.02f * hip + 0.015f * kick * g.side : 0);
   V3 x = normalize(g.forward * std::cos(rise) + up * std::sin(rise) - g.right * turn), y = normalize(cross(up * std::cos(rise) - g.forward * std::sin(rise), x)), z = cross(x, y);
   M4 place;
   V3 axes[3] = {x, y, z};

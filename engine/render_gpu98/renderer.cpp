@@ -974,8 +974,30 @@ void Renderer::buildMovingParts(const World& world) {
       for (const Vertex& v : {at(-x, y0), at(x, y0), at(x, y1), at(-x, y0), at(x, y1), at(-x, y1)}) moving_.push_back(v);
     });
     text_ = record([&] {
-      if (hints) appendText(moving_, "Press SPACE twice to skip", -textWidth("Press SPACE twice to skip", .045f, aspect) / 2, .64f, .045f, aspect, V3{.62f, .60f, .52f} * hint_);
+      if (hints) appendText(moving_, hintWords_, -textWidth(hintWords_, .045f, aspect) / 2, .64f, .045f, aspect, V3{.62f, .60f, .52f} * hint_);
       for (size_t i = 0; i < lines.size(); ++i) appendText(moving_, lines[i], -textWidth(lines[i], high, aspect) / 2, top - high * 1.5f * float(i), high, aspect, V3{1, .95f, .8f} * fade);
+    });
+  }
+
+  if (menu_) {  // in place of whatever else was written
+    const float aspect = screenAspect_, high = .066f, step = high * 1.75f, tall = step * float(menu_->lines.size() + 2);
+    float wide = textWidth(menu_->title, high * 1.3f, aspect);
+    for (const auto& l : menu_->lines) wide = std::max(wide, textWidth("> " + l + " <", high, aspect));
+    textBack_ = record([&] {
+      auto at = [&](float px, float py) { return Vertex{{px, py, 0}, {0, 0, float(kPlaster)}, {0, 0, 0}, Lighting::kFullyLit}; };
+      const float x = wide / 2 + .10f, y = tall / 2 + .06f;
+      for (int layer = 0; layer < 2; ++layer)
+        for (const Vertex& v : {at(-x, -y), at(x, -y), at(x, y), at(-x, -y), at(x, y), at(-x, y)}) moving_.push_back(v);
+    });
+    text_ = record([&] {
+      float top = tall / 2;
+      appendText(moving_, menu_->title, -textWidth(menu_->title, high * 1.3f, aspect) / 2, top, high * 1.3f, aspect, {1.0f, .62f, .22f});
+      top -= step * 2;
+      for (size_t i = 0; i < menu_->lines.size(); ++i, top -= step) {
+        const bool here = int(i) == menu_->at;
+        const std::string l = here ? "> " + menu_->lines[i] + " <" : menu_->lines[i];
+        appendText(moving_, l, -textWidth(l, high, aspect) / 2, top, high, aspect, here ? V3{1, .95f, .8f} : V3{.55f, .52f, .45f});
+      }
     });
   }
 
@@ -996,6 +1018,7 @@ void Renderer::buildMovingParts(const World& world) {
     g.turned = kCylinder - p.rounds;
     g.blaster = p.weapon == Player::kBlaster;
     g.melee = p.weapon == Player::kWrench;
+    g.aim = p.aim * p.aim * (3 - 2 * p.aim);
     g.side = p.pulses % 2 ? 1.0f : -1.0f;
     g.raised = (world.time - p.switchedAt) / kSwitchTime;
     g.softFlash = rich_;
@@ -1025,6 +1048,14 @@ void Renderer::buildMovingParts(const World& world) {
       place = place * grip;
     }
     hold[kRoot] = place;
+    M4 wrist;  // raised to the eye, the gun is held from below
+    const float bend = (g.melee ? 0 : g.blaster ? .10f : .50f) * g.aim;
+    wrist.at(0, 0) = wrist.at(2, 2) = std::cos(bend);
+    wrist.at(0, 2) = -std::sin(bend);
+    wrist.at(2, 0) = std::sin(bend);
+    const V3 pivot{-.095f, -.013f, -.012f}, moved = pivot - direction(wrist, pivot);
+    for (int i = 0; i < 3; ++i) wrist.at(i, 3) = moved[i];
+    hold[kForearmR] = place * wrist;
     appendModel(moving_, handModel_, hold, {shine.glows, shine.soft, g.eye, rich_});
   });
 
@@ -1088,7 +1119,9 @@ void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const 
   for (const Gas& g : world.gas) gas_.push_back(g.level);
   dark_ = world.dark();
   bob_ = options.bob;
-  hint_ = options.skipHint;
+  hint_ = options.menu ? 0 : options.skipHint;
+  hintWords_ = options.skipWords;
+  menu_ = options.menu;
   rich_ = options.rich && !world.map.exact95;
   skySector_ = world.map.sky.sector;
   haze_ = world.map.sky.low * .8f;
@@ -1141,7 +1174,8 @@ void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const 
     projection_.at(0, 2) = 1 / float(w);
     projection_.at(1, 2) = -1 / float(h);
   } else {
-    projection_ = projection(kFovY, aspect, kNear, kFar);
+    const float raised = scene98_ ? 0 : world.player.aim * world.player.aim * (3 - 2 * world.player.aim);
+    projection_ = projection(kFovY * (1 - (world.player.weapon == Player::kBlaster ? .30f : .24f) * raised), aspect, kNear, kFar);
   }
   View view;
   view.sector = eyeSector;
@@ -1181,8 +1215,8 @@ void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const 
   const Player& p = world.player;
   float health = std::clamp(p.health / kPlayerHealth, 0.0f, 1.0f);
   // The meter beats along with the sound of the heart.
-  float crosshair = !options.crosshair || scene98_ || world.playerDead() || world.darkAt >= 0 ? 0.0f
-                    : world.time - world.hitTime > 0.25f     ? 1.0f
+  float crosshair = !options.crosshair || scene98_ || menu_ || world.playerDead() || world.darkAt >= 0 ? 0.0f
+                    : world.time - world.hitTime > 0.25f     ? (p.aim > .6f && p.weapon == Player::kRevolver ? 0.0f : 1.0f)  // the sights do it then
                     : world.lastHitHead                      ? 3.0f
                                                              : 2.0f;
   float params[16] = {float(w), float(h), options.dither16 ? 1.0f : 0.0f, crosshair,

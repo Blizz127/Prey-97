@@ -8,7 +8,7 @@
 namespace prey {
 namespace {
 
-constexpr uint32_t kSaveVersion = 7;
+constexpr uint32_t kSaveVersion = 8;
 
 struct Writer {
   std::string out;
@@ -85,7 +85,7 @@ uint64_t fingerprint(const Map& m) {
 
 template <class A> void World::everything(A& a) {
   item(a, player); item(a, time); item(a, seed_); item(a, made_); item(a, minesOpened_); item(a, started_); item(a, heart); item(a, portalCrossings);
-  item(a, mines); item(a, guards); item(a, people); item(a, gas); item(a, darkAt); item(a, wokeAt); item(a, spared); item(a, shot); item(a, bolts); item(a, decals); item(a, chunks); item(a, doors); item(a, wallHealth);
+  item(a, mines); item(a, guards); item(a, people); item(a, gas); item(a, darkAt); item(a, wokeAt); item(a, bashEnds_); item(a, before_); item(a, spared); item(a, shot); item(a, bolts); item(a, decals); item(a, chunks); item(a, doors); item(a, wallHealth);
   item(a, triggerFired); item(a, itemTaken); item(a, switchUsed); item(a, stationCharge); item(a, carried); item(a, timers_); item(a, past_);
   item(a, hitTime); item(a, hurtTime); item(a, diedTime); item(a, shotTime); item(a, lastHitHead); item(a, lastHurtViaPortal);
   item(a, message); item(a, messageAt); item(a, messageFor);

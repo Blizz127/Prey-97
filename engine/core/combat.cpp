@@ -144,6 +144,20 @@ void World::takeWeapon(Player::Weapon w) {
   }
 }
 
+void World::bash() {
+  if (playerDead() || inScene() || player.sprinting || !player.has[Player::kWrench] || bashEnds_ > 0) return;
+  if (player.weapon != Player::kWrench) {
+    before_ = player.weapon;
+    if (before_ == Player::kNothing) return;
+    player.weapon = Player::kWrench;
+    player.switchedAt = time - 1;  // it is in his hand at once
+    bashEnds_ = time + kSwingTime * 0.8f;
+  } else if (time < player.readyAt) {
+    return;
+  }
+  swing();
+}
+
 void World::pullTrigger() {
   if (player.sprinting || playerDead() || time < player.readyAt) return;
   if (player.weapon == Player::kNothing) return;
@@ -1075,7 +1089,10 @@ void World::happen(const std::string& event) {
       for (size_t i = 0; i < map.walls.size(); ++i)
         if (map.walls[i].name == s.a) hitWall(int(i), 1000, (map.walls[i].box.min + map.walls[i].box.max) * 0.5f, s.position);
     } else if (s.action == "blast") pending_.push_back({s.sector, s.position, s.number});
-    else if (s.action == "text") say(s.b);
+    else if (s.action == "text") {  // for the keyboard || for the controller
+      const size_t bar = s.b.find(" || ");
+      say(bar == std::string::npos ? s.b : pad ? s.b.substr(bar + 4) : s.b.substr(0, bar));
+    }
     else if (s.action == "speak") sayInTurn(int(&s - map.scripts.data()));
     else if (s.action == "aside") {  // never talks over anything that matters
       if (!inScene() && !playerDead() && time - messageAt > messageFor && !talking()) speak(s);

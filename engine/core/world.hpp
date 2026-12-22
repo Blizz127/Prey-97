@@ -63,6 +63,7 @@ struct Input {
   float forward{}, strafe{};  // -1..1; strafe is positive to the right
   bool jump{}, walk{}, sprint{};  // running is the default gait
   float rise{};                   // -1..1, only in the 1995 map
+  bool aim{};                     // looks along the gun: closer, slower on foot
 };
 
 // The eye is the reference point: rooms switch exactly when it crosses a portal.
@@ -81,6 +82,7 @@ struct Player {
   bool has[3]{true, true, true};
   bool crowbar{};  // hits harder than the wrench that it replaces
   bool mines{true};  // has the portal mines
+  float aim{};       // 0..1: from the hip, or along the gun
   int rounds{kCylinder};
   float battery{1};
   int pulses{};     // fired so far; the barrels take turns
@@ -333,6 +335,10 @@ class World {
   // corrects it. Scenes and further lines wait for it, so any voice sets its own pace.
   float talkingUntil{-100};
   bool talking() const { return !skipping_ && time < talkingUntil; }
+  // Hits with the wrench without putting the gun away.
+  void bash();
+  bool pad{};  // texts that name a key name the controller's button instead
+  void turn(float left, float up);  // the view, in radians
   bool cutShort{};  // the scene was skipped: whoever plays sounds stops the voice, and clears this
   // A level with lines of its own says what there is to say about its beginning and end.
   bool tellsStory() const;
@@ -344,6 +350,7 @@ class World {
   std::vector<int> wallHealth;
   std::vector<bool> triggerFired;
   Heard hear(int sector, V3 position) const;
+  bool clearLine(int sector, V3 a, V3 b) const;  // nothing solid in between
   std::vector<SoundEvent> sounds;  // like events: the host drains it
   std::vector<Cue> cues;           // the same, for voices
   float heart{};                   // position in the current heartbeat, 0..1
@@ -360,7 +367,6 @@ class World {
   V3 velocity95_;      // map units per update
   void emit(Sound s, int sector, V3 position, float volume = 1);
   void emitOwn(Sound s, float volume = 1);
-  bool clearLine(int sector, V3 a, V3 b) const;
   Heard hearFrom(int earSector, V3 ear, int sector, V3 position, int portals) const;
   void addImpact(const RayHit& hit);
   void updateGuard(int index, float dt);
@@ -424,6 +430,8 @@ class World {
   float lastKill_{-100}, lastHeal_{-100}, lastFlat_{-100}, still_{};
   V3 lookedAt_;
   bool skipping_{};
+  float bashEnds_{-1};
+  Player::Weapon before_{Player::kNothing};  // what he held before he hit out
   int lastLine_{-1};  // the script that spoke last
   void sayInTurn(int script);
   bool waitsForVoice(const std::string& event) const;

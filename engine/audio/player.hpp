@@ -44,6 +44,7 @@ class AudioPlayer {
   AudioPlayer& operator=(const AudioPlayer&) = delete;
 
   void update(World& world);
+  void pause(bool still);
   bool working() const { return stream_ != nullptr; }
 
  private:

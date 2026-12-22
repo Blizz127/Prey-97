@@ -76,7 +76,7 @@ The first two maps predate this document, and two fields had no written meaning.
 | `bring` | group. They appear and know where the player is |
 | `break` | breakable, xyz the way its pieces fly |
 | `blast` | sector, xyz, radius |
-| `text` | the rest of the line, shown for five seconds |
+| `text` | the rest of the line, shown for five seconds. If it names keys, write it twice, `for the keyboard || for a controller` |
 | `say` | one of the moments in `voices.cfg` |
 | `speak` | line's name, who, optionally `rec=FILE`, then the words. Shown, and spoken if there is a file `line_NAME.wav` or the recording. The words shown for a recording come from `captions.txt` beside it. A name always means the same words. It waits until the line before it is over, unless it ends with an exclamation mark |
 | `aside` | the same, but only if nobody is talking and no scene is running |

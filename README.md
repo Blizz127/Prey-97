@@ -22,7 +22,22 @@ Needs CMake 3.24, Ninja, a C++20 compiler and SDL3 3.2 or newer. Add `-DPREY_FET
     ./build/linux-clang/prey_gpu98 --scene=combat_lab   # three guards who shoot back
     ./build/linux-clang/prey_gpu98 --help
 
-WASD runs, Shift sprints (you cannot fire), Alt walks, the mouse looks, Space jumps, left mouse fires (and restarts after a death), right mouse throws a portal mine, then a second, then switches them on, 1, 2, 3 or the wheel change weapons, middle mouse or F fires the energy gun's nuke, E uses doors, switches and health stations, F5 saves and F9 loads, F1 toggles dithering, F3 changes between the graphics of 1997 and 1999, Space twice skips a scene, Esc quits. `--bob=0` stops the bobbing, `--voice-speed=0.9` makes the voices slower.
+WASD runs, Shift sprints (you cannot fire), Alt walks, the mouse looks, Space jumps, left mouse fires (and restarts after a death), right mouse throws a portal mine, then a second, then switches them on, 1, 2, 3 or the wheel change weapons, middle mouse or F fires the energy gun's nuke, E uses doors, switches and health stations, F5 saves and F9 loads, F1 toggles dithering, F3 changes between the graphics of 1997 and 1999, Q (held) aims along the gun, V hits out with the wrench without putting the gun away, Space twice skips a scene, Esc opens the menu: save, load, look speeds, quit. `--bob=0` stops the bobbing, `--voice-speed=0.9` makes the voices slower.
+
+A controller works as well, before or while the game runs (Xbox, PlayStation, Switch and most others), laid out like the console shooters that everybody knows:
+
+| Control | Does |
+|---|---|
+| Left stick; pressed | walks; sprints until the stick is let go |
+| Right stick; pressed | looks; quick blow with the wrench |
+| Left / right trigger | aims along the gun / fires (held: the energy gun goes on; dead: restarts) |
+| Left / right shoulder | the energy gun's nuke / portal mines |
+| Bottom button (A, cross) | jumps; twice: skips a scene; picks in the menu |
+| Left button (X, square) | uses doors, switches and, held, health stations |
+| Top button (Y, triangle) | next weapon |
+| Right button (B, circle) | quick blow with the wrench |
+| D-pad left, right, up, down | revolver, energy gun, wrench, save |
+| Start | the menu, with look speed, inverted look, help with aiming and vibration |
 
 ## Sound
 

@@ -72,6 +72,7 @@ struct HeldGun {
   int turned{};          // chambers the cylinder has moved on
   float raised{1};       // 0..1 while it is drawn
   bool blaster{}, melee{};  // else the revolver
+  float aim{};           // 0..1: raised to the eye
   float side{};          // blaster: which barrel fired, -1 or 1
 };
 // Gun space (forward +x, left +y, up +z) to the world, with the kick, sway and so on in it.

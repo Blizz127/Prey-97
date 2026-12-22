@@ -1,4 +1,5 @@
-# A gloved right fist around a grip that runs along z, and the forearm behind it.
+# A gloved right fist around a grip that runs along z, and the forearm behind it,
+# which turns at the wrist when the gun is raised to the eye.
 # Knuckles face +x. Origin: the middle of the grip.
 tiles 7
 part root leather .25 .18 .14 sides 10 x          # back of the hand
@@ -30,13 +31,13 @@ part root leather .26 .19 .15 x                   # thumb
 ring -.070 .004 .020 .013 .014
 ring -.030 .019 .034 .011 .011
 ring .010 .021 .038 .008 .008
-part root leather .16 .12 .10 sides 12 x hard     # cuff
+part forearm_r leather .16 .12 .10 sides 12 x hard     # cuff
 ring -.135 -.013 -.018 .038 .041 2.2
 ring -.095 -.013 -.012 .035 .038 2.2
-part root metal .5 .45 .36 x hard                 # its strap
+part forearm_r metal .5 .45 .36 x hard                 # its strap
 ring -.122 -.013 -.016 .0400 .0430 2.2
 ring -.110 -.013 -.014 .0395 .0425 2.2
-part root leather .30 .20 .13 sides 12 x          # sleeve
+part forearm_r leather .30 .20 .13 sides 12 x          # sleeve
 ring -.420 -.050 -.105 .062 .066
 ring -.300 -.034 -.066 .054 .058
 ring -.170 -.016 -.027 .042 .046

@@ -257,10 +257,17 @@ void World::sceneCamera(V3& eye, V3& look, int& sector) const {
   sector = s.sector;
 }
 
+void World::turn(float left, float up) {
+  if (inScene()) return;
+  player.yaw = std::remainder(player.yaw + left, 6.283185307f);
+  player.pitch = std::clamp(player.pitch + up, -1.5f, 1.5f);
+}
+
 void World::skipScene() {
   skipping_ = true;
   for (int i = 0; i < 60 * 60 && inScene(); ++i) step(1 / 60.f, {});
   skipping_ = false;
+  events.push_back("scene skipped");
   talkingUntil = -100;
   cutShort = true;
   sounds.clear();
@@ -473,6 +480,13 @@ void World::substep(float dt, const Input& input) {
   V3 run = player.velocity - up * rise;
   player.sprinting = input.sprint && length(wish) > 0.1f;
   float speed = input.sprint ? movement.sprint : input.walk ? movement.walk : movement.run;
+  const bool aiming = input.aim && !player.sprinting && player.weapon < Player::kWrench && !reloading() && !playerDead() && !inScene();
+  player.aim = std::clamp(player.aim + (aiming ? dt : -dt) / 0.16f, 0.0f, 1.0f);
+  speed *= 1 - 0.40f * player.aim;
+  if (bashEnds_ > 0 && time >= bashEnds_) {
+    bashEnds_ = -1;
+    if (player.weapon == Player::kWrench) takeWeapon(before_);
+  }
   run = run + (wish * speed - run) * (1 - std::exp(-kResponse * dt));
   bool jump = input.jump && player.grounded && !playerDead();
   bool walking = player.grounded && !jump;

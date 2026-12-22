@@ -111,6 +111,12 @@ AudioPlayer::~AudioPlayer() {
   SDL_QuitSubSystem(SDL_INIT_AUDIO);
 }
 
+void AudioPlayer::pause(bool still) {
+  if (!stream_) return;
+  if (still) SDL_PauseAudioStreamDevice(stream_);
+  else SDL_ResumeAudioStreamDevice(stream_);
+}
+
 void AudioPlayer::update(World& world) {
   // The newest line of the story takes the place of anything that is still being said.
   std::optional<Samples> story;

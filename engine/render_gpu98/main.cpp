@@ -17,6 +17,7 @@
 #include <SDL3/SDL_main.h>
 
 #include "../audio/player.hpp"
+#include "../input/pad.hpp"
 #include "renderer.hpp"
 #endif
 
@@ -55,6 +56,7 @@ const char* kUsage = R"(usage: prey_gpu98 [options]
   --graphics=YEAR     1997 for plain light maps; 1999 (default) adds detail textures, shine,
                       shadows, coronas and moving lights. F3 switches
   --voice-speed=N     how fast the new voices speak: 0.6 to 1.5 (default: 1)
+  --pad-script=FILE   for tests: a controller that is worked by lines of "second button-or-axis value"
   --bob=N             how much the view and the gun move with the steps: 0 to 2 (default: 1)
   --volume=N          0-100 (default 70); 0 turns sound off
   --hud               show the crosshair and meters in captures
@@ -66,6 +68,7 @@ const char* kUsage = R"(usage: prey_gpu98 [options]
     --mines=YAW,YAW   throw two mines from there in these directions, then wait 1 s
     --weapon=N        hold weapon 1 (revolver) or 2 (energy gun)
     --nuke=MS         launch the energy gun's nuke, then wait so many milliseconds
+    --aim             look along the gun
     --use             open the door in front, then wait 1 s
     --continue        go on from the latest saved game
     --saves=DIR       where saved games are, instead of the usual place
@@ -76,10 +79,16 @@ controls: 1, 2, 3 or the mouse wheel change weapons, F5 saves, F9 loads,
           left mouse fire (or restart when dead),
           right mouse throw a portal mine, throw the second, switch them on,
           middle mouse or F launch the energy gun's nuke, E use (doors, switches; hold at a health station),
-          F1 dither, Esc quit
+          Q (held) aim, V quick blow with the wrench, F1 dither, Esc menu
+controller: left stick walk (press: sprint), right stick look, left trigger aim, right
+          trigger fire, A jump, X use, Y next weapon, B or right stick pressed: quick
+          blow, RB portal mines, LB nuke, cross: revolver, energy gun, wrench, save,
+          Start menu
 )";
 
 struct Options {
+  bool aim{};
+  std::string padScript;
   float bob{1}, voiceSpeed{1};
   std::string graphics{"1999"};
   bool skip{};        // the scene that a level opens with
@@ -137,10 +146,12 @@ Options parseArgs(int argc, char** argv) {
       if (value != "1997" && value != "1999") throw std::runtime_error("--graphics is 1997 or 1999");
       o.graphics = value;
     } else if (a == "--voice-speed") o.voiceSpeed = std::clamp(std::stof(value), 0.6f, 1.5f);
+    else if (a == "--pad-script") o.padScript = value;
     else if (a == "--bob") o.bob = std::clamp(std::stof(value), 0.0f, 2.0f);
     else if (a == "--weapon") o.weapon = integer(value, 1, 3, "--weapon");
     else if (a == "--nuke") o.nuke = integer(value, 0, 20000, "--nuke");
     else if (a == "--use") o.use = true;
+    else if (a == "--aim") o.aim = true;
     else if (a == "--continue") o.resume = true;
     else if (a == "--saves") o.saves = value;
     else if (a == "--shots") o.shots = integer(value, 0, 60, "--shots");
@@ -313,7 +324,7 @@ std::vector<std::string> voiceFolders(const Options& o, const Game& game) {
 using Level = std::unique_ptr<prey::World>;
 
 // Two saved games: the one the player makes, and one from the start of the latest level.
-constexpr const char *kQuick = "quick.save", *kAuto = "level.save";
+constexpr const char *kQuick = "quick.save", *kAuto = "level.save", *kControls = "controls.cfg";
 class Saves {
  public:
   explicit Saves(const std::string& folder) : folder_(folder) {
@@ -346,6 +357,7 @@ class Saves {
     saved.assign(std::istreambuf_iterator<char>(in), {});
     return scene;
   }
+  std::string path(const char* name) const { return folder_.empty() ? std::string() : (folder_ / name).string(); }
   const char* newer() const {
     std::error_code a, b;
     auto quick = std::filesystem::last_write_time(folder_ / kQuick, a), level = std::filesystem::last_write_time(folder_ / kAuto, b);
@@ -354,6 +366,92 @@ class Saves {
 
  private:
   std::filesystem::path folder_;
+};
+
+// The controller in use: whichever was plugged in last.
+class Pad {
+ public:
+  Pad() { SDL_InitSubSystem(SDL_INIT_GAMEPAD); }
+  ~Pad() {
+    close();
+    if (test_) SDL_CloseJoystick(test_);
+    SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
+  }
+  Pad(const Pad&) = delete;
+  Pad& operator=(const Pad&) = delete;
+  void open(SDL_JoystickID id) {
+    if (pad_ && SDL_GetGamepadID(pad_) == id) return;
+    if (SDL_Gamepad* g = SDL_OpenGamepad(id)) {
+      close();
+      pad_ = g;
+      std::cout << "controller: " << (SDL_GetGamepadName(g) ? SDL_GetGamepadName(g) : "without a name") << "\n";
+    }
+  }
+  bool lost(SDL_JoystickID id) {
+    if (!pad_ || SDL_GetGamepadID(pad_) != id) return false;
+    close();
+    return true;
+  }
+  float axis(SDL_GamepadAxis a) const { return pad_ ? std::clamp(float(SDL_GetGamepadAxis(pad_, a)) / 32767, -1.0f, 1.0f) : 0; }
+  bool held(SDL_GamepadButton b) const { return pad_ && SDL_GetGamepadButton(pad_, b); }
+  void rumble(float strong, float weak, int ms) const {
+    if (pad_) SDL_RumbleGamepad(pad_, Uint16(strong * 65535), Uint16(weak * 65535), Uint32(ms));
+  }
+  // What is written on the button at the bottom: A here, a cross there.
+  const char* confirm() const {
+    switch (pad_ ? SDL_GetGamepadButtonLabel(pad_, SDL_GAMEPAD_BUTTON_SOUTH) : SDL_GAMEPAD_BUTTON_LABEL_A) {
+      case SDL_GAMEPAD_BUTTON_LABEL_CROSS: return "X";
+      case SDL_GAMEPAD_BUTTON_LABEL_B: return "B";
+      default: return "A";
+    }
+  }
+  prey::PadState state() const {
+    return {{axis(SDL_GAMEPAD_AXIS_LEFTX), axis(SDL_GAMEPAD_AXIS_LEFTY)}, {axis(SDL_GAMEPAD_AXIS_RIGHTX), axis(SDL_GAMEPAD_AXIS_RIGHTY)},
+            axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER), axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)};
+  }
+  // For tests: a controller of our own, worked by lines of "<second> <axis or button> <value>".
+  void script(const std::string& file) {
+    std::ifstream in(file);
+    if (!in) throw std::runtime_error("cannot read " + file);
+    float at = 0, value = 0;
+    std::string what;
+    while (in >> at >> what >> value) moves_.push_back({at, what, value});
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    desc.name = "Scripted controller";
+    test_ = SDL_OpenJoystick(SDL_AttachVirtualJoystick(&desc));
+    if (!test_) throw std::runtime_error(std::string("scripted controller: ") + SDL_GetError());
+    for (SDL_GamepadAxis a : {SDL_GAMEPAD_AXIS_LEFT_TRIGGER, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER}) SDL_SetJoystickVirtualAxis(test_, a, -32768);
+  }
+  void follow(float seconds) {
+    std::string moved;  // a press and its release are never in one frame, however slow it is
+    for (; test_ && next_ < moves_.size() && moves_[next_].at <= seconds && moves_[next_].what != moved; ++next_) {
+      const Move& m = moves_[next_];
+      moved = m.what;
+      if (SDL_GamepadAxis a = SDL_GetGamepadAxisFromString(m.what.c_str()); a != SDL_GAMEPAD_AXIS_INVALID) {
+        const bool trigger = a >= SDL_GAMEPAD_AXIS_LEFT_TRIGGER;
+        SDL_SetJoystickVirtualAxis(test_, a, Sint16(trigger ? m.value * 65535 - 32768 : m.value * 32767));
+      } else if (SDL_GamepadButton b = SDL_GetGamepadButtonFromString(m.what.c_str()); b != SDL_GAMEPAD_BUTTON_INVALID) {
+        SDL_SetJoystickVirtualButton(test_, b, m.value != 0);
+      } else {
+        throw std::runtime_error("controllers have no " + m.what);
+      }
+    }
+  }
+
+ private:
+  void close() {
+    if (pad_) SDL_CloseGamepad(pad_);
+    pad_ = nullptr;
+  }
+  struct Move { float at; std::string what; float value; };
+  SDL_Gamepad* pad_{};
+  SDL_Joystick* test_{};
+  std::vector<Move> moves_;
+  size_t next_{};
 };
 
 int play(Level level, const Options& o, const Game& game, prey::RenderOptions render, const std::vector<prey::CameraPose>& demo,
@@ -391,8 +489,37 @@ int play(Level level, const Options& o, const Game& game, prey::RenderOptions re
   const char* wanted = nullptr;  // a saved game to load
   if (o.resume) wanted = saves.newer();
   else if (!viewer && o.map.empty()) saves.write(kAuto, scene, *level);
+  prey::Controls controls;
+  {
+    std::ifstream in(saves.path(kControls));
+    controls = prey::readControls(in);
+  }
+  Pad pad;
+  if (!o.padScript.empty()) pad.script(o.padScript);
+  prey::PadLook look;
+  bool byPad = false, sprinting = false, firing = false;  // the last thing touched was the controller; its triggers and sticks
+  float felt = -100, feltShot = -100;                     // hurts and shots that were felt already
+  size_t blastsFelt = 0;
+  enum Entry { kGoOn, kSave, kLoad, kLook, kMouse, kInvert, kAssist, kRumble, kLooks, kQuit, kEntries };
+  int at = -1;  // the line of the menu, or -1 while the game runs
+  auto openMenu = [&](bool open) {
+    at = open ? int(kGoOn) : -1;
+    audio.pause(open);
+    SDL_SetWindowRelativeMouseMode(window.w, !open);
+    if (!open) {
+      std::ofstream out(saves.path(kControls));
+      prey::writeControls(out, controls);
+    }
+  };
+  auto entries = [&] {
+    const char* helps[] = {"off", "light", "normal"};
+    return std::vector<std::string>{"Go on", "Save", "Load the last save", "Look speed, controller: " + std::to_string(controls.look), "Look speed, mouse: " + std::to_string(controls.mouse),
+                                    std::string("Up and down, controller: ") + (controls.invert ? "inverted" : "normal"), std::string("Aiming help, controller: ") + helps[controls.assist],
+                                    std::string("Vibration: ") + (controls.rumble ? "on" : "off"), std::string("Graphics: ") + (render.rich ? "1999" : "1997"), "Quit"};
+  };
   Uint64 hintAt = 0, hintSeen = 0;  // when a scene was asked to be skipped, and when we said how
   Uint64 last = SDL_GetTicksNS(), frames = 0, played = 0, slowest = 0;
+  const Uint64 began = last;
   for (bool running = true; running;) {
     prey::World& world = *level;
     // After a death: back to the player's own save if it is from this level, else to its start.
@@ -405,12 +532,55 @@ int play(Level level, const Options& o, const Game& game, prey::RenderOptions re
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
       if (e.type == SDL_EVENT_QUIT) running = false;
-      // A scene is skipped by pressing Space, Enter or Escape twice. Once, or anything else, only
-      // shows how: the key or click that started the game must not cost the opening.
-      if (world.inScene() && (e.type == SDL_EVENT_KEY_DOWN || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN || e.type == SDL_EVENT_MOUSE_WHEEL)) {
+      if (e.type == SDL_EVENT_GAMEPAD_ADDED) pad.open(e.gdevice.which);
+      if (e.type == SDL_EVENT_GAMEPAD_REMOVED && pad.lost(e.gdevice.which) && byPad && at < 0 && !viewer) openMenu(true);
+      const bool key = e.type == SDL_EVENT_KEY_DOWN, button = e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN, click = e.type == SDL_EVENT_MOUSE_BUTTON_DOWN;
+      if (key || click) byPad = false;
+      if (button || (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION && std::abs(int(e.gaxis.value)) > 12000)) byPad = true;
+      const auto pressed = button ? SDL_GamepadButton(e.gbutton.button) : SDL_GAMEPAD_BUTTON_INVALID;
+      // --- the menu
+      if (at >= 0) {
+        if (!key && !button) continue;
+        const SDL_Keycode code = key ? e.key.key : 0;
+        if (code == SDLK_UP || code == SDLK_W || pressed == SDL_GAMEPAD_BUTTON_DPAD_UP) at = (at + kEntries - 1) % kEntries;
+        if (code == SDLK_DOWN || code == SDLK_S || pressed == SDL_GAMEPAD_BUTTON_DPAD_DOWN) at = (at + 1) % kEntries;
+        const bool yes = (key && !e.key.repeat && (code == SDLK_RETURN || code == SDLK_SPACE)) || pressed == SDL_GAMEPAD_BUTTON_SOUTH;
+        const int way = code == SDLK_LEFT || code == SDLK_A || pressed == SDL_GAMEPAD_BUTTON_DPAD_LEFT ? -1 : code == SDLK_RIGHT || code == SDLK_D || pressed == SDL_GAMEPAD_BUTTON_DPAD_RIGHT || yes ? 1 : 0;
+        auto wrap = [](int v, int by, int low, int high) { return v + by > high ? low : v + by < low ? high : v + by; };
+        if (way) {
+          if (at == kLook) controls.look = wrap(controls.look, way, 1, 10);
+          if (at == kMouse) controls.mouse = wrap(controls.mouse, way, 1, 10);
+          if (at == kInvert) controls.invert = !controls.invert;
+          if (at == kAssist) controls.assist = wrap(controls.assist, way, 0, 2);
+          if (at == kRumble) {
+            controls.rumble = !controls.rumble;
+            if (controls.rumble) pad.rumble(.5f, .5f, 200);
+          }
+          if (at == kLooks) render.rich = !render.rich;
+        }
+        const bool away = (key && !e.key.repeat && code == SDLK_ESCAPE) || pressed == SDL_GAMEPAD_BUTTON_START || pressed == SDL_GAMEPAD_BUTTON_EAST;
+        if (yes && at == kQuit) running = false;
+        else if (yes && at == kSave) {
+          const bool ok = !world.playerDead() && saves.write(kQuick, scene, world);
+          world.say(ok ? "Saved." : "The game could not be saved.");
+          openMenu(false);
+        } else if (yes && at == kLoad) {
+          wanted = kQuick;
+          openMenu(false);
+        } else if (away || (yes && at == kGoOn)) openMenu(false);
+        continue;
+      }
+      if (pressed == SDL_GAMEPAD_BUTTON_START || (key && !e.key.repeat && e.key.key == SDLK_ESCAPE)) {
+        if (viewer) running = false;
+        else openMenu(true);
+        continue;
+      }
+      // --- a scene. It is skipped by pressing Space or Enter, or A on the controller, twice. Once, or
+      // anything else, only shows how: the key or click that started the game must not cost the opening.
+      if (world.inScene() && (key || button || click || e.type == SDL_EVENT_MOUSE_WHEEL)) {
         const Uint64 now = SDL_GetTicks();
-        if (e.type == SDL_EVENT_KEY_DOWN && e.key.repeat) continue;
-        const bool meant = e.type == SDL_EVENT_KEY_DOWN && (e.key.key == SDLK_SPACE || e.key.key == SDLK_RETURN || e.key.key == SDLK_ESCAPE);
+        if (key && e.key.repeat) continue;
+        const bool meant = (key && (e.key.key == SDLK_SPACE || e.key.key == SDLK_RETURN)) || pressed == SDL_GAMEPAD_BUTTON_SOUTH;
         if (meant && hintAt && now - hintAt < 3000) {
           world.skipScene();
           hintAt = hintSeen = 0;
@@ -420,26 +590,54 @@ int play(Level level, const Options& o, const Game& game, prey::RenderOptions re
         }
         continue;
       }
-      if (e.type == SDL_EVENT_MOUSE_MOTION) world.look(e.motion.xrel, e.motion.yrel);
-      if (viewer && e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) continue;
-      if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT) {
-        if (!world.playerDead()) world.pullTrigger();
-        else if (world.time - world.diedTime > 1) {
-          if (diedWithSave) wanted = kQuick;
-          else world.restart();
-        }
-      }
-      if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_RIGHT) world.throwMine();
-      if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_MIDDLE) world.launchNuke();
-      if (e.type == SDL_EVENT_MOUSE_WHEEL && !viewer && e.wheel.y != 0)
+      // --- the game
+      auto nextWeapon = [&](int by) {
         for (int i = 1; i <= 3; ++i) {  // the next one that the player has
-          auto next = prey::Player::Weapon((int(world.player.weapon) + (e.wheel.y < 0 ? i : 3 - i)) % 3);
+          auto next = prey::Player::Weapon((int(world.player.weapon) + (by > 0 ? i : 3 - i)) % 3);
           if (!world.player.has[next]) continue;
           world.takeWeapon(next);
           break;
         }
-      if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
-        if (e.key.key == SDLK_ESCAPE) running = false;
+      };
+      auto again = [&] {
+        if (world.time - world.diedTime <= 1) return;
+        if (diedWithSave) wanted = kQuick;
+        else world.restart();
+      };
+      auto saveNow = [&] {
+        if (world.playerDead()) return;
+        world.say(saves.write(kQuick, scene, world) ? "Saved." : "The game could not be saved.");
+      };
+      if (e.type == SDL_EVENT_MOUSE_MOTION) world.look(e.motion.xrel * controls.mouseScale() * (1 - .35f * world.player.aim), e.motion.yrel * controls.mouseScale() * (1 - .35f * world.player.aim));
+      if (viewer && (click || button)) continue;
+      if (click && e.button.button == SDL_BUTTON_LEFT) {
+        if (!world.playerDead()) world.pullTrigger();
+        else again();
+      }
+      if (click && e.button.button == SDL_BUTTON_RIGHT) world.throwMine();
+      if (click && e.button.button == SDL_BUTTON_MIDDLE) world.launchNuke();
+      if (e.type == SDL_EVENT_MOUSE_WHEEL && !viewer && e.wheel.y != 0) nextWeapon(e.wheel.y < 0 ? 1 : -1);
+      if (button) {
+        if (world.playerDead()) {
+          if (pressed == SDL_GAMEPAD_BUTTON_SOUTH) again();
+          continue;
+        }
+        switch (pressed) {
+          case SDL_GAMEPAD_BUTTON_WEST: world.use(); break;
+          case SDL_GAMEPAD_BUTTON_NORTH: nextWeapon(1); break;
+          case SDL_GAMEPAD_BUTTON_EAST:
+          case SDL_GAMEPAD_BUTTON_RIGHT_STICK: world.bash(); break;
+          case SDL_GAMEPAD_BUTTON_LEFT_STICK: sprinting = !sprinting; break;
+          case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: world.throwMine(); break;
+          case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: world.launchNuke(); break;
+          case SDL_GAMEPAD_BUTTON_DPAD_LEFT: world.takeWeapon(prey::Player::kRevolver); break;
+          case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: world.takeWeapon(prey::Player::kBlaster); break;
+          case SDL_GAMEPAD_BUTTON_DPAD_UP: world.takeWeapon(prey::Player::kWrench); break;
+          case SDL_GAMEPAD_BUTTON_DPAD_DOWN: saveNow(); break;
+          default: break;
+        }
+      }
+      if (key && !e.key.repeat) {
         if (viewer) {
           if (e.key.key == SDLK_G) world.gravity95 = !world.gravity95;
           if (e.key.key == SDLK_V) world.ghost95 = !world.ghost95;
@@ -447,14 +645,12 @@ int play(Level level, const Options& o, const Game& game, prey::RenderOptions re
           continue;
         }
         if (e.key.key == SDLK_F) world.launchNuke();
+        if (e.key.key == SDLK_V) world.bash();
         if (e.key.key == SDLK_E) world.use();
         if (e.key.key == SDLK_1) world.takeWeapon(prey::Player::kRevolver);
         if (e.key.key == SDLK_2) world.takeWeapon(prey::Player::kBlaster);
         if (e.key.key == SDLK_3) world.takeWeapon(prey::Player::kWrench);
-        if (e.key.key == SDLK_F5 && !world.playerDead()) {
-          bool ok = saves.write(kQuick, scene, world);
-          world.say(ok ? "Saved." : "The game could not be saved.");
-        }
+        if (e.key.key == SDLK_F5) saveNow();
         if (e.key.key == SDLK_F9) wanted = kQuick;
         if (e.key.key == SDLK_F3) {
           render.rich = !render.rich;
@@ -464,9 +660,20 @@ int play(Level level, const Options& o, const Game& game, prey::RenderOptions re
         if (e.key.key == SDLK_F2) { world.player.fastFire = !world.player.fastFire; world.events.push_back(world.player.fastFire ? "fast fire on" : "fast fire off"); }
       }
     }
+    pad.follow(float(double(SDL_GetTicksNS() - began) * 1e-9));
+    world.pad = byPad;
+    render.skipWords = byPad ? std::string("Press ") + pad.confirm() + " twice to skip" : "Press SPACE twice to skip";
+    if (at >= 0) {
+      render.menu = prey::RenderOptions::Menu{"PREY", entries(), at};
+      renderer->drawToWindow(world, render);
+      render.menu.reset();
+      last = SDL_GetTicksNS();
+      continue;
+    }
+    const float frame = std::min(float(double(SDL_GetTicksNS() - last) * 1e-9), 0.1f);
     const bool* k = SDL_GetKeyboardState(nullptr);
     // The energy gun keeps firing while the button is down.
-    if (!viewer && !world.inScene() && k[SDL_SCANCODE_E]) world.keepUsing(float(double(SDL_GetTicksNS() - last) * 1e-9));
+    if (!viewer && !world.inScene() && (k[SDL_SCANCODE_E] || pad.held(SDL_GAMEPAD_BUTTON_WEST))) world.keepUsing(frame);
     if (!viewer && !world.inScene() && world.player.weapon == prey::Player::kBlaster && (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK)) world.pullTrigger();
     input.forward = float(k[SDL_SCANCODE_W]) - float(k[SDL_SCANCODE_S]);
     input.strafe = float(k[SDL_SCANCODE_D]) - float(k[SDL_SCANCODE_A]);
@@ -474,6 +681,40 @@ int play(Level level, const Options& o, const Game& game, prey::RenderOptions re
     input.sprint = k[SDL_SCANCODE_LSHIFT];
     input.walk = k[SDL_SCANCODE_LALT];
     input.rise = viewer && !world.gravity95 ? float(k[SDL_SCANCODE_SPACE]) - float(k[SDL_SCANCODE_C]) : 0.0f;
+    input.aim = k[SDL_SCANCODE_Q];
+    if (!viewer) {
+      const prey::PadState s = pad.state();
+      const prey::Stick walk = prey::deadzone(s.left, 0.20f);
+      input.forward = std::clamp(input.forward - walk.y, -1.0f, 1.0f);
+      input.strafe = std::clamp(input.strafe + walk.x, -1.0f, 1.0f);
+      input.jump = input.jump || pad.held(SDL_GAMEPAD_BUTTON_SOUTH);
+      input.aim = input.aim || s.aim > 0.35f;
+      const bool fire = s.fire > (firing ? 0.25f : 0.45f);
+      if (fire && !firing && world.playerDead() && world.time - world.diedTime > 1) {
+        if (diedWithSave) wanted = kQuick;
+        else world.restart();
+      } else if (fire && !world.inScene() && !world.playerDead() && (!firing || world.player.weapon == prey::Player::kBlaster)) {
+        sprinting = false;
+        world.player.sprinting = false;
+        world.pullTrigger();
+      }
+      firing = fire;
+      if (walk.y > -0.5f || input.aim) sprinting = false;
+      input.sprint = input.sprint || sprinting;
+      look.update(world, s, controls, frame);
+      // What the hands feel: shots, blows, and what blows up nearby.
+      if (byPad && controls.rumble) {
+        if (world.shotTime > feltShot && world.time - world.shotTime < .1f) world.player.weapon == prey::Player::kRevolver ? pad.rumble(.55f, .75f, 110) : pad.rumble(.10f, .45f, 60);
+        if (world.hurtTime > felt && world.time - world.hurtTime < .1f) pad.rumble(.85f, .5f, 220);
+        if (world.blasts.size() > blastsFelt) {
+          const float far = prey::length(world.blasts.back().position - world.player.eye);
+          if (far < 18) pad.rumble(1 - far / 24, .8f - far / 30, 420);
+        }
+      }
+      feltShot = world.shotTime;
+      felt = world.hurtTime;
+      blastsFelt = world.blasts.size();
+    }
     Uint64 now = SDL_GetTicksNS();
     world.step(float(double(now - last) * 1e-9), input);
     last = now;
@@ -612,6 +853,7 @@ int main(int argc, char** argv) {
       world.pullTrigger();
     }
     for (int i = 0; i < int(o.walk * 60); ++i) world.step(1 / 60.f, {1, 0, false});
+    if (o.aim) world.player.aim = 1;
     printEvents(world);
     prey::RenderOptions render;
     render.portalDepth = o.portalDepth;
