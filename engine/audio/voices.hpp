@@ -12,11 +12,11 @@
 namespace prey {
 
 struct VoiceScript {
-  struct Line { Cue cue; std::string file; };
+  struct Line { Cue cue; std::string file, set; };  // set: which cast it belongs to
   std::vector<Line> lines;
   std::map<std::string, std::string> sounds;  // built-in sound name -> file that replaces it
 };
-// Lines of "<cue> <file>" and "sound <name> <file>". Throws std::runtime_error with the line.
+// Lines of "<cue> <file>", "sound <name> <file>" and "set <name>" for the lines that follow. Throws std::runtime_error with the line.
 VoiceScript parseVoices(std::istream& in, const std::string& source);
 
 class Narrator {

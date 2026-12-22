@@ -118,9 +118,9 @@ int main() {
   CHECK(count(enemy, 5, {}, Sound::kStep, false) > 3);
   CHECK(count(enemy, 5, {}, Sound::kBolt, false) > 0);
   {  // Voices: which line, and when to be quiet.
-    std::istringstream cfg("# x\nstart a.wav\nkill b.wav # y\nkill c.wav\nsound break boom.wav\n");
+    std::istringstream cfg("# x\nstart a.wav\nset two\nkill b.wav # y\nkill c.wav\nsound break boom.wav\n");
     VoiceScript script = parseVoices(cfg, "t");
-    CHECK(script.lines.size() == 3 && script.sounds.at("break") == "boom.wav" && script.lines[2].cue == Cue::kKill);
+    CHECK(script.lines.size() == 3 && script.sounds.at("break") == "boom.wav" && script.lines[2].cue == Cue::kKill && script.lines[0].set.empty() && script.lines[2].set == "two");
     for (const char* bad : {"nothing a.wav\n", "kill\n", "kill ../a.wav\n", "sound moo a.wav\n"}) {
       bool threw = false;
       std::istringstream in(bad);

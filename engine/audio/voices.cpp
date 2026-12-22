@@ -14,7 +14,7 @@ constexpr float kPatience = 6;  // a remark about something longer ago is droppe
 
 VoiceScript parseVoices(std::istream& in, const std::string& source) {
   VoiceScript script;
-  std::string text;
+  std::string text, set;
   for (int number = 1; std::getline(in, text); ++number) {
     text.resize(std::min(text.size(), text.find('#')));
     std::istringstream words(text);
@@ -23,6 +23,10 @@ VoiceScript parseVoices(std::istream& in, const std::string& source) {
     auto fail = [&](const std::string& why) { throw std::runtime_error(source + ":" + std::to_string(number) + ": " + why); };
     auto plainName = [&](const std::string& f) { if (f.find_first_of("/\\") != std::string::npos) fail("files are named without a folder"); };
     if (!(words >> a)) fail("expected a file");
+    if (kind == "set") {
+      set = a;
+      continue;
+    }
     if (kind == "sound") {
       if (!(words >> b)) fail("expected a file");
       plainName(b);
@@ -33,7 +37,7 @@ VoiceScript parseVoices(std::istream& in, const std::string& source) {
     auto cue = std::find(kCueNames.begin(), kCueNames.end(), kind);
     if (cue == kCueNames.end()) fail("unknown moment " + kind);
     plainName(a);
-    script.lines.push_back({Cue(cue - kCueNames.begin()), a});
+    script.lines.push_back({Cue(cue - kCueNames.begin()), a, set});
   }
   return script;
 }

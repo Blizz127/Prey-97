@@ -45,7 +45,9 @@ const char* kUsage = R"(usage: prey_gpu98 [options]
   --no-dither16       full colour instead of 16-bit output with 4x4 Bayer dithering
   --sounds=FOLDER     WAV files to use (default: sounds/ next to the game)
   --voices=DIR        recorded lines and sounds named in the game's voices.cfg (default:
-                      $PREY_AUDIO98, then voices/ in the game's folder)
+                      $PREY_AUDIO98, $PREY_VOICES, voices/ in the game's folder)
+  --voice-set=NAME    whose lines to use, by the sets in voices.cfg: 1998 (default) or
+                      new, which tools/generate_voices.py makes
   --volume=N          0-100 (default 70); 0 turns sound off
   --hud               show the crosshair and meters in captures
   --capture=FILE.bmp  render one frame offscreen and exit
@@ -65,7 +67,7 @@ controls: 1 and 2 or the mouse wheel change weapons,
 )";
 
 struct Options {
-  std::string game, voices, scene, map, prototypeRoot, assets95, textures, demo, capture, pose, push, mines, sounds;
+  std::string game, voices, voiceSet{"1998"}, scene, map, prototypeRoot, assets95, textures, demo, capture, pose, push, mines, sounds;
   bool check{}, dither{true}, hud{};
   int demoFrame{0}, portalDepth{3}, bounces{3}, internalHeight{0}, width{1280}, height{720}, volume{70}, shots{}, weapon{1};
   float walk{}, wait{};
@@ -108,6 +110,7 @@ Options parseArgs(int argc, char** argv) {
     else if (a == "--mines") o.mines = value;
     else if (a == "--wait") o.wait = float(integer(value, 0, 600, "--wait"));
     else if (a == "--voices") o.voices = value;
+    else if (a == "--voice-set") o.voiceSet = value;
     else if (a == "--weapon") o.weapon = integer(value, 1, 2, "--weapon");
     else if (a == "--shots") o.shots = integer(value, 0, 60, "--shots");
     else if (a == "--walk") o.walk = float(integer(value, 0, 600, "--walk"));
@@ -264,14 +267,15 @@ prey::VoiceScript voiceScript(const Game& game) {
   std::ifstream in(game.folder / "voices.cfg");
   return in ? prey::parseVoices(in, (game.folder / "voices.cfg").string()) : prey::VoiceScript{};
 }
-// Where the recordings are, or empty.
-std::string voiceFolder(const Options& o, const Game& game) {
-  if (!o.voices.empty()) return o.voices;
-  std::error_code ignored;
-  const char* set = std::getenv("PREY_AUDIO98");
-  for (const std::filesystem::path& p : {std::filesystem::path(set ? set : ""), game.folder / "voices"})
-    if (!p.empty() && std::filesystem::is_directory(p, ignored)) return p.string();
-  return {};
+// Where spoken lines may be.
+std::vector<std::string> voiceFolders(const Options& o, const Game& game) {
+  if (!o.voices.empty()) return {o.voices};
+  std::vector<std::string> out;
+  for (const char* name : {"PREY_AUDIO98", "PREY_VOICES"})
+    if (const char* set = std::getenv(name)) out.push_back(set);
+  out.push_back((game.folder / "voices").string());
+  out.push_back((std::filesystem::path(PREY_SOURCE_DIR) / "voices").string());
+  return out;
 }
 
 int play(prey::World& world, const Options& o, const Game& game, prey::RenderOptions render, const std::vector<prey::CameraPose>& demo) {
@@ -288,14 +292,15 @@ int play(prey::World& world, const Options& o, const Game& game, prey::RenderOpt
   std::cout << "renderer: SDL_GPU/" << renderer.driver() << "\n";
   int recorded = 0;
   prey::SoundBank bank;
-  if (o.volume > 0 && !viewer) bank = prey::loadSounds(soundFolder(o, game), recorded, voiceScript(game), voiceFolder(o, game));
+  if (o.volume > 0 && !viewer) bank = prey::loadSounds(soundFolder(o, game), recorded, voiceScript(game), voiceFolders(o, game));
   prey::Voices voices;
-  if (o.volume > 0 && !viewer) voices = prey::loadVoices(voiceScript(game), voiceFolder(o, game));
+  if (o.volume > 0 && !viewer) voices = prey::loadVoices(voiceScript(game), voiceFolders(o, game), o.voiceSet);
   const size_t spoken = voices.lines.size();
+  const std::string cast = voices.set;
   prey::AudioPlayer audio(std::move(bank), float(o.volume) / 100, std::move(voices));
   if (audio.working())
     std::cout << "sound: " << SDL_GetCurrentAudioDriver() << ", " << recorded << " recorded, "
-              << (o.volume ? prey::kSoundCount - recorded : 0) << " built in, " << spoken << " spoken lines\n";
+              << (o.volume ? prey::kSoundCount - recorded : 0) << " built in, " << spoken << " spoken lines" << (spoken ? " (" + cast + ")" : "") << "\n";
   else
     std::cout << "sound: off (" << SDL_GetError() << ")\n";
   SDL_SetWindowRelativeMouseMode(window.w, true);

@@ -9,18 +9,21 @@
 
 namespace prey {
 
-// Uses <folder>/<name>.wav where it exists and the built-in sound elsewhere.
+// Uses the recording that the script names, else <folder>/<name>.wav, else the built-in sound.
 // `loaded` receives how many files were used. Unreadable files are reported.
-SoundBank loadSounds(const std::string& folder, int& loaded, const VoiceScript& script = {}, const std::string& recordings = {});
+SoundBank loadSounds(const std::string& folder, int& loaded, const VoiceScript& script = {}, const std::vector<std::string>& recordings = {});
 // At kSourceRate. Empty, with a warning, if the file cannot be used.
 Samples loadWav(const std::string& path);
 
 // Spoken lines, ready to play. Lines whose file is missing are left out.
 struct Voices {
+  std::string set;
   std::vector<Cue> cues;
   std::vector<Samples> lines;
 };
-Voices loadVoices(const VoiceScript& script, const std::string& recordings);
+// Each file is looked for in all folders. Characters keep one voice: only lines of one set are
+// used, `set` if it has any, else the first set in the script that has.
+Voices loadVoices(const VoiceScript& script, const std::vector<std::string>& folders, std::string set);
 
 class AudioPlayer {
  public:

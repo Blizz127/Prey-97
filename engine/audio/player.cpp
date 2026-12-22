@@ -24,34 +24,44 @@ Samples loadWav(const std::string& path) {
   return out;
 }
 
-SoundBank loadSounds(const std::string& folder, int& loaded, const VoiceScript& script, const std::string& recordings) {
-  namespace fs = std::filesystem;
+namespace {
+std::string findFile(const std::vector<std::string>& folders, const std::string& name) {
+  std::error_code ignored;
+  for (const std::string& f : folders)
+    if (std::filesystem::path p = std::filesystem::path(f) / name; !f.empty() && std::filesystem::exists(p, ignored)) return p.string();
+  return {};
+}
+}  // namespace
+
+SoundBank loadSounds(const std::string& folder, int& loaded, const VoiceScript& script, const std::vector<std::string>& recordings) {
   SoundBank bank;
   loaded = 0;
   for (int i = 0; i < kSoundCount; ++i) {
     Samples& out = bank[size_t(i)];
     std::string name = kSoundNames[size_t(i)];
-    std::error_code ignored;
-    fs::path file = fs::path(folder) / (name + ".wav");
-    if (folder.empty() || !fs::exists(file, ignored)) {
-      auto r = script.sounds.find(name);
-      file = r == script.sounds.end() || recordings.empty() ? fs::path() : fs::path(recordings) / r->second;
-    }
-    if (!file.empty() && fs::exists(file, ignored)) out = loadWav(file.string());
+    std::string file;
+    if (auto r = script.sounds.find(name); r != script.sounds.end()) file = findFile(recordings, r->second);
+    if (file.empty() && !folder.empty()) file = findFile({folder}, name + ".wav");
+    if (!file.empty()) out = loadWav(file);
     if (!out.empty()) ++loaded;
     else out = synthesize(Sound(i));
   }
   return bank;
 }
 
-Voices loadVoices(const VoiceScript& script, const std::string& recordings) {
+Voices loadVoices(const VoiceScript& script, const std::vector<std::string>& folders, std::string set) {
+  auto has = [&](const std::string& wanted) {
+    return std::any_of(script.lines.begin(), script.lines.end(), [&](const auto& l) { return l.set == wanted && !findFile(folders, l.file).empty(); });
+  };
+  if (!has(set))
+    for (const auto& line : script.lines)
+      if (has(line.set)) { set = line.set; break; }
   Voices v;
-  if (recordings.empty()) return v;
-  std::error_code ignored;
+  v.set = set;
   for (const auto& line : script.lines) {
-    std::filesystem::path file = std::filesystem::path(recordings) / line.file;
-    if (!std::filesystem::exists(file, ignored)) continue;
-    Samples s = loadWav(file.string());
+    std::string file = line.set == set ? findFile(folders, line.file) : "";
+    if (file.empty()) continue;
+    Samples s = loadWav(file);
     if (s.empty()) continue;
     v.cues.push_back(line.cue);
     v.lines.push_back(std::move(s));

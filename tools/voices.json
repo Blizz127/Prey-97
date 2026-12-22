@@ -1,0 +1,53 @@
+{
+  "model": "eleven_multilingual_v2",
+  "voices": {
+    "talon": {
+      "name": "Prey - Talon (designed)",
+      "description": "Native American man in his mid twenties from a small reservation in Arizona. Low, slightly rough voice, natural Southwestern American accent. Tough, dry and sardonic, with real warmth and doubt underneath. Close microphone, clean studio recording, no reverb.",
+      "sample": "I fix cars. That's what I do. I never asked for any of this, and I never believed the stories. But something out there took my people, and it is going to be very sorry that it left me standing.",
+      "settings": {"stability": 0.4, "similarity_boost": 0.75, "style": 0.35, "speed": 1.0}
+    },
+    "grandfather": {
+      "name": "Prey - Great-grandfather (designed)",
+      "description": "Very old Native American man, an Apache elder, close to a hundred years. Deep, weathered, breathy voice. Slow and calm, dignified, with a dry sense of humor. Close microphone, clean studio recording, no reverb.",
+      "sample": "You came a long way to find an old man who has been dead for years. Sit down. Breathe. There is time, even here. You were always in such a hurry, and you never once asked where you were going.",
+      "settings": {"stability": 0.55, "similarity_boost": 0.75, "style": 0.2, "speed": 0.92}
+    }
+  },
+  "lines": {
+    "new_gf_start_1": ["grandfather", "Wake up. You are a long way from home."],
+    "new_talon_start_1": ["talon", "Okay. Not the garage. Definitely not the garage."],
+    "new_talon_start_2": ["talon", "Whoever brought me here is going to wish they hadn't."],
+
+    "new_talon_spotted_1": ["talon", "Yeah. I see you too."],
+    "new_talon_spotted_2": ["talon", "Company."],
+    "new_talon_spotted_3": ["talon", "You picked the wrong guy to kidnap."],
+    "new_talon_spotted_4": ["talon", "Come on, then. I'm right here."],
+    "new_talon_spotted_5": ["talon", "Great. This one's got a gun."],
+    "new_talon_spotted_6": ["talon", "Tell your boss I want a ride home."],
+
+    "new_talon_kill_1": ["talon", "Stay down."],
+    "new_talon_kill_2": ["talon", "That one was for my people."],
+    "new_talon_kill_3": ["talon", "Turns out you bleed. Good to know."],
+    "new_talon_kill_4": ["talon", "I've had worse fights in a parking lot."],
+    "new_talon_kill_5": ["talon", "Next."],
+    "new_talon_kill_6": ["talon", "Nice armor. Didn't help."],
+    "new_talon_kill_7": ["talon", "I'm just getting warmed up."],
+
+    "new_talon_mines_1": ["talon", "A door where there's no door. Sure. Why not."],
+    "new_talon_mines_2": ["talon", "I can see the back of my own head. I need a haircut."],
+    "new_gf_rip_1": ["grandfather", "Do not look for the wall. Look for the way through."],
+    "new_talon_rip_1": ["talon", "I am never going to get used to that."],
+
+    "new_talon_hurt_1": ["talon", "Okay. That one went deep."],
+    "new_gf_hurt_1": ["grandfather", "Slow down. A dead man helps no one. I would know."],
+    "new_gf_hurt_2": ["grandfather", "You are bleeding, boy. Find cover."],
+
+    "new_gf_death_1": ["grandfather", "Not here. Not yet. Get up."],
+    "new_gf_return_1": ["grandfather", "Again. This time, listen before you walk."],
+    "new_talon_return_1": ["talon", "Let's try that without the dying part."],
+
+    "new_talon_clear_1": ["talon", "Quiet. I don't trust quiet."],
+    "new_gf_clear_1": ["grandfather", "It is done. For now."]
+  }
+}
