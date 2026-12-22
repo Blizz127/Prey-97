@@ -23,7 +23,9 @@ const char* kUsage = R"(usage: prey_gpu98 [options]
                       gravity_lab, service_deck, rip_lab, combat_lab)
   --map=FILE          load a .p98map file directly
   --prototype95-root=DIR  show the real 1995 map from its original files: DEMO4.BSP,
-                      DEMO4.BIN and MACT.WAD. A viewer: you fly through everything
+                      DEMO4.BIN and MACT.WAD, with its own movement. Space rises,
+                      C sinks, G turns gravity on (then space jumps), V walks
+                      through walls
     --demo95=FILE.DMO play a camera flight recorded in 1995; repeats, Esc quits
     --demo95-frame=N  which recorded frame to capture (default 0)
   --check             validate the map and exit; needs no GPU
@@ -225,6 +227,12 @@ int play(prey::World& world, const Options& o, prey::RenderOptions render, const
       if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_RIGHT) world.throwMine();
       if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
         if (e.key.key == SDLK_ESCAPE) running = false;
+        if (viewer) {
+          if (e.key.key == SDLK_G) world.gravity95 = !world.gravity95;
+          if (e.key.key == SDLK_V) world.ghost95 = !world.ghost95;
+          if (e.key.key == SDLK_SPACE) world.jump95();
+          continue;
+        }
         if (e.key.key == SDLK_F1) render.dither16 = !render.dither16;
         if (e.key.key == SDLK_F2) { world.player.fastFire = !world.player.fastFire; world.events.push_back(world.player.fastFire ? "fast fire on" : "fast fire off"); }
       }
@@ -235,6 +243,7 @@ int play(prey::World& world, const Options& o, prey::RenderOptions render, const
     input.jump = k[SDL_SCANCODE_SPACE];
     input.sprint = k[SDL_SCANCODE_LSHIFT];
     input.walk = k[SDL_SCANCODE_LALT];
+    input.rise = viewer && !world.gravity95 ? float(k[SDL_SCANCODE_SPACE]) - float(k[SDL_SCANCODE_C]) : 0.0f;
     Uint64 now = SDL_GetTicksNS();
     world.step(float(double(now - last) * 1e-9), input);
     last = now;

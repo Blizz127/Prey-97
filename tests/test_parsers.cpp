@@ -49,13 +49,15 @@ int main() {
   for (double v : {-16.0, 16.0, 0.0, 16.0}) putDouble(v);
   put32(bin, 3); put32(bin, 2); bin += "uvwxyz";
   std::ofstream(dir / "T.BIN", std::ios::binary) << bin;
-  auto shades = loadShades((dir / "T.BIN").string());
+  auto binary = loadBinary((dir / "T.BIN").string());
+  auto shades = binary.shades;
+  CHECK(binary.blocks.size() == 1 && binary.blocks[0].size() == 1 && binary.blocks[0][0] == 9);
   CHECK(shades.size() == 1 && shades.count(7) && shades[7].u0 == -16 && shades[7].v1 == 16);
   CHECK(shades[7].w == 3 && shades[7].h == 2 && shades[7].light[5] == 'z');
   std::ofstream(dir / "T.BIN", std::ios::binary) << bin + "!";
-  CHECK_THROWS(loadShades((dir / "T.BIN").string()), "unread");
+  CHECK_THROWS(loadBinary((dir / "T.BIN").string()), "unread");
   std::ofstream(dir / "T.BIN", std::ios::binary) << bin.substr(0, bin.size() - 1);
-  CHECK_THROWS(loadShades((dir / "T.BIN").string()), "cut short");
+  CHECK_THROWS(loadBinary((dir / "T.BIN").string()), "cut short");
 
   Shade corners{0, 0, 0, 0, 3, 2, {8, 16, 255, 24, 48, 255}};
   CHECK(blockLight(corners, 0, 0) == 3 && blockLight(corners, 1, 0) == (16 + 255 + 48 + 255) / 32);
@@ -95,6 +97,7 @@ int main() {
       CHECK(original.bsp.x.size() == 3285);
       CHECK(original.textures.size() == 98);
       CHECK(original.shades.size() == 2352);
+      CHECK(original.bsp.nodes.size() == 2471 && original.blocks.size() == 676);
       // Brightness row 16 leaves nearly every colour alone, which a misplaced table would not.
       int same = 0;
       for (int i = 0; i < 256; ++i) same += original.colormap[size_t(16 * 256 + i)] == i;

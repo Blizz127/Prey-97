@@ -481,14 +481,33 @@ void World::substep(float dt, const Input& input) {
   }
 }
 
+// [1995-verified] The program's own movement, apart from `ghost95`.
+void World::step95(float dt, const Input& input) {
+  time += dt;
+  pending95_ += dt;
+  const float step = Blocks95::kStep * (input.sprint ? 2.0f : 1.0f);
+  for (; pending95_ >= Blocks95::kTick; pending95_ -= Blocks95::kTick) {
+    V3 r = player.right(), f = player.forward();
+    velocity95_ = velocity95_ + (r * input.strafe + f * input.forward + cross(r, f) * input.rise) * step;
+    V3 eye = player.eye * Prototype95::kUnits;
+    if (ghost95) {
+      eye = eye + velocity95_;
+    } else {
+      if (gravity95) velocity95_.z -= Blocks95::kGravity;
+      map.prototype->blocks.move(eye, velocity95_);
+    }
+    player.eye = eye * (1 / Prototype95::kUnits);
+    if (!gravity95 || ghost95) velocity95_ = {};  // no drift without gravity
+  }
+}
+
+void World::jump95() {
+  if (gravity95 && !ghost95) velocity95_.z += Blocks95::kJump;  // in mid-air too, like the program
+}
+
 void World::step(float dt, const Input& input) {
   dt = std::clamp(dt, 0.0f, 0.1f);  // a long stall must not become one huge move
-  if (map.prototype) {  // a viewer: fly, through walls too. The speed is our choice.
-    V3 way = player.forward() * input.forward + player.right() * input.strafe + player.up() * (input.jump ? 1.0f : 0.0f);
-    player.eye = player.eye + way * (dt * (input.sprint ? 60.0f : 20.0f));
-    time += dt;
-    return;
-  }
+  if (map.prototype) return step95(dt, input);
   int n = std::max(1, int(std::ceil(dt / kMaxStep)));
   for (int i = 0; i < n; ++i) substep(dt / float(n), input);
 }

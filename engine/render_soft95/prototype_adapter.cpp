@@ -8,8 +8,7 @@
 
 namespace prey {
 namespace {
-// Keeps the 400,000 unit wide map within comfortable float and depth range.
-constexpr double kScale = 1.0 / 1024;
+constexpr double kScale = 1.0 / Prototype95::kUnits;
 V3 scaled(V v) { return {float(v.x * kScale), float(v.y * kScale), float(v.z * kScale)}; }
 V3 plain(V v) { return {float(v.x), float(v.y), float(v.z)}; }
 }  // namespace
@@ -77,6 +76,9 @@ Map loadPrototypeMap(const std::string& root) {
     for (size_t k = 1; k + 1 < fan.size(); ++k)
       for (size_t n : {size_t(0), k, k + 1}) out->vertices.push_back(fan[n]);
   }
+
+  for (const Node95& n : src.bsp.nodes) out->blocks.nodes.push_back({plain(n.normal), float(n.d), n.front, n.back, n.block});
+  out->blocks.blocks = src.blocks;
 
   Map m;
   Box bounds{out->vertices[0].position, out->vertices[0].position};

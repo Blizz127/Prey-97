@@ -20,6 +20,10 @@ No code was copied from the program. But the drawing rules did come from reading
 | Sky: texture `PREY22` on a dome, wherever nothing else is drawn | Program: `RenderSky_`, `SkyTextureSpan_` |
 | A pixel is sampled at its top left corner. Perspective is worked out every 8 pixels, for the sky every 64 | Program: `TextureSpan_`. Pictures: any other sampling point matches far worse |
 | View is 320x200 with a focal length of 159.8, just over 90 degrees across | Program: `InitCamera_`, `PerspectiveProject_` |
+| Solid space: a BSP node with no `back` child. Its `outid` picks a list of walls stored in `DEMO4.BIN` after the visibility data | Program: `CollectBlockingCandidates_`, `InsertBlockWalls_`. All 676 fit |
+| Movement: 100 updates a second. A key adds 300 units an update, 600 when running, never more than 600 in all | Program: `KeyboardControl_`, `PlayerTryMove_`, `StartUp_` |
+| The body is two balls: 1,800 around the eye, 200 around the feet 10,000 below. On contact it slides along the nearest wall that frees it and keeps 70% of its step | Program: `PlayerTryMove_`, `ProcessBlockingCandidates_` |
+| Gravity is off at first and toggled by a key. Then 120 a step pulls down, a jump adds 1,000, and you can jump in mid-air | Program: `_gravity`, `_GravityVector`, `KeyboardControl_` |
 | `*.DMO`: one 152-byte camera per drawn frame | Program: `UpdateDemo_`. MARK has 1,453, MARK2 1,973, TEST 657 |
 
 ## How close we are
@@ -37,8 +41,15 @@ Most of the other pixels are off by one texel or a single step in brightness. Kn
 - The program rounds in fixed point, and its polygon edges can land a pixel away.
 - The program sometimes leaves out walls it should draw, because of its visibility data. At TEST.DMO frame 600 sky shows through a wall. With `cellvis = 0` in `PREY.CFG` the program draws that wall, as we always do.
 
+Movement was checked separately:
+
+- `PlayerTryMove_` was run in an emulator beside ours: 4,300 single updates without gravity and 6,450 with it, all the same to within 0.1 units. `tests/test_blocks95.cpp` keeps eleven of its walks.
+- In the running program the walk key was held for 9 seconds from four recorded cameras. Three walks came to rest, at the same place as ours to the unit. The fourth was still moving when the key was let go, and ended 0.5% of its length away.
+- One known difference: the program measures its distance to each wall when it draws a frame, so on a slow machine it can use values a few updates old. We always use current ones.
+
 Not done:
 
-- Actors and collision. You fly through walls.
+- Actors: the program sets up three moving blocks (`InitActorList_`).
+- Holding a turn key. We turn with the mouse only. Automatic levelling is not needed, since our view cannot roll.
 - The program starts with outlines only and the view rolled a quarter turn. We start textured and level.
 - The recording rate is not in the files. We play 30 frames a second.

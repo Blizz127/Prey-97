@@ -40,11 +40,15 @@ struct Shade {
   std::vector<unsigned char> light;
 };
 
+// A plane of the BSP tree. No `back` means solid; `block` then says which list of walls it has.
+struct Node95 { V normal; double d{}; int front{-1}, back{-1}, block{-1}; };
+
 struct Bsp {
   V camera, normal;
   double angle{};
   std::vector<double> x, y, z;
   std::vector<Poly> polys;
+  std::vector<Node95> nodes;  // the first is the root
 };
 
 struct Camera95 { V eye, right, down, forward; };
@@ -138,7 +142,8 @@ inline Bsp load(const std::string& p) {
   Bsp b;
   std::vector<double> table[3];  // each vertex is a triple of indices into these
   std::vector<V> verts;
-  size_t expected = 0;
+  size_t expected = 0, nodesExpected = 0;
+  Node95* node = nullptr;
   enum { kNone, kX, kY, kZ, kVerts } mode = kNone;
   std::string line, k;
   while (std::getline(f, line)) {
@@ -161,6 +166,26 @@ inline Bsp load(const std::string& p) {
       continue;
     }
     mode = kNone;
+    auto child = [&] {
+      long i = -1;
+      if (!(s >> i) || i < 0 || size_t(i) >= b.nodes.size()) throw std::runtime_error("bad BSP node in " + p);
+      return int(i);
+    };
+    if (k == "numnodes") {
+      if (!(s >> nodesExpected) || nodesExpected > 1000000) throw std::runtime_error("bad numnodes in " + p);
+      b.nodes.resize(nodesExpected);
+      continue;
+    }
+    if (k == "node") { node = &b.nodes[size_t(child())]; continue; }
+    if (node && k == "A") {
+      std::string B, C, D;
+      if (!(s >> node->normal.x >> B >> node->normal.y >> C >> node->normal.z >> D >> node->d) || D != "D") throw std::runtime_error("bad plane in " + p);
+      node->normal = zUp(node->normal);
+      continue;
+    }
+    if (node && k == "outid") { s >> node->block; continue; }
+    if (node && k == "front") { node->front = child(); continue; }
+    if (node && k == "back") { node->back = child(); continue; }
     if (k == "viewpoint") vec(b.camera);
     else if (k == "viewnormal") vec(b.normal);
     else if (k == "viewangle") s >> b.angle;
@@ -183,8 +208,13 @@ inline Bsp load(const std::string& p) {
   return b;
 }
 
-// Baked light by polygon number. Visibility data comes first in the file and is skipped.
-inline std::map<int, Shade> loadShades(const std::string& path) {
+struct Binary95 {
+  std::vector<std::vector<int>> blocks;  // per solid block: the nodes whose planes are its walls
+  std::map<int, Shade> shades;           // baked light by polygon number
+};
+
+// Visibility data comes first in the file and is skipped.
+inline Binary95 loadBinary(const std::string& path) {
   auto data = readFile(path);
   Bytes in(data, path);
   int32_t cells = in.get<int32_t>(), lists = in.get<int32_t>();
@@ -195,8 +225,11 @@ inline std::map<int, Shade> loadShades(const std::string& path) {
     in.take(in.count(1));                                           // visible cells, packed
     in.take(in.count(1));                                           // visible nodes, packed
   }
-  for (int32_t i = 0; i < lists; ++i) in.take(in.count(4) * 4);
-  std::map<int, Shade> out;
+  Binary95 out;
+  for (int32_t i = 0; i < lists; ++i) {
+    auto& walls = out.blocks.emplace_back(in.count(4));
+    for (int& node : walls) node = in.get<int32_t>();
+  }
   for (size_t n = in.count(44); n; --n) {
     int id = in.get<int32_t>();
     Shade s;
@@ -205,7 +238,7 @@ inline std::map<int, Shade> loadShades(const std::string& path) {
     if (s.w < 2 || s.h < 2 || s.w > 4096 || s.h > 4096) throw std::runtime_error(path + ": bad light map size");
     const unsigned char* p = in.take(size_t(s.w) * size_t(s.h));
     s.light.assign(p, p + size_t(s.w) * size_t(s.h));
-    out[id] = std::move(s);
+    out.shades[id] = std::move(s);
   }
   if (!in.atEnd()) throw std::runtime_error(path + " has unread data at the end");
   return out;
@@ -238,6 +271,7 @@ struct Prototype95Assets {
   Bsp bsp;
   std::map<std::string, Tex> textures;
   std::map<int, Shade> shades;
+  std::vector<std::vector<int>> blocks;
   std::vector<unsigned char> palette;   // 256 RGB colours
   std::vector<unsigned char> colormap;  // 32 rows of 256: [brightness][colour] -> colour
 
@@ -288,7 +322,14 @@ inline Prototype95Assets loadPrototype95(const std::string& root) {
   const std::string wadPath = root + "/MACT.WAD";
   a.bsp = load(root + "/DEMO4.BSP");
   a.textures = loadWad(wadPath);
-  a.shades = loadShades(root + "/DEMO4.BIN");
+  Binary95 binary = loadBinary(root + "/DEMO4.BIN");
+  a.shades = std::move(binary.shades);
+  a.blocks = std::move(binary.blocks);
+  for (const Node95& n : a.bsp.nodes)
+    if (n.back < 0 && (n.block < 0 || size_t(n.block) >= a.blocks.size())) throw std::runtime_error("DEMO4: a solid has no block");
+  for (const auto& walls : a.blocks)
+    for (int n : walls)
+      if (n < 0 || size_t(n) >= a.bsp.nodes.size()) throw std::runtime_error("DEMO4.BIN: a block has a bad wall");
   if (a.bsp.polys.size() != 2352) throw std::runtime_error("[1995-verified] DEMO4.BSP polygon count is not 2352");
   if (a.textures.size() != 98) throw std::runtime_error("[1995-verified] MACT.WAD texture count is not 98");
   for (const Poly& p : a.bsp.polys) {

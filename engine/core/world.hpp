@@ -43,6 +43,7 @@ struct Movement {
 struct Input {
   float forward{}, strafe{};  // -1..1; strafe is positive to the right
   bool jump{}, walk{}, sprint{};  // running is the default gait
+  float rise{};                   // -1..1, only in the 1995 map
 };
 
 // The eye is the reference point: rooms switch exactly when it crosses a portal.
@@ -188,8 +189,14 @@ class World {
   std::vector<std::string> events;  // appended to; the host drains it
   float time{};
   int portalCrossings{};
+  // The 1995 map only. Its program starts without gravity.
+  void jump95();
+  bool gravity95{}, ghost95{};  // ghost: fly through walls (our addition)
 
  private:
+  void step95(float dt, const Input& input);
+  float pending95_{};  // time not yet used by a full update
+  V3 velocity95_;      // map units per update
   void emit(Sound s, int sector, V3 position, float volume = 1);
   void emitOwn(Sound s, float volume = 1);
   bool clearLine(int sector, V3 a, V3 b) const;

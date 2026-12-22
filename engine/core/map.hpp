@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "blocks95.hpp"
 #include "brush.hpp"
 
 namespace prey {
@@ -72,6 +73,7 @@ struct RipSpawn {
 // The 1995 map, ready to draw. It has its own textures, light and colours.
 struct Prototype95 {
   static constexpr int kTextureSize = 64, kLightWidth = 1024;
+  static constexpr float kUnits = 1024;  // map units to one of ours; keeps the huge map within depth range
   struct Vertex {
     V3 position, uvLayer;                  // uv in texels
     float lightX{}, lightY{};              // where this polygon's brightness blocks start
@@ -83,6 +85,7 @@ struct Prototype95 {
   std::vector<uint8_t> light;                               // RGBA8, kLightWidth x lightHeight, 0-31
   int lightHeight{};
   std::vector<uint8_t> colors;                              // RGBA8, 256 colours x 32 brightnesses
+  Blocks95 blocks;                                          // what stops you, in map units
 };
 
 struct CameraPose { V3 eye, forward, right; };
