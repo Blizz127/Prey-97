@@ -18,8 +18,8 @@
 | `breakable` | sector, name, min xyz, max xyz, material, shots it takes, material of its pieces, then sides as for `box`, and optionally `blast` and a radius: it explodes. With the material `none` only the props that go with it are seen |
 | `prop` | sector, model, foot xyz, yaw in degrees, and optionally the breakable it goes with. Props do not stop anyone; put a box or breakable where they stand |
 | `door` | sector, name, min xyz, max xyz when shut, hinge xy, `left` or `right`, material. Turns a quarter about the hinge, seen from above, when the player uses it |
-| `item` | sector, name, `revolver` `blaster` `crowbar` or `thing`, foot xyz, yaw in degrees, model. Picked up by touch. A `thing` is only carried, such as a key |
-| `unarmed` | The player starts with nothing but a wrench |
+| `item` | sector, name, `revolver` `blaster` `crowbar` `wrench` or `thing`, foot xyz, yaw in degrees, model. Picked up by touch. A `thing` is only carried, such as a key |
+| `unarmed` | The player starts with nothing but a wrench, and without portal mines, which come with the blaster. `unarmed nothing`: with empty hands |
 | `switch` | sector, name, min xyz, max xyz, then optionally `needs` and an item, `again` and `quiet`. A quiet one does not click: something to make a remark about. Works when the player looks at it and uses it. It is not drawn: put something there |
 | `lock` | door, and optionally the item that opens it |
 | `group` | name, and optionally `waits`: its enemies are not there until something brings them. Must come before them |
@@ -68,19 +68,19 @@ The first two maps predate this document, and two fields had no written meaning.
 
 ## Things that happen
 
-`on EVENT [unless NAME] ACTION`. With `unless`, nothing happens if NAME has happened already, has been broken, or is a group that is dead. An event is the name of a trigger, a switch, an item that was taken or a timer, or `start`, `broken NAME` for a breakable, `dead GROUP` when the last of a group dies, `arrived NAME` when a person has run where they were told. Actions:
+`on EVENT [unless NAME] ACTION`. With `unless`, nothing happens if NAME has happened already, has been broken, or is a group that is dead. An event is the name of a trigger, a switch, an item that was taken or a timer, or `start`, `broken NAME` for a breakable, `dead GROUP` when the last of a group dies, `arrived NAME` when a person has run where they were told, `tried NAME` when somebody tries a locked door. Actions:
 
 | Action | What |
 |---|---|
-| `open` `shut` `lock` | door. Opening also unlocks |
+| `open` `shut` `lock` `unlock` | door. Opening also unlocks |
 | `bring` | group. They appear and know where the player is |
 | `break` | breakable, xyz the way its pieces fly |
 | `blast` | sector, xyz, radius |
 | `text` | the rest of the line, shown for five seconds |
 | `say` | one of the moments in `voices.cfg` |
-| `speak` | line's name, who, optionally `rec=FILE`, then the words. Shown, and spoken if there is a file `line_NAME.wav` or the recording. The words shown for a recording come from `captions.txt` beside it. A name always means the same words |
+| `speak` | line's name, who, optionally `rec=FILE`, then the words. Shown, and spoken if there is a file `line_NAME.wav` or the recording. The words shown for a recording come from `captions.txt` beside it. A name always means the same words. It waits until the line before it is over, unless it ends with an exclamation mark |
 | `aside` | the same, but only if nobody is talking and no scene is running |
-| `camera` | sector, seconds, xyz of the eye, where it looks, and optionally both again for where it moves to. Where it looks is xyz, `at PERSON` or `at talon`. Enemies hold still and the player cannot be hurt meanwhile. Any key skips the scene, together with the ones that follow without a gap |
+| `camera` | sector, seconds, xyz of the eye, where it looks, and optionally both again for where it moves to. Where it looks is xyz, `at PERSON` or `at talon`. Enemies hold still and the player cannot be hurt meanwhile. Pressing Space twice skips the scene, together with the ones that follow without a gap. Give the shortest time that looks right: if somebody is still speaking, the picture stays, and everything that is due waits |
 | `stand` | sector, xyz, yaw. The player's mark for a scene, if they are in that sector |
 | `glide` | person, xyz, seconds. For what flies |
 | `place` | person, xyz, yaw |

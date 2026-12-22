@@ -569,7 +569,7 @@ on tunnel_end speak base_drums talon Somebody walled this up. And left full fuel
 on old_in speak base_alien talon The army sure as hell didn't build this.
 on energy_gun speak base_gun talon rec=TBMyWay01 Now that is a gun.
 on energy_gun after 3.5 big_shot
-on big_shot text F or the middle mouse button fires its big shot.
+on big_shot text F or middle mouse: the big shot. Right mouse: portal mines. Throw two, then press again.
 on energy_gun after 2.5 answer
 on answer open seal
 on answer bring keepers

@@ -145,6 +145,7 @@ void World::takeWeapon(Player::Weapon w) {
 
 void World::pullTrigger() {
   if (player.sprinting || playerDead() || time < player.readyAt) return;
+  if (player.weapon == Player::kNothing) return;
   if (player.weapon == Player::kWrench) return swing();
   if (player.weapon == Player::kBlaster) {
     if (player.battery < kPulseCost) {
@@ -842,7 +843,27 @@ void World::speak(const Script& line) {
   std::string name = line.who;
   if (!name.empty()) name[0] = char(std::toupper(static_cast<unsigned char>(name[0])));
   say(line.who == "talon" ? line.b : name + ": " + line.b);  // the player's own words need no name
-  spoken.push_back({line.a, line.who, line.recording});
+  spoken.push_back({line.a, line.who, line.recording, line.b});
+  talkingUntil = time + 0.5f + float(line.b.size()) / 14;
+  lastLine_ = int(&line - map.scripts.data());
+}
+
+// Nobody is interrupted, except by a shout: a line that ends with an exclamation mark. The others
+// wait among the timers, under a name that no event can have, and so are saved with the game.
+void World::sayInTurn(int script) {
+  const Script& s = map.scripts[size_t(script)];
+  const std::string later = "@ " + std::to_string(script);
+  if (!talking() || s.b.ends_with('!')) return speak(s);
+  if (script == lastLine_ || std::any_of(timers_.begin(), timers_.end(), [&](const auto& t) { return t.second == later; })) return;
+  timers_.push_back({time, later});
+}
+
+// What a scene does next must not cut anybody off: the next picture, the next line, the end.
+bool World::waitsForVoice(const std::string& event) const {
+  if (event[0] == '@') return true;
+  return std::any_of(map.scripts.begin(), map.scripts.end(), [&](const Script& s) {
+    return s.event == event && (s.action == "camera" || s.action == "leave" || s.action == "dark" || (s.action == "gone" && inScene()) || (s.action == "speak" && !s.b.ends_with('!')));
+  });
 }
 
 bool World::carries(const std::string& item) const { return std::find(carried.begin(), carried.end(), item) != carried.end(); }
@@ -885,6 +906,10 @@ void World::use() {
   const Door& door = map.doors[size_t(h.door)];
   if (d.locked) {
     if (door.key.empty() || !carries(door.key)) {
+      if (const std::string event = "tried " + door.name; std::any_of(map.scripts.begin(), map.scripts.end(), [&](const Script& s) { return s.event == event; })) {
+        emit(Sound::kLocked, h.sector, h.position, 0.7f);
+        return happen(event);
+      }
       say(door.key.empty() ? "It is locked." : "Locked. You need the " + plain(door.key) + ".");
       emit(Sound::kLocked, h.sector, h.position, 0.7f);
       cues.push_back(Cue::kLocked);
@@ -922,8 +947,9 @@ void World::take(int index) {
   events.push_back("took " + t.name);
   emitOwn(Sound::kPickup, 0.8f);
   if (t.kind == Item::kRevolver) { player.has[Player::kRevolver] = true; takeWeapon(Player::kRevolver); }
-  if (t.kind == Item::kBlaster) { player.has[Player::kBlaster] = true; takeWeapon(Player::kBlaster); }
-  if (t.kind == Item::kCrowbar) player.crowbar = true;
+  if (t.kind == Item::kBlaster) { player.has[Player::kBlaster] = player.mines = true; takeWeapon(Player::kBlaster); }
+  if (t.kind == Item::kWrench) { player.has[Player::kWrench] = true; if (player.weapon == Player::kNothing) takeWeapon(Player::kWrench); }
+  if (t.kind == Item::kCrowbar) player.crowbar = player.has[Player::kWrench] = true;
   // Unless somebody has something better to say about it.
   if (std::none_of(map.scripts.begin(), map.scripts.end(), [&](const Script& s) { return s.event == t.name && s.action == "speak"; })) say("You have the " + plain(t.name) + ".");
   happen(t.name);
@@ -987,13 +1013,20 @@ void World::updateEvents(float dt) {
     started_ = true;
     happen("start");
   }
+  // While somebody speaks, a scene that has got ahead of them stands still.
+  bool wait = talking() && std::any_of(timers_.begin(), timers_.end(), [&](const auto& t) { return t.first <= time && waitsForVoice(t.second); });
+  if (wait)
+    for (auto& t : timers_) t.first += dt;
+  if (shot.script >= 0 && (wait || (talking() && !inScene() && time - dt < shot.start + shot.seconds + shot.held))) shot.held += dt;
   std::vector<std::string> due;
   std::erase_if(timers_, [&](const auto& t) {
     if (t.first > time) return false;
     due.push_back(t.second);
     return true;
   });
-  for (const std::string& e : due) happen(e);
+  for (const std::string& e : due)
+    if (e[0] == '@') sayInTurn(std::stoi(e.substr(2)));
+    else happen(e);
   if (playerDead()) return;
   Box body = player.body();
   for (size_t i = 0; i < map.items.size(); ++i) {
@@ -1023,7 +1056,10 @@ void World::happen(const std::string& event) {
         }
     };
     if (s.action == "open") door([](DoorState& d) { d.locked = false; d.opening = true; });
-    else if (s.action == "shut") door([](DoorState& d) { d.opening = false; });
+    else if (s.action == "unlock") {
+      for (size_t i = 0; i < map.doors.size(); ++i)
+        if (map.doors[i].name == s.a) doors[i].locked = false;
+    } else if (s.action == "shut") door([](DoorState& d) { d.opening = false; });
     else if (s.action == "lock") door([](DoorState& d) { d.opening = false; d.locked = true; });
     else if (s.action == "bring") {
       for (Guard& g : guards)
@@ -1038,9 +1074,9 @@ void World::happen(const std::string& event) {
         if (map.walls[i].name == s.a) hitWall(int(i), 1000, (map.walls[i].box.min + map.walls[i].box.max) * 0.5f, s.position);
     } else if (s.action == "blast") pending_.push_back({s.sector, s.position, s.number});
     else if (s.action == "text") say(s.b);
-    else if (s.action == "speak") speak(s);
+    else if (s.action == "speak") sayInTurn(int(&s - map.scripts.data()));
     else if (s.action == "aside") {  // never talks over anything that matters
-      if (!inScene() && !playerDead() && time - messageAt > messageFor) speak(s);
+      if (!inScene() && !playerDead() && time - messageAt > messageFor && !talking()) speak(s);
     }
     else if (s.action == "after") timers_.push_back({time + s.number, s.a});
     else if (s.action == "leave" && leaveFor.empty()) {

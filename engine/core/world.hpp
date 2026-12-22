@@ -77,9 +77,10 @@ struct Player {
   float yaw{}, pitch{};
   bool grounded{}, sprinting{}, fastFire{};
   float health{kPlayerHealth};
-  enum Weapon { kRevolver, kBlaster, kWrench } weapon{kRevolver};
+  enum Weapon { kRevolver, kBlaster, kWrench, kNothing } weapon{kRevolver};
   bool has[3]{true, true, true};
   bool crowbar{};  // hits harder than the wrench that it replaces
+  bool mines{true};  // has the portal mines
   int rounds{kCylinder};
   float battery{1};
   int pulses{};     // fired so far; the barrels take turns
@@ -230,6 +231,7 @@ constexpr float kPersonSpeed = 2.9f;
 struct Shot {
   int script{-1};  // the line of the map that describes it
   float start{}, seconds{};
+  float held{};  // and as much longer, because somebody is still speaking
 };
 constexpr float kTakenTime = 3.6f;  // from the light around them to nothing left
 
@@ -244,7 +246,7 @@ struct Kit {
   float health{kPlayerHealth}, battery{1};
   Player::Weapon weapon{Player::kRevolver};
   int rounds{kCylinder};
-  bool has[3]{true, true, true}, crowbar{};
+  bool has[3]{true, true, true}, crowbar{}, mines{true};
   std::vector<std::string> carried;
 };
 
@@ -306,7 +308,7 @@ class World {
   std::vector<Person> people;
   std::vector<Gas> gas;  // per room
   Shot shot;
-  bool inScene() const { return shot.script >= 0 && time < shot.start + shot.seconds; }
+  bool inScene() const { return shot.script >= 0 && time < shot.start + shot.seconds + shot.held; }
   void sceneCamera(V3& eye, V3& look, int& sector) const;
   void skipScene();  // what would have happened meanwhile happens at once
   bool spared{};  // beaten rather than killed: the event `beaten` happens instead of death
@@ -323,9 +325,14 @@ class World {
   std::vector<std::string> carried;  // names of items, also of those from earlier levels
   std::string message;               // on screen
   float messageAt{-100}, messageFor{5};
-  struct Spoken { std::string line, who, recording; };
+  struct Spoken { std::string line, who, recording, words; };
   std::vector<Spoken> spoken;  // since the last look; whoever plays sounds takes them
   void speak(const Script& line);
+  // Until when somebody speaks. First a guess from the number of words; whoever plays the sound
+  // corrects it. Scenes and further lines wait for it, so any voice sets its own pace.
+  float talkingUntil{-100};
+  bool talking() const { return !skipping_ && time < talkingUntil; }
+  bool cutShort{};  // the scene was skipped: whoever plays sounds stops the voice, and clears this
   // A level with lines of its own says what there is to say about its beginning and end.
   bool tellsStory() const;
   void say(const std::string& text);
@@ -415,6 +422,10 @@ class World {
   // Only for remarks, so not saved.
   float lastKill_{-100}, lastHeal_{-100}, lastFlat_{-100}, still_{};
   V3 lookedAt_;
+  bool skipping_{};
+  int lastLine_{-1};  // the script that spoke last
+  void sayInTurn(int script);
+  bool waitsForVoice(const std::string& event) const;
   void watchIdle(float dt, const Player& before);
   void swing();
   float updateBeast(int index, float dt, float distance, float facing);

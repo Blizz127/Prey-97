@@ -54,6 +54,7 @@ const char* kUsage = R"(usage: prey_gpu98 [options]
                       none (default: new, if those lines are there)
   --graphics=YEAR     1997 for plain light maps; 1999 (default) adds detail textures, shine,
                       shadows, coronas and moving lights. F3 switches
+  --voice-speed=N     how fast the new voices speak: 0.6 to 1.5 (default: 1)
   --bob=N             how much the view and the gun move with the steps: 0 to 2 (default: 1)
   --volume=N          0-100 (default 70); 0 turns sound off
   --hud               show the crosshair and meters in captures
@@ -79,7 +80,7 @@ controls: 1, 2, 3 or the mouse wheel change weapons, F5 saves, F9 loads,
 )";
 
 struct Options {
-  float bob{1};
+  float bob{1}, voiceSpeed{1};
   std::string graphics{"1999"};
   bool skip{};        // the scene that a level opens with
   std::string event;  // of the level, made to happen before --wait
@@ -135,7 +136,8 @@ Options parseArgs(int argc, char** argv) {
     else if (a == "--graphics") {
       if (value != "1997" && value != "1999") throw std::runtime_error("--graphics is 1997 or 1999");
       o.graphics = value;
-    } else if (a == "--bob") o.bob = std::clamp(std::stof(value), 0.0f, 2.0f);
+    } else if (a == "--voice-speed") o.voiceSpeed = std::clamp(std::stof(value), 0.6f, 1.5f);
+    else if (a == "--bob") o.bob = std::clamp(std::stof(value), 0.0f, 2.0f);
     else if (a == "--weapon") o.weapon = integer(value, 1, 3, "--weapon");
     else if (a == "--nuke") o.nuke = integer(value, 0, 20000, "--nuke");
     else if (a == "--use") o.use = true;
@@ -373,7 +375,7 @@ int play(Level level, const Options& o, const Game& game, prey::RenderOptions re
   prey::SoundBank bank;
   if (o.volume > 0 && !viewer) bank = prey::loadSounds(soundFolder(o, game), recorded, voiceScript(game), voiceFolders(o, game));
   prey::Voices voices;
-  if (o.volume > 0 && !viewer) voices = prey::loadVoices(voiceScript(game), voiceFolders(o, game), o.voiceSet);
+  if (o.volume > 0 && !viewer) voices = prey::loadVoices(voiceScript(game), voiceFolders(o, game), o.voiceSet, o.voiceSpeed);
   const size_t spoken = voices.lines.size();
   const std::string cast = voices.set;
   prey::AudioPlayer audio(std::move(bank), float(o.volume) / 100, std::move(voices));
@@ -389,6 +391,7 @@ int play(Level level, const Options& o, const Game& game, prey::RenderOptions re
   const char* wanted = nullptr;  // a saved game to load
   if (o.resume) wanted = saves.newer();
   else if (!viewer && o.map.empty()) saves.write(kAuto, scene, *level);
+  Uint64 hintAt = 0, hintSeen = 0;  // when a scene was asked to be skipped, and when we said how
   Uint64 last = SDL_GetTicksNS(), frames = 0, played = 0, slowest = 0;
   for (bool running = true; running;) {
     prey::World& world = *level;
@@ -402,9 +405,19 @@ int play(Level level, const Options& o, const Game& game, prey::RenderOptions re
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
       if (e.type == SDL_EVENT_QUIT) running = false;
-      // During a scene every key means: get on with it.
-      if (world.inScene() && ((e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN)) {
-        world.skipScene();
+      // A scene is skipped by pressing Space, Enter or Escape twice. Once, or anything else, only
+      // shows how: the key or click that started the game must not cost the opening.
+      if (world.inScene() && (e.type == SDL_EVENT_KEY_DOWN || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN || e.type == SDL_EVENT_MOUSE_WHEEL)) {
+        const Uint64 now = SDL_GetTicks();
+        if (e.type == SDL_EVENT_KEY_DOWN && e.key.repeat) continue;
+        const bool meant = e.type == SDL_EVENT_KEY_DOWN && (e.key.key == SDLK_SPACE || e.key.key == SDLK_RETURN || e.key.key == SDLK_ESCAPE);
+        if (meant && hintAt && now - hintAt < 3000) {
+          world.skipScene();
+          hintAt = hintSeen = 0;
+        } else if (world.time > 1) {
+          if (meant) hintAt = now;
+          hintSeen = now;
+        }
         continue;
       }
       if (e.type == SDL_EVENT_MOUSE_MOTION) world.look(e.motion.xrel, e.motion.yrel);
@@ -419,7 +432,7 @@ int play(Level level, const Options& o, const Game& game, prey::RenderOptions re
       if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_RIGHT) world.throwMine();
       if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_MIDDLE) world.launchNuke();
       if (e.type == SDL_EVENT_MOUSE_WHEEL && !viewer && e.wheel.y != 0)
-        for (int i = 1; i < 3; ++i) {  // the next one that the player has
+        for (int i = 1; i <= 3; ++i) {  // the next one that the player has
           auto next = prey::Player::Weapon((int(world.player.weapon) + (e.wheel.y < 0 ? i : 3 - i)) % 3);
           if (!world.player.has[next]) continue;
           world.takeWeapon(next);
@@ -467,6 +480,7 @@ int play(Level level, const Options& o, const Game& game, prey::RenderOptions re
     printEvents(world);
     if (!viewer) audio.update(world);
     if (!demo.empty()) render.camera = demo[size_t(double(world.time) * kDemoRate) % demo.size()];
+    render.skipHint = hintSeen ? std::clamp(6 - float(SDL_GetTicks() - hintSeen) / 500, 0.0f, 1.0f) : 0.0f;
     renderer->drawToWindow(world, render);
     ++frames;
     if (frames > 5) slowest = std::max(slowest, SDL_GetTicksNS() - now);

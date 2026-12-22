@@ -148,7 +148,7 @@ soot - 1.4 1.4 1 wood .10 .085 .075
 shelf - 1 1 1 metal .36 .37 .40
 red_boards - 1.2 .6 1 planks .52 .24 .19''')
 say(f'look {R} none desert none')
-say('unarmed')
+say('unarmed nothing')
 say('# Night, with a red glow low in the sky')
 say(f'sky {R}  .012 .016 .045  .20 .075 .06  .10 .09 .14  .36 .40 .66')
 PIT = (44, 12, 50, 13.3)
@@ -227,6 +227,7 @@ for name, x, y in (('side_table_s', 12.65, 13.7), ('side_table_n', 12.9, 18.9)):
 breakable('tv_cabinet', 19.35, 15.0 - 2.4, FLOOR, 19.95, 16.3 - 2.4, FLOOR + 0.62, 'dark_wood', 5, 'dark_wood')
 breakable('television', 19.42, 12.88, FLOOR + 0.62, 19.92, 13.62, FLOOR + 1.16, 'none', 2, 'microwave')
 prop('television', 19.70, 13.25, FLOOR + 0.62, 180, 'television')
+light(15.6, 17.1, FLOOR + 1.75, .34, .25, .15, 3.0)  # on Talon's face, as he thinks aloud
 light(18.9, 13.25, FLOOR + 0.95, 0.10, 0.14, 0.22, 3.5)
 for i, (x, y) in enumerate(((15.0, 15.6), (19.6, 13.75), (15.45, 14.9))):
     z = FLOOR + (0.42 if i != 1 else 0.62)
@@ -428,6 +429,9 @@ for x, y, yaw, pack in ((31.0, 9.5, 180, 'first'), (33.5, 13.0, 180, 'first'), (
                         (38.5, 14.0, 0, 'last')):
     say(f'beast {R} {f(x, y, 0, yaw)} {pack}')
 say(f'item {R} revolver revolver {f(17.0, 24.38, FLOOR + .55)} 200 item_revolver')
+say(f'item {R} wrench wrench {f(15.2, 14.78, FLOOR + .42)} 65 item_wrench')
+say('lock front_door')
+say('lock back_door')
 say(f'item {R} medallion thing {f(15.45, 15.75, FLOOR + .42)} 60 item_medallion')
 say(f'person {R} old_man {f(11.3, 8.4, 0, 118)} old_man')
 say(f'person {R} elder {f(8.7, 10.6, 0, -12)} mechanic')
@@ -456,8 +460,8 @@ on at_home place old_man 26.6 9.0 0 0
 on at_home after .5 thoughts
 on thoughts speak house_start talon rec=TBLikePrison01 Same mountains. Same bus that won't start. One of these days I'm getting out of here.
 on at_home after 5 at_window
-on at_window camera {R} 5.6 20.2 16.4 1.55 at talon 19.4 17.4 1.65 at talon
-on at_window after 5.4 boom
+on at_window camera {R} 3.6 20.2 16.4 1.55 at talon 19.4 17.4 1.65 at talon
+on at_window after 3.3 boom
 on revolver speak house_gun talon Six rounds. Beats a wrench.
 on use_toilet unless toilet aside house_toilet talon Aliens on the lawn. This can wait.
 on use_tv unless television aside house_tv talon Three channels. And not one of them mentioned this.
@@ -470,7 +474,15 @@ on boom blast {R} {f(29.5, 24.5, .6)} 4
 on boom after 1 heard
 on heard speak house_heard talon What the hell was that? That came from outside.
 on heard after 7 arm
-on arm unless revolver speak house_arm talon I'm not going out there empty-handed. The revolver's in the bedroom.
+on wrench unless revolver speak house_wrench talon A wrench. It'll do, until I get to the revolver in the bedroom.
+on wrench unlock front_door
+on wrench unlock back_door
+on revolver unlock front_door
+on revolver unlock back_door
+on tried front_door speak house_arm talon I'm not going out there empty-handed. The revolver's in the bedroom.
+on tried back_door speak house_arm talon I'm not going out there empty-handed. The revolver's in the bedroom.
+on arm unless revolver after .01 arm2
+on arm2 unless wrench speak house_arm talon I'm not going out there empty-handed. The revolver's in the bedroom.
 on porch bring first
 on porch speak house_porch talon Old man! Get away from there!
 on porch after 0.95 caught

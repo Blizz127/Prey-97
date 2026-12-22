@@ -279,7 +279,7 @@ for i in range(3):
 say("""on start camera road 5.3 27.0 13.2 2.4 17.5 19.8 1.2 25.6 13.6 2.2 18.6 19.6 1.3
 on start after 5 look_up
 on look_up camera road 5.4 20.4 16.9 1.35 at shuttle
-on look_up glide shuttle 72.0 31.0 12.0 5.2
+on look_up glide shuttle 72.0 31.0 12.0 6.6
 on look_up speak gas_start talon East. They're taking her east. And there goes the bus. Rico's gas station is right up the road.
 on look_up after 5.3 gone_east
 on gone_east gone shuttle

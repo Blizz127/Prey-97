@@ -8,7 +8,7 @@
 namespace prey {
 namespace {
 
-constexpr uint32_t kSaveVersion = 5;
+constexpr uint32_t kSaveVersion = 6;
 
 struct Writer {
   std::string out;
@@ -135,6 +135,7 @@ Kit World::kit() const {
   k.rounds = player.rounds;
   std::copy(std::begin(player.has), std::end(player.has), k.has);
   k.crowbar = player.crowbar;
+  k.mines = player.mines;
   k.carried = carried;
   return k;
 }
@@ -146,6 +147,7 @@ void World::arrive(const Kit& k) {
   player.rounds = k.rounds;
   std::copy(std::begin(k.has), std::end(k.has), player.has);
   player.crowbar = k.crowbar;
+  player.mines = k.mines;
   carried = k.carried;
   arrived_ = k;
 }

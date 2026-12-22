@@ -23,6 +23,8 @@ struct Voices {
   // For the lines of a level's story, which are read when they are needed.
   std::vector<std::string> folders;
   std::map<std::string, std::string> captions;
+  std::string made;        // the folder whose new voices are used. Others are not mixed with them
+  float speed{1};          // of the new voices; the recordings of 1998 stay as they are
   bool recordingsFirst{};  // else a designed voice goes before the recordings of 1998
 };
 // The file for a line of the story, or nothing. `recording` tells whether it is one of 1998.
@@ -30,7 +32,7 @@ std::string storyFile(const Voices& v, const World::Spoken& line, bool& recordin
 // How many of these lines there is a file for.
 // Each file is looked for in all folders. Characters keep one voice: only lines of one set are
 // used, `set` if it has any, else the first set in the script that has.
-Voices loadVoices(const VoiceScript& script, const std::vector<std::string>& folders, std::string set);
+Voices loadVoices(const VoiceScript& script, const std::vector<std::string>& folders, std::string set, float speed = 1);
 
 class AudioPlayer {
  public:

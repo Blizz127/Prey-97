@@ -152,6 +152,16 @@ int main() {
     r.next({Cue::kShotSelf}, .1f, false);
     r.hush();
     CHECK(r.next({}, .5f, false) == -1);
+    // Slower, at the same pitch.
+    Samples tone(22050);
+    for (size_t i = 0; i < tone.size(); ++i) tone[i] = .5f * std::sin(float(i) * 6.2831853f * 150 / 22050);
+    Samples slow = slower(tone, 1.25f);
+    int waves = 0;
+    float peak = 0;
+    for (size_t i = 1; i < slow.size(); ++i) { waves += slow[i - 1] < 0 && slow[i] >= 0; peak = std::max(peak, std::abs(slow[i])); }
+    CHECK(std::abs(int(slow.size()) - 27562) < 3 && std::abs(waves - 187) < 6 && peak > .45f && peak < .56f);
+    CHECK(slower(tone, 1).size() == tone.size() && slower(Samples(100, .1f), 2).size() == 100);
+    CHECK(unhurried("Ten words that somebody has said in much too short a time.", "talon", 2) > 1.2f && unhurried("Slowly.", "talon", 3) == 1);
     std::istringstream captions("# of 1998\nTBx01 Two words.\r\n\nTBy01\n");
     auto words = parseCaptions(captions);
     CHECK(words.size() == 1 && words.at("TBx01") == "Two words.");

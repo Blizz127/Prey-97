@@ -74,7 +74,7 @@ material soot - 1.4 1.4 1 wood .10 .085 .075
 material shelf - 1 1 1 metal .36 .37 .40
 material red_boards - 1.2 .6 1 planks .52 .24 .19
 look home none desert none
-unarmed
+unarmed nothing
 # Night, with a red glow low in the sky
 sky home  .012 .016 .045  .20 .075 .06  .10 .09 .14  .36 .40 .66
 box home 0 0 -1.6 44 38 0 desert
@@ -238,6 +238,7 @@ light home 12.92 18.9 0.99 0.42 0.32 0.2 2.2
 breakable home tv_cabinet 19.35 12.6 0.2 19.95 13.9 0.82 dark_wood 5 dark_wood
 breakable home television 19.42 12.88 0.82 19.92 13.62 1.36 none 2 microwave
 prop home television 19.7 13.25 0.82 180 television
+light home 15.6 17.1 1.95 0.34 0.25 0.15 3
 light home 18.9 13.25 1.15 0.1 0.14 0.22 3.5
 breakable home can0 14.967 15.567 0.62 15.033 15.633 0.74 none 1 chair_red
 prop home drink_can 15 15.6 0.62 0 can0
@@ -627,6 +628,9 @@ beast home 42 9.6 0 90 second
 beast home 53.5 14.6 0 180 second
 beast home 38.5 14 0 0 last
 item home revolver revolver 17 24.38 0.75 200 item_revolver
+item home wrench wrench 15.2 14.78 0.62 65 item_wrench
+lock front_door
+lock back_door
 item home medallion thing 15.45 15.75 0.62 60 item_medallion
 person home old_man 11.3 8.4 0 118 old_man
 person home elder 8.7 10.6 0 -12 mechanic
@@ -657,8 +661,8 @@ on at_home place old_man 26.6 9.0 0 0
 on at_home after .5 thoughts
 on thoughts speak house_start talon rec=TBLikePrison01 Same mountains. Same bus that won't start. One of these days I'm getting out of here.
 on at_home after 5 at_window
-on at_window camera home 5.6 20.2 16.4 1.55 at talon 19.4 17.4 1.65 at talon
-on at_window after 5.4 boom
+on at_window camera home 3.6 20.2 16.4 1.55 at talon 19.4 17.4 1.65 at talon
+on at_window after 3.3 boom
 on revolver speak house_gun talon Six rounds. Beats a wrench.
 on use_toilet unless toilet aside house_toilet talon Aliens on the lawn. This can wait.
 on use_tv unless television aside house_tv talon Three channels. And not one of them mentioned this.
@@ -671,7 +675,15 @@ on boom blast home 29.5 24.5 0.6 4
 on boom after 1 heard
 on heard speak house_heard talon What the hell was that? That came from outside.
 on heard after 7 arm
-on arm unless revolver speak house_arm talon I'm not going out there empty-handed. The revolver's in the bedroom.
+on wrench unless revolver speak house_wrench talon A wrench. It'll do, until I get to the revolver in the bedroom.
+on wrench unlock front_door
+on wrench unlock back_door
+on revolver unlock front_door
+on revolver unlock back_door
+on tried front_door speak house_arm talon I'm not going out there empty-handed. The revolver's in the bedroom.
+on tried back_door speak house_arm talon I'm not going out there empty-handed. The revolver's in the bedroom.
+on arm unless revolver after .01 arm2
+on arm2 unless wrench speak house_arm talon I'm not going out there empty-handed. The revolver's in the bedroom.
 on porch bring first
 on porch speak house_porch talon Old man! Get away from there!
 on porch after 0.95 caught

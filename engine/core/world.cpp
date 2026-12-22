@@ -44,7 +44,9 @@ World::World(Map m) : map(std::move(m)) {
   stationCharge.assign(map.stations.size(), kStationCharge);
   if (map.unarmed) {
     player.has[Player::kRevolver] = player.has[Player::kBlaster] = false;
-    player.weapon = Player::kWrench;
+    player.has[Player::kWrench] = !map.emptyHanded;
+    player.weapon = map.emptyHanded ? Player::kNothing : Player::kWrench;
+    player.mines = false;
   }
   for (size_t i = 0; i < doors.size(); ++i)
     for (bool open : {false, true}) doorSolids_.push_back(makeSolid(doorBox(int(i), open)));
@@ -156,7 +158,7 @@ void World::crossRips(V3 oldEye, const std::vector<Rip>& before) {
 }
 
 void World::throwMine() {
-  if (player.sprinting || playerDead()) return;
+  if (player.sprinting || playerDead() || !player.mines) return;
   for (const Mine& m : mines)
     if (!m.armed) return;  // one in the air at a time
   if (mines.size() == 2 && !minesOpen()) {
@@ -256,7 +258,11 @@ void World::sceneCamera(V3& eye, V3& look, int& sector) const {
 }
 
 void World::skipScene() {
+  skipping_ = true;
   for (int i = 0; i < 60 * 60 && inScene(); ++i) step(1 / 60.f, {});
+  skipping_ = false;
+  talkingUntil = -100;
+  cutShort = true;
   sounds.clear();
   spoken.clear();
   message.clear();

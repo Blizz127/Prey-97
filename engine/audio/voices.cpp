@@ -1,6 +1,7 @@
 #include "voices.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <sstream>
 #include <stdexcept>
 
@@ -63,6 +64,49 @@ std::map<std::string, std::string> parseCaptions(std::istream& in) {
     if (!rest.empty()) out[name] = rest;
   }
   return out;
+}
+
+// Overlapping pieces are laid further apart. Each is taken from where, within a few milliseconds,
+// it continues the wave of the piece before it best.
+std::vector<float> slower(const std::vector<float>& in, float factor) {
+  constexpr int kPiece = 882, kHop = kPiece / 2, kSearch = 200;  // 40 ms at 22 kHz
+  if (std::abs(factor - 1) < .01f || in.size() < size_t(kPiece * 3)) return in;
+  const int n = int(in.size());
+  std::vector<float> out(size_t(float(n) * factor) + kPiece);
+  int from = 0;
+  for (int at = 0; at + kPiece < int(out.size()); at += kHop) {
+    int want = int(float(at) / factor);
+    if (want + kPiece + kSearch >= n) want = n - kPiece - kSearch - 1;
+    int best = std::max(want, 0);
+    if (at > 0) {
+      const float* on = in.data() + std::min(from + kHop, n - kPiece);
+      auto like = [&](int k, int step) {
+        float sum = 0, own = 1e-6f;
+        for (int i = 0; i < kHop; i += step) { sum += on[i] * in[size_t(k + i)]; own += in[size_t(k + i)] * in[size_t(k + i)]; }
+        return sum / std::sqrt(own);
+      };
+      float score = -1e9f;
+      const int middle = std::max(want, 0);
+      for (int k = std::max(middle - kSearch, 0); k <= middle + kSearch; k += 4)
+        if (float s = like(k, 4); s > score) { score = s; best = k; }
+      const int rough = best;
+      score = -1e9f;
+      for (int k = std::max(rough - 3, 0); k <= std::min(rough + 3, n - kPiece); ++k)
+        if (float s = like(k, 1); s > score) { score = s; best = k; }
+    }
+    for (int i = 0; i < kPiece; ++i) {
+      float rise = i < kHop ? (at == 0 ? 1 : float(i) / kHop) : float(kPiece - i) / kHop;
+      out[size_t(at + i)] += in[size_t(best + i)] * rise;
+    }
+    from = best;
+  }
+  out.resize(size_t(float(n) * factor));
+  return out;
+}
+
+float unhurried(const std::string& words, const std::string& who, float seconds) {
+  const float want = .2f + float(words.size()) / (who == "elder" ? 11.0f : 14.5f);
+  return std::clamp(want / std::max(seconds, .1f), 1.0f, 1.28f);
 }
 
 float Narrator::random() {

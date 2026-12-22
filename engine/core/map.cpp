@@ -539,8 +539,8 @@ Map parseMap(std::istream& in, const std::string& source, const Base95& base95) 
       t.sector = sector();
       t.name = r.word("item name");
       std::string k = r.word("item kind");
-      if (k != "revolver" && k != "blaster" && k != "crowbar" && k != "thing") r.fail("an item is a revolver, blaster, crowbar or thing");
-      t.kind = k == "revolver" ? Item::kRevolver : k == "blaster" ? Item::kBlaster : k == "crowbar" ? Item::kCrowbar : Item::kThing;
+      if (k != "revolver" && k != "blaster" && k != "crowbar" && k != "wrench" && k != "thing") r.fail("an item is a revolver, blaster, crowbar, wrench or thing");
+      t.kind = k == "revolver" ? Item::kRevolver : k == "blaster" ? Item::kBlaster : k == "crowbar" ? Item::kCrowbar : k == "wrench" ? Item::kWrench : Item::kThing;
       t.foot = r.vec("item place");
       t.yaw = r.number("item yaw") * 0.01745329252f;
       t.model = r.word("item model");
@@ -602,6 +602,10 @@ Map parseMap(std::istream& in, const std::string& source, const Base95& base95) 
       map.people.push_back(p);
     } else if (kind == "unarmed") {
       map.unarmed = true;
+      if (r.more()) {
+        if (r.word("nothing") != "nothing") r.fail("unarmed can only be followed by 'nothing'");
+        map.emptyHanded = true;
+      }
     } else if (kind == "lock") {
       std::string name = r.word("door");
       bool found = false;
@@ -614,7 +618,7 @@ Map parseMap(std::istream& in, const std::string& source, const Base95& base95) 
     } else if (kind == "on") {
       Script s;
       s.event = r.word("event");
-      if (s.event == "broken" || s.event == "dead" || s.event == "arrived") s.event += " " + r.word("name");
+      if (s.event == "broken" || s.event == "dead" || s.event == "arrived" || s.event == "tried") s.event += " " + r.word("name");
       s.action = r.word("action");
       if (s.action == "unless") {  // an event of one word, or the name of something broken
         s.unless = r.word("event");
@@ -623,7 +627,7 @@ Map parseMap(std::istream& in, const std::string& source, const Base95& base95) 
       auto must = [&](bool known, const char* what) {
         if (!known) r.fail(std::string("unknown ") + what + " " + s.a);
       };
-      if (s.action == "open" || s.action == "shut" || s.action == "lock") {
+      if (s.action == "open" || s.action == "shut" || s.action == "lock" || s.action == "unlock") {
         s.a = r.word("door");
         must(std::any_of(map.doors.begin(), map.doors.end(), [&](const Door& d) { return d.name == s.a; }), "door");
       } else if (s.action == "bring") {

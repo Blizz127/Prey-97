@@ -943,8 +943,14 @@ static void testHouse() {
   Walk w("talon_house");
   CHECK(w.map.guards.size() == 5 && w.map.doors.size() == 7 && w.map.props.size() > 15 && w.alive() == 0);
   for (const Prop& p : w.map.props) CHECK(p.wall >= 0 || p.model == "bathtub");  // all but the tub can be broken
-  CHECK(!w.player.has[Player::kRevolver] && w.player.weapon == Player::kWrench);
+  // Nothing in his hands at home, and no way out like that; then the wrench from the table.
+  CHECK(!w.player.has[Player::kRevolver] && !w.player.has[Player::kWrench] && w.player.weapon == Player::kNothing && !w.player.mines);
   w.go(5);
+  w.throwMine();
+  w.pullTrigger();
+  CHECK(w.mines.empty() && w.doors[0].locked && w.doors[6].locked);
+  w.happen("tried front_door");
+  CHECK(w.message.find("empty-handed") != std::string::npos);
   CHECK(w.player.grounded && std::abs(w.player.feet().z - 0.2f) < 0.01f && saw(w, "explosion"));
   // Through every door of the house.
   CHECK(w.to(18.67f, 19.2f) && w.open(90, "hall_door") && w.to(18.67f, 20.85f) && w.to(15.07f, 20.75f) && w.open(90, "bathroom_door"));
@@ -1020,7 +1026,9 @@ static void testGasStation() {
   CHECK(w.to(55.5f, 25.5f) && w.to(61.97f, 25.5f) && w.to(61.97f, 28.5f) && w.player.feet().z > 0.55f && w.to(61.97f, 25.5f) && w.to(65.6f, 25.8f) && w.to(65.6f, 28.9f));
   w.face(90, -0.2f);
   w.use();
-  w.go(4);
+  w.go(1);
+  CHECK(w.leaveFor.empty());  // not before he has said where to
+  w.go(8);
   CHECK(w.leaveFor == "missile_base");
 }
 
@@ -1181,6 +1189,33 @@ static void testLines() {
   CHECK(w.cues.empty());
   wait(w, 30);
   CHECK(w.cues.size() == 1 && w.cues[0] == Cue::kIdle);
+  // However long a voice takes, the scene waits for it, and so does the next line. Not a shout.
+  auto cut = [&](float lasts) {
+    World v = world("on go camera room 3 8 8 2 5 5 1\non go speak a talon One two.\non go after 2.8 next\non next camera room 3 8 2 2 5 5 1\non next speak b talon Three.\non next after 2 end\non end leave far\n");
+    v.happen("go");
+    v.talkingUntil = v.time + lasts;
+    const float from = v.time;
+    for (int i = 0; i < 1200 && v.spoken.size() < 2; ++i) { v.step(1 / 60.f, {}); CHECK(v.inScene()); }
+    return v.time - from;
+  };
+  CHECK(std::abs(cut(1) - 2.8f) < .05f && std::abs(cut(6) - 6) < .05f);
+  World q = world("on one speak a talon First.\non two speak b talon Second.\non three speak c talon Third!\n");
+  q.happen("one");
+  q.talkingUntil = q.time + 3;
+  q.happen("two");
+  q.happen("two");
+  CHECK(q.spoken.size() == 1);
+  const std::string between = q.save();
+  wait(q, 2.9f);
+  CHECK(q.spoken.size() == 1);
+  wait(q, .3f);
+  CHECK(q.spoken.size() == 2 && q.message == "Second.");
+  q.happen("three");
+  CHECK(q.spoken.size() == 3);
+  World r = q;
+  r.load(between);
+  wait(r, 5);
+  CHECK(r.message == "Second.");
   // Each line is said by one person, in the same words everywhere.
   std::map<std::string, std::string> all;
   for (const char* level : {"talon_house", "gas_station", "missile_base", "canyon", "trocaran_shuttle"})
@@ -1191,7 +1226,7 @@ static void testLines() {
   Walk h("talon_house");
   h.go(3);
   h.player.eye = {14.2f, 23.2f, 1.75f};
-  h.messageAt = -100;
+  h.messageAt = h.talkingUntil = -100;
   h.face(180, -.6f);
   h.use();
   CHECK(h.spoken.size() > 0 && h.spoken.back().line == "house_toilet");

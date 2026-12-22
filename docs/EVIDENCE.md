@@ -77,6 +77,7 @@ Not used yet: photographs from an artist's backup CD of January 1998.
 | Told story | The paper opens with elders at a fire and a shuttle that lands, then Talon at home, then an explosion [Gameflow] | The same order, as short scenes with cameras of our own. All words are ours except where a 1998 recording is played. Mary is taken by a hovering shuttle; how the camera shows it is our choice |
 | Talon's remarks | Cynical, hard-edged, heroic at heart (audition text, October 1997) | About a hundred dry remarks of our own, on fights and on things that can be used, in the manner of the company's games of the time. None is taken from another game |
 | Faces | Talon's appears in a few renders [Shots] | Our own painted faces and figures, not portraits of those |
+| What Talon carries | At home he is "drawing with a wrench" [Gameflow]; when he gets the portal weapon was not found | Empty hands, and a wrench on the table beside the drawing. The portal mines come with the alien gun, which is our choice |
 | Walking | Not found | The view and the weapon bob in the manner of the company's earlier games; `--bob=0` stops it |
 
 ## Original content

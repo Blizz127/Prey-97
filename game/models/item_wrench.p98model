@@ -1,0 +1,20 @@
+# An open-ended wrench, lying flat along x. Our own.
+tiles 8
+point light 0 0 .4
+part root metal .50 .50 .53 x sides 8
+ring -.115 0 .010 .013 .005 3
+ring .100 0 .010 .013 .005 3
+ring .118 0 .010 .024 .006 3
+part root metal .50 .50 .53 x sides 8
+ring .112 .022 .010 .011 .007 3
+ring .140 .027 .010 .010 .007 3
+ring .168 .020 .010 .006 .006 3
+part root metal .50 .50 .53 x sides 8
+ring .112 -.022 .010 .011 .007 3
+ring .140 -.027 .010 .010 .007 3
+ring .160 -.022 .010 .006 .006 3
+part root metal .46 .46 .49 x sides 10
+ring -.150 0 .010 .008 .006 3
+ring -.138 0 .010 .020 .007 3
+ring -.118 0 .010 .020 .007 3
+ring -.106 0 .010 .010 .006 3

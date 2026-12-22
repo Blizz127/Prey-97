@@ -927,7 +927,7 @@ void Renderer::buildMovingParts(const World& world) {
   if (rich_) {
     const Player& me = world.player;
     // The shot lights up the room.
-    if (float t = world.time - world.shotTime; showGun_ && me.weapon != Player::kWrench && t >= 0 && t < .07f)
+    if (float t = world.time - world.shotTime; showGun_ && me.weapon < Player::kWrench && t >= 0 && t < .07f)
       glints_.insert(glints_.begin(), {me.sector, watcher_ + me.forward() * .7f, 7, (me.weapon == Player::kBlaster ? V3{.25f, .75f, .9f} : V3{1.0f, .68f, .34f}) * (1 - t * 11)});
     for (const Fire& f : world.map.fires) {
       float t = world.time * 9 + float(f.sector) + f.foot.x, flicker = .55f + .25f * std::sin(t) + .2f * std::sin(t * 2.7f + 1);
@@ -947,31 +947,33 @@ void Renderer::buildMovingParts(const World& world) {
   }
 
   text_ = textBack_ = {};
-  if ((showGun_ || scene98_) && !world.message.empty() && world.time - world.messageAt < world.messageFor) {
+  const bool says = !world.message.empty() && world.time - world.messageAt < world.messageFor, hints = scene98_ && hint_ > 0;
+  if ((showGun_ || scene98_) && (says || hints)) {
     float aspect = screenAspect_, high = .062f;
     // As many lines as it takes, broken between words.
     std::vector<std::string> lines(1);
     size_t most = size_t(1.7f / (high * (6 / 7.0f) / aspect));
-    std::istringstream words(world.message);
+    std::istringstream words(says ? world.message : "");
     for (std::string word; words >> word;) {
       if (!lines.back().empty() && lines.back().size() + 1 + word.size() > most) lines.emplace_back();
       lines.back() += (lines.back().empty() ? "" : " ") + word;
     }
     float fade = std::clamp((world.messageFor - (world.time - world.messageAt)) * 2, 0.0f, 1.0f), top = scene98_ ? -.56f : -.42f, wide = 0;
     for (const auto& l : lines) wide = std::max(wide, textWidth(l, high, aspect));
-    textBack_ = record([&] {
+    if (says) textBack_ = record([&] {
       float x = wide / 2 + .04f, y1 = top + .04f, y0 = top - high * (1.5f * float(lines.size()) - .5f) - .04f;
       auto at = [&](float px, float py) { return Vertex{{px, py, 0}, {0, 0, float(kPlaster)}, {0, 0, 0}, Lighting::kFullyLit}; };
       for (const Vertex& v : {at(-x, y0), at(x, y0), at(x, y1), at(-x, y0), at(x, y1), at(-x, y1)}) moving_.push_back(v);
     });
     text_ = record([&] {
+      if (hints) appendText(moving_, "Press SPACE twice to skip", -textWidth("Press SPACE twice to skip", .045f, aspect) / 2, -.86f, .045f, aspect, V3{.62f, .60f, .52f} * hint_);
       for (size_t i = 0; i < lines.size(); ++i) appendText(moving_, lines[i], -textWidth(lines[i], high, aspect) / 2, top - high * 1.5f * float(i), high, aspect, V3{1, .95f, .8f} * fade);
     });
   }
 
   gun_ = gunFire_ = {};
   V3 muzzle, along;
-  if (showGun_ && !world.playerDead()) gun_ = record([&] {
+  if (showGun_ && !world.playerDead() && world.player.weapon != Player::kNothing) gun_ = record([&] {
     const Player& p = world.player;
     HeldGun g;
     g.sector = p.sector;
@@ -1035,11 +1037,11 @@ void Renderer::buildMovingParts(const World& world) {
   float stride = std::min(length(p.velocity) / 1.5f, 1.0f);
   auto body = [&](int sector, const M4& at) {
     Pose pose;
-    pose.armed = !world.playerDead() && p.weapon != Player::kWrench;
+    pose.armed = !world.playerDead() && p.weapon < Player::kWrench;
     pose.walked = p.walked;
     pose.stride = stride;
     pose.breath = world.time;
-    pose.ready = p.sprinting ? 0.2f : 1.0f;
+    pose.ready = p.weapon == Player::kNothing ? 0.1f : p.sprinting ? 0.2f : 1.0f;
     pose.aimPitch = std::clamp(p.pitch, -1.0f, 1.0f);
     pose.fallen = scene98_ && world.spared && p.health < 6 ? std::min((world.time - world.shot.start) / 0.8f, 1.0f) : world.playerDead() ? std::min((world.time - world.diedTime) / 0.8f, 1.0f) : 0;
     pose.hurt = std::max(0.0f, 1 - (world.time - world.hurtTime) * 3.5f) * .5f;
@@ -1180,7 +1182,7 @@ void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const 
                       options.crosshair && world.playerDead() ? std::clamp(world.time - world.diedTime, 0.0f, 1.0f) : 0.0f,
                       std::exp(-world.heart * 5) * (health > 0 ? 1.0f : 0.0f),
                       world.reloading() ? std::clamp(1 - (p.readyAt - world.time) / kReloadTime, 0.0f, 1.0f) : 0.0f,
-                      p.weapon == Player::kBlaster ? p.battery : p.weapon == Player::kWrench ? 2.0f : -1.0f, world.time,
+                      p.weapon == Player::kBlaster ? p.battery : p.weapon == Player::kWrench || p.weapon == Player::kNothing ? 2.0f : -1.0f, world.time,
                       scene98_ ? 1.0f : 0.0f, 0, 0, 0};
   SDL_PushGPUFragmentUniformData(cmd, 0, params, sizeof params);
   SDL_DrawGPUPrimitives(pass_, 3, 1, 0, 0);

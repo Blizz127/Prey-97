@@ -22,7 +22,7 @@ Needs CMake 3.24, Ninja, a C++20 compiler and SDL3 3.2 or newer. Add `-DPREY_FET
     ./build/linux-clang/prey_gpu98 --scene=combat_lab   # three guards who shoot back
     ./build/linux-clang/prey_gpu98 --help
 
-WASD runs, Shift sprints (you cannot fire), Alt walks, the mouse looks, Space jumps, left mouse fires (and restarts after a death), right mouse throws a portal mine, then a second, then switches them on, 1, 2, 3 or the wheel change weapons, middle mouse or F fires the energy gun's nuke, E uses doors, switches and health stations, F5 saves and F9 loads, F1 toggles dithering, F3 changes between the graphics of 1997 and 1999, any key skips a scene, Esc quits. `--bob=0` stops the bobbing.
+WASD runs, Shift sprints (you cannot fire), Alt walks, the mouse looks, Space jumps, left mouse fires (and restarts after a death), right mouse throws a portal mine, then a second, then switches them on, 1, 2, 3 or the wheel change weapons, middle mouse or F fires the energy gun's nuke, E uses doors, switches and health stations, F5 saves and F9 loads, F1 toggles dithering, F3 changes between the graphics of 1997 and 1999, Space twice skips a scene, Esc quits. `--bob=0` stops the bobbing, `--voice-speed=0.9` makes the voices slower.
 
 ## Sound
 

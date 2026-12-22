@@ -22,6 +22,11 @@ VoiceScript parseVoices(std::istream& in, const std::string& source);
 // What is said in each recording: lines of "<file without .wav> <words>", beside the recordings.
 std::map<std::string, std::string> parseCaptions(std::istream& in);
 
+// The same voice, `factor` times as long, at the same pitch.
+std::vector<float> slower(const std::vector<float>& in, float factor);
+// How much longer a line should be: unhurried, but nothing that is slow already gets slower.
+float unhurried(const std::string& words, const std::string& who, float seconds);
+
 class Narrator {
  public:
   explicit Narrator(std::vector<Cue> lines = {}) : lines_(std::move(lines)), said_(lines_.size()) {}

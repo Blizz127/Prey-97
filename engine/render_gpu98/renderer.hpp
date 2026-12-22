@@ -20,6 +20,7 @@ struct RenderOptions {
   bool crosshair{true};
   bool rich{true};          // detail textures, shine, shadows, coronas: what 1998 and 1999 added
   float bob{1};             // how much the view and the gun move with the steps
+  float skipHint{};         // 0..1: how clearly to say how a scene is skipped
   std::optional<CameraPose> camera;  // look from here instead of from the player
 };
 
@@ -110,7 +111,7 @@ class Renderer {
   uint64_t frame_{};
   std::vector<float> gas_;  // per room, as in the World
   std::vector<V3> ups_;     // per room
-  float dark_{}, bob_{1};
+  float dark_{}, bob_{1}, hint_{};
   V3 seen(const Player& p) const { return p.viewEye() + p.up() * (p.bob() * bob_); }
   int skySector_{-1};
   V3 haze_;                 // what the distance fades to outdoors

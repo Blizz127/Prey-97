@@ -52,21 +52,25 @@ SoundBank loadSounds(const std::string& folder, int& loaded, const VoiceScript& 
 }
 
 std::string storyFile(const Voices& v, const World::Spoken& line, bool& recording) {
-  const std::string made = findFile(v.folders, "line_" + line.line + ".wav");
+  const std::string made = findFile({v.made}, "line_" + line.line + ".wav");
   const std::string old = line.recording.empty() ? "" : findFile(v.folders, line.recording + ".wav");
   recording = !old.empty() && (made.empty() || v.recordingsFirst);
   return recording ? old : made;
 }
 
-Voices loadVoices(const VoiceScript& script, const std::vector<std::string>& folders, std::string set) {
+Voices loadVoices(const VoiceScript& script, const std::vector<std::string>& folders, std::string set, float speed) {
   auto has = [&](const std::string& wanted) {
     return std::any_of(script.lines.begin(), script.lines.end(), [&](const auto& l) { return l.set == wanted && !findFile(folders, l.file).empty(); });
   };
   Voices v;
   v.recordingsFirst = set == "1998";
+  v.speed = speed;
+  // The first folder that has at least half of what we wrote; a voice changing within a level is worse than a line that is only read.
+  const auto ours = std::count_if(script.lines.begin(), script.lines.end(), [](const auto& l) { return l.file.starts_with("new_"); });
+  for (const std::string& f : folders)
+    if (auto n = std::count_if(script.lines.begin(), script.lines.end(), [&](const auto& l) { return l.file.starts_with("new_") && !findFile({f}, l.file).empty(); }); v.made.empty() && n > 0 && n * 2 >= ours) v.made = f;
   if (set.empty()) {  // new voices if they have been made; the set also names recordings of 1998
-    const bool made = std::any_of(script.lines.begin(), script.lines.end(), [&](const auto& l) { return l.file.starts_with("new_") && !findFile(folders, l.file).empty(); });
-    set = made ? "new" : "1998";
+    set = v.made.empty() ? "1998" : "new";
   }
   if (!has(set))
     for (const auto& line : script.lines)
@@ -78,10 +82,12 @@ Voices loadVoices(const VoiceScript& script, const std::vector<std::string>& fol
     v.captions = parseCaptions(in);
   }
   for (const auto& line : script.lines) {
-    std::string file = line.set == set ? findFile(folders, line.file) : "";
+    const bool own = line.file.starts_with("new_");
+    std::string file = line.set != set ? "" : own ? findFile({v.made}, line.file) : findFile(folders, line.file);
     if (file.empty()) continue;
     Samples s = loadWav(file);
     if (s.empty()) continue;
+    if (own) s = slower(s, 1.12f / speed);
     v.cues.push_back(line.cue);
     v.lines.push_back(std::move(s));
   }
@@ -109,13 +115,20 @@ void AudioPlayer::update(World& world) {
     bool recording = false;
     const std::string file = storyFile(voices_, line, recording);
     if (file.empty()) continue;
-    if (stream_) story = loadWav(file);
+    if (stream_) {
+      story = loadWav(file);
+      if (!recording) story = slower(*story, unhurried(line.words, line.who, float(story->size()) / kSourceRate) / voices_.speed);
+    }
     if (auto words = recording ? voices_.captions.find(line.recording) : voices_.captions.end(); words != voices_.captions.end()) {
       const float since = world.messageAt;
       world.say(words->second);
       world.messageAt = since;
     }
-    if (story) world.messageFor = std::max(world.messageFor, float(story->size()) / kSourceRate + 0.8f);
+    if (story) {
+      const float lasts = float(story->size()) / kSourceRate;
+      world.messageFor = std::max(world.messageFor, lasts + 0.8f);
+      world.talkingUntil = world.time + lasts + 0.45f;  // and a breath
+    }
   }
   world.spoken.clear();
   if (!stream_) {
@@ -125,6 +138,11 @@ void AudioPlayer::update(World& world) {
   }
   SDL_LockAudioStream(stream_);  // keeps feed() out meanwhile
   mixer_.update(world);
+  if (world.cutShort) {
+    mixer_.speak({});
+    narrator_.hush();
+  }
+  world.cutShort = false;
   if (story && !story->empty()) {
     mixer_.speak(std::move(*story));
     narrator_.hush();

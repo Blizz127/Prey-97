@@ -127,7 +127,7 @@ struct Group {
 // Lies about until the player touches it.
 struct Item {
   std::string name;
-  enum Kind { kRevolver, kBlaster, kCrowbar, kThing } kind{};  // kThing: only carried, such as a key
+  enum Kind { kRevolver, kBlaster, kCrowbar, kWrench, kThing } kind{};  // kThing: only carried, such as a key
   int sector{};
   V3 foot;
   float yaw{};
@@ -255,6 +255,7 @@ struct Map {
   std::vector<PersonSpawn> people;
   std::vector<Script> scripts;
   bool unarmed{};  // the player starts with nothing but a wrench
+  bool emptyHanded{};  // and not even that
   std::shared_ptr<const Prototype95> prototype;  // the 1995 map, if this one contains it
   int prototypeSector{-1};                       // which room it is
   // The 1995 map in the manner of 1998: smooth textures and coloured light. `tint` multiplies
