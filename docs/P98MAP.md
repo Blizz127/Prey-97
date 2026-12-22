@@ -12,6 +12,13 @@
 | `spawn` | sector, eye xyz, optional yaw in degrees (0 = +X, 90 = +Y) |
 | `trigger` | name, sector, min xyz, max xyz. Fires once |
 | `destructible_wall` | sector, name, min xyz, max xyz. Takes three hits |
+| `material` | name, picture file or `-`, metres across, metres down (0: fitted to every face), gain, stand-in, its color rgb. The stand-in (a built-in material) is used without the file |
+| `look` | sector, materials of walls, floor and ceiling. `auto` follows the theme, `none` is not drawn |
+| `box` | sector, min xyz, max xyz, material, then any of `x-` `x+` `y-` `y+` `z-` `z+` with a material for that side |
+| `breakable` | sector, name, min xyz, max xyz, material, shots it takes, material of its pieces, then sides as for `box`, and optionally `blast` and a radius: it explodes. With the material `none` only the props that go with it are seen |
+| `prop` | sector, model, foot xyz, yaw in degrees, and optionally the breakable it goes with. Props do not stop anyone; put a box or breakable where they stand |
+| `door` | sector, name, min xyz, max xyz when shut, hinge xy, `left` or `right`, material. Turns a quarter about the hinge, seen from above, when the player uses it |
+| `exit` | sector, min xyz, max xyz, map. Walking in loads that map. Health, weapon and ammunition go along |
 | `creature` | sector, position xyz, patrol radius |
 | `guard` | sector, feet xyz, yaw in degrees. An enemy, see EVIDENCE.md |
 | `rip` | name, target rip, sector, foot xyz (middle of the bottom edge), yaw in degrees, size (2 or more) |
@@ -21,7 +28,7 @@
 
 ## Rips
 
-A rip is an upright free-standing portal. Both sides work: going in one side brings you out of the matching side of its partner. Rips come in pairs that name each other. With `rip_motion` one drifts from its foot to foot + slide and back, and spins about the room's up. The yaw is measured like the spawn yaw in rooms with ordinary gravity.
+A rip is an upright free-standing portal. It is open from one side; from behind there is nothing. The yaw is the way one walks into it, and one comes out of its partner against the partner's yaw. Rips come in pairs that name each other. With `rip_motion` one drifts from its foot to foot + slide and back, and spins about the room's up. The yaw is measured like the spawn yaw in rooms with ordinary gravity.
 
 You pass when your eye does. If there is no standing room on the other side, the rip acts as a wall. Leave about half a metre free on both sides, because walls behind a rip still stop you. Baked light does not pass through rips, and creatures ignore them.
 
@@ -37,7 +44,7 @@ A portal turns the view, so it also turns "down". The loader rejects a portal wh
 
 ## Brushes
 
-`brush <sector>` is followed by one or more groups of `nx ny nz distance material`: a plane whose normal points out of the solid. The planes must enclose a convex shape. Materials are `panel`, `floor`, `ceiling`, `organic`, `crate`, `trim`, or `auto` to follow the sector's theme. Brushes cast shadows, stop players and shots, and are clipped to the sector box when drawn.
+`brush <sector>` is followed by one or more groups of `nx ny nz distance material`: a plane whose normal points out of the solid. The planes must enclose a convex shape. Materials are those of `material` lines, the built-in `panel` `floor` `ceiling` `organic` `crate` `trim` `plaster` `planks` `tiles` `dirt` `rug` `rock` `stone` `wood` `leather` `metal` `cloth`, `auto` to follow the sector's theme, or `none`: solid but not drawn. Brushes cast shadows, stop players and shots, and are clipped to the sector box when drawn.
 
 Write these with TrenchBroom, not by hand: see [tools/trenchbroom/README.md](../tools/trenchbroom/README.md).
 
@@ -50,7 +57,7 @@ The first two maps predate this document, and two fields had no written meaning.
 
 ## Current limits
 
-Sectors are axis-aligned boxes that brushes fill in, and portals are axis-aligned squares on the box. Creatures ignore portals and brushes and always use -Z as down. Walls broken by the player do not leave debris, and triggers only log an event.
+Sectors are axis-aligned boxes that brushes fill in, and portals are axis-aligned squares on the box. Creatures ignore portals and brushes and always use -Z as down. Triggers only log an event. The light of a lamp stays when the lamp breaks.
 
 ## Building on the 1995 map
 
@@ -69,5 +76,5 @@ Must come right after `version`. Adds the room `demo4`, which is the original 19
 | Entity | Fields |
 |---|---|
 | `strip` | sector, end xyz, end xyz, facing xyz, width, color rgb, radius. A glowing tube on a wall, and the lamps for it |
-| `sky` | sector, color overhead rgb, color at the horizon rgb, cloud rgb, light rgb. Clouds outside a room, visible where it has no walls: today only the 1995 map |
+| `sky` | sector, color overhead rgb, color at the horizon rgb, cloud rgb, light rgb. Clouds outside a room, visible in place of its walls and ceiling. The floor stays |
 | `rip_rings` | rip name. Makes the opening round and puts three rings around it, two of them turning. Both rips of a pair need it |

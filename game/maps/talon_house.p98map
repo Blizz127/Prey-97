@@ -174,8 +174,8 @@ box home 27.8 14.86 1.51 27.82 16.14 1.99 blind
 
 # --- doors
 door home front_door 17.6 12.06 0.205 18.55 12.11 2.245 17.6 12.11 left door_wood
-door home hall_door 18.2 20.08 0.205 19.15 20.13 2.245 19.15 20.13 right door_wood
-door home kitchen_door 25.2 20.08 0.205 26.15 20.13 2.245 26.15 20.13 right door_wood
+door home hall_door 18.2 20.08 0.205 19.15 20.13 2.245 19.15 20.08 left door_wood
+door home kitchen_door 25.2 20.08 0.205 26.15 20.13 2.245 26.15 20.08 left door_wood
 door home bathroom_door 14.6 21.58 0.205 15.55 21.63 2.245 14.6 21.63 left door_wood
 door home bedroom_door 19 21.58 0.205 19.95 21.63 2.245 19 21.63 left door_wood
 door home store_door 25 21.58 0.205 25.95 21.63 2.245 25 21.63 left door_wood

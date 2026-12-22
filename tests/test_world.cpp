@@ -781,6 +781,48 @@ static void testHouseParts() {
   CHECK(e.leaveFor == "demo");
 }
 
+// The first level can be played through: every door on the way opens, and the exit is reached on foot.
+static void testHouse() {
+  Map m = loadMap(maps + "/talon_house.p98map");
+  CHECK(m.guards.size() == 2 && m.doors.size() == 7 && m.walls.size() > 100 && m.props.size() > 15);
+  for (const Prop& p : m.props) CHECK(p.wall >= 0 || p.model == "bathtub");  // all but the tub can be broken
+  m.guards.clear();
+  World w(std::move(m));
+  run(w, 0.5f, {});
+  CHECK(w.player.grounded && std::abs(w.player.feet().z - 0.2f) < 0.01f);
+  auto walk = [&](float x, float y) {
+    for (int i = 0; i < 60 * 40 && w.leaveFor.empty(); ++i) {
+      V3 to = V3{x, y, 0} - V3{w.player.eye.x, w.player.eye.y, 0};
+      if (length(to) < 0.15f) return true;
+      w.player.yaw = std::atan2(to.y, to.x);
+      w.step(1 / 60.f, {1, 0, false});
+    }
+    return !w.leaveFor.empty();
+  };
+  auto open = [&](float yaw, const char* name) {
+    w.player.yaw = yaw;
+    w.player.pitch = 0;
+    w.use();
+    CHECK(saw(w, std::string("opened ") + name));
+    run(w, 1, {});
+  };
+  const float north = 1.5707963f;
+  CHECK(walk(18.67f, 19.2f));
+  open(north, "hall_door");
+  CHECK(walk(18.67f, 20.85f) && walk(15.07f, 20.75f));
+  open(north, "bathroom_door");
+  CHECK(walk(15.07f, 23.5f) && walk(15.07f, 20.85f) && walk(19.47f, 20.75f));
+  open(north, "bedroom_door");
+  CHECK(walk(19.47f, 23.3f) && walk(19.47f, 20.85f) && walk(25.47f, 20.75f));
+  open(north, "store_door");
+  CHECK(walk(25.47f, 23.3f) && walk(25.47f, 20.85f) && walk(25.67f, 20.95f));
+  open(-north, "kitchen_door");
+  CHECK(walk(25.67f, 18.5f) && walk(24.9f, 14.6f) && walk(21, 14.6f) && walk(21, 16) && walk(18.9f, 16) && walk(18.07f, 13));
+  open(-north, "front_door");
+  CHECK(walk(18.07f, 9) && w.player.feet().z < 0.01f && walk(31, 9.5f) && walk(35.5f, 15) && walk(35.5f, 20.5f));
+  CHECK(w.leaveFor == "demo4_97");
+}
+
 static void testInteraction() {
   QuickWorld w(loadMap(maps + "/ch01_earth_opening.p98map"));
   // Shoot the holding-chamber bulkhead from the opening room, through the portal.
@@ -811,6 +853,7 @@ int main() {
   testDestruction();
   testHouseParts();
   testGuards();
+  testHouse();
   testInteraction();
   {  // The energy gun: slow pulses that push, hurt through portals, and drain a battery.
     std::istringstream in("version 1\nsector a slate 0 0 0 20 6 4\nspawn a 2 3 1.7 0\nguard a 9 3 0 0\n");
