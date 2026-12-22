@@ -968,8 +968,8 @@ static void testHouse() {
 static void testGasStation() {
   Walk w("gas_station");
   w.player.has[Player::kRevolver] = true;
-  CHECK(w.map.guards.size() == 7 && w.alive() == 0 && w.map.corpses.size() == 1);
-  CHECK(w.to(27, 24.5f) && w.alive() == 2);
+  CHECK(w.map.guards.size() == 9 && w.alive() == 0 && w.map.corpses.size() == 1);
+  CHECK(w.to(27, 24.5f) && w.alive() == 3);
   w.go(8);
   CHECK(saw(w, "bitten"));
   w.killAll();
@@ -983,7 +983,7 @@ static void testGasStation() {
   CHECK(w.alive() == 2 && saw(w, "destroyed shop_glass0") && w.doors[0].open > 0.9f);
   w.go(8);
   w.killAll();
-  CHECK(w.to(26.8f, 41.7f) && w.to(28.6f, 41.8f) && w.to(28.6f, 34) && w.to(50.5f, 32.8f) && w.to(55, 32.5f) && w.alive() == 3);
+  CHECK(w.to(26.8f, 41.7f) && w.to(28.6f, 41.8f) && w.to(28.6f, 34) && w.to(50.5f, 32.8f) && w.to(55, 32.5f) && w.alive() == 4);
   w.go(8);
   w.killAll();
   // The trailers can be entered.
@@ -991,7 +991,43 @@ static void testGasStation() {
   w.face(90, -0.2f);
   w.use();
   w.go(4);
-  CHECK(w.leaveFor == "canyon");
+  CHECK(w.leaveFor == "missile_base");
+}
+
+// Every level leads to the next one of the chapter, and to no other.
+static void testOrder() {
+  const char* order[] = {"talon_house", "gas_station", "missile_base", "canyon"};
+  for (int i = 0; i < 4; ++i) {
+    Map m = loadMap(maps + "/" + order[i] + ".p98map");
+    std::vector<std::string> next;
+    for (const Exit& e : m.exits) next.push_back(e.map);
+    for (const Script& e : m.scripts)
+      if (e.action == "leave") next.push_back(e.a);
+    CHECK(next.empty() == (i == 3));
+    for (const std::string& to : next) CHECK(i < 3 && to == order[i + 1]);
+  }
+}
+
+// Backing out of a room does not end a fight: enemies come through ordinary doorways.
+static void testPursuit() {
+  Walk w("missile_base");
+  CHECK(w.to(22, 11.8f) && w.to(27, 16) && w.to(27, 22));
+  w.killAll();
+  CHECK(w.to(28, 30) && w.into("stairs", 90) && w.to(101.5f, 12.5f) && w.into("control", 90) && w.to(205.2f, 9.6f));
+  w.happen("surprise");
+  w.go(0.1f);
+  CHECK(w.to(203, 1) && w.into("stairs", -90) && w.to(101.5f, 9.5f));
+  int beast = -1;
+  for (size_t i = 0; i < w.guards.size(); ++i)
+    if (w.guards[i].alive() && w.map.groups[size_t(w.guards[i].group)].name == "control_pack") beast = int(i);
+  CHECK(beast >= 0);
+  if (beast < 0) return;
+  w.events.clear();
+  w.go(8);
+  const Guard& g = w.guards[size_t(beast)];
+  CHECK(w.map.sectors[size_t(g.sector)].name == "stairs" && saw(w, "bitten"));
+  const Box& room = w.map.sectors[size_t(g.sector)].box;
+  CHECK(g.feet.x > room.min.x && g.feet.x < room.max.x && g.feet.y > room.min.y && g.feet.y < room.max.y && g.grounded);
 }
 
 static void testMissileBase() {
@@ -1043,9 +1079,12 @@ static void testMissileBase() {
   CHECK(w.to(626, 4) && w.into("way_out", 0) && w.to(709.5f, 2.5f) && w.leaveFor == "canyon");
 
   Walk c("canyon");
-  CHECK(c.to(23.2f, 15) && c.alive() == 4);
+  // First the beasts, then the crew comes down the ramp.
+  CHECK(c.to(23.2f, 15) && c.alive() == 2);
   c.go(6);
   c.killAll();
+  c.go(3);
+  CHECK(c.alive() == 2);
   CHECK(c.to(24.0f, 21) && c.to(23, 31.5f) && c.to(23, 36));
   c.killAll();
   CHECK(c.to(23, 40.5f) && c.player.feet().z > 2.3f && c.to(23, 43) && c.message.find("Chapter 1") != std::string::npos);
@@ -1084,6 +1123,8 @@ int main() {
   testCampaignParts();
   testHouse();
   testGasStation();
+  testOrder();
+  testPursuit();
   testMissileBase();
   testInteraction();
   {  // The energy gun: slow pulses that push, hurt through portals, and drain a battery.

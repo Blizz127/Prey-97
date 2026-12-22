@@ -84,7 +84,7 @@ Any number of lines may answer the same event.
 
 ## Current limits
 
-Sectors are axis-aligned boxes that brushes fill in, and portals are axis-aligned squares on the box. Creatures ignore portals and brushes and always use -Z as down. Guards and beasts stay in their own room. The light of a lamp stays when the lamp breaks.
+Sectors are axis-aligned boxes that brushes fill in, and portals are axis-aligned squares on the box. Creatures ignore portals and brushes and always use -Z as down. Guards and beasts follow the player through ordinary doorways (flag 1), not through other portals. The light of a lamp stays when the lamp breaks.
 
 ## Building on the 1995 map
 

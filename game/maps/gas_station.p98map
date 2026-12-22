@@ -481,11 +481,13 @@ group shop waits
 group park waits
 beast road 44 25 0.03 180 pumps
 beast road 30 33 0.03 -90 pumps
+beast road 17.5 31 0.03 -60 pumps
 beast road 36.5 38.3 0.03 180 shop
 beast road 46 36.6 0.03 180 shop
 beast road 58 34.5 0.03 180 park
 beast road 69.5 36 0.03 200 park
 beast road 60.5 43 0.03 -90 park
+beast road 49 24 0.03 40 park
 trigger near_pumps road 22.5 14 0 31 30 3
 trigger in_shop road 26.3 35.4 0 30.5 43.6 3
 trigger in_park road 53.2 24 0 60 44 3
@@ -505,10 +507,10 @@ on crash bring shop
 on in_park bring park
 on in_park say spotted
 on dead park text That was the last of them. The truck.
-on truck text East, then. To the canyon.
+on truck text East, then. The old missile base, and the canyon behind it.
 on truck say kill
 on truck after 3 gone
-on truck_other_side text East, then. To the canyon.
+on truck_other_side text East, then. The old missile base, and the canyon behind it.
 on truck_other_side after 3 gone
-on gone leave canyon
+on gone leave missile_base
 spawn road 21.8 18.6 1.75 35

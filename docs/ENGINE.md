@@ -34,3 +34,7 @@ Rooms and brushes, portals and moving portals, per-room gravity, mirrors, ray-tr
 So a new game can have its own levels, surfaces, furniture, light and sounds today, but still plays with Prey's guns and guards. Next: the game library.
 
 The 1995 renderer (`engine/render_soft95`) stays separate. It exists to reproduce one program exactly.
+
+## Is a level fair?
+
+`prey_playthrough 40 average` (also `poor`, `good`) plays the campaign with a stand-in for a person and prints where it dies, how much health each level costs and whether the end can be reached. A new level needs a route in `tests/playthrough.cpp`.

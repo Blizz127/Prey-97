@@ -124,17 +124,20 @@ breakable('box2', 17.0, 31.4, 0, 18.4, 32.8, 1.2, 'wall_brace', 8, 'wall_brace')
 
 say('\n# --- what happens')
 for g in ('path', 'guards', 'late'):
-    say(f'group {g}' + ('' if g == 'guards' else ' waits'))
+    say(f'group {g}' + ' waits')
 say(f'beast {R} {f(24.6, 27.0, 0, -90)} path')
 say(f'beast {R} {f(21.6, 29.0, 0, -90)} path')
-say(f'guard {R} {f(20.4, 36.6, 0, -100)} guards')
-say(f'guard {R} {f(26.0, 37.2, 0, -80)} guards')
+say(f'guard {R} {f(22.2, 39.4, 1.6, -90)} guards')
+say(f'guard {R} {f(23.6, 41.4, Z + .5, -90)} guards')
 say(f'guard {R} {f(23.0, 45.0, Z + .5, -90)} late')
 say(f'trigger narrow {R} {f(15, 14, 0, 31, 17, 4)}')
 say(f'trigger ramp {R} {f(SX - 1.6, SY - 13.5, 0, SX + 1.6, SY - 11.0, 4)}')
 say(f'trigger aboard {R} {f(SX - 2.4, SY - 4.6, Z, SX + 2.4, SY - 1.0, Z + 3.2)}')
 say("""on start text There. That is how they came, and that is how they took her.
 on narrow bring path
+on dead path after 1.5 out
+on out bring guards
+on out say spotted
 on dead guards say kill
 on ramp bring late
 on aboard text The end of Chapter 1. Chapter 2 begins aboard this ship and is still to be built.

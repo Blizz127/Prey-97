@@ -297,7 +297,20 @@ bool World::slideGuard(int index, int axis, float delta) {
   Guard& g = guards[size_t(index)];
   Box body = guardBody(g);
   const Box& room = map.sectors[size_t(g.sector)].box;
-  float moved = std::clamp(delta, room.min[axis] - body.min[axis], room.max[axis] - body.max[axis]);
+  float low = room.min[axis] - body.min[axis], high = room.max[axis] - body.max[axis];
+  if (guardDoorway(g, axis, false)) low -= 1;
+  if (guardDoorway(g, axis, true)) high += 1;
+  for (int other = 0; other < 3; ++other) {  // halfway through a doorway its sides are the limit
+    if (other == axis) continue;
+    for (bool side : {false, true}) {
+      if (side ? body.max[other] <= room.max[other] + 1e-4f : body.min[other] >= room.min[other] - 1e-4f) continue;
+      if (const Portal* p = guardDoorway(g, other, side)) {
+        low = std::max(low, p->frame.center[axis] - p->half - body.min[axis]);
+        high = std::min(high, p->frame.center[axis] + p->half - body.max[axis]);
+      }
+    }
+  }
+  float moved = std::clamp(delta, std::min(low, high), std::max(low, high));
   V3 motion;
   motion[axis] = moved;
   Box shape{body.min - g.feet, body.max - g.feet};
@@ -313,6 +326,65 @@ bool World::slideGuard(int index, int axis, float delta) {
   return t < 1 || moved != delta;
 }
 
+// An ordinary doorway in that wall of the room, if the guard's body fits through it from where it is.
+const Portal* World::guardDoorway(const Guard& g, int axis, bool maxSide) const {
+  Box b = guardBody(g);
+  for (const Portal& p : map.portals) {
+    if (!p.plain || p.from != g.sector || p.axis != axis || p.maxSide != maxSide) continue;
+    if (dot(direction(p.through, map.sectors[size_t(p.from)].up), map.sectors[size_t(p.to)].up) < 0.9f) continue;
+    bool fits = true;
+    for (int i = 0; i < 3; ++i)
+      if (i != axis) fits = fits && b.min[i] >= p.frame.center[i] - p.half - 0.01f && b.max[i] <= p.frame.center[i] + p.half + 0.01f;
+    if (fits) return &p;
+  }
+  return nullptr;
+}
+
+// Its feet are past the plane of the doorway: from now on it is in the next room.
+void World::followThrough(int index, const Portal& p) {
+  Guard& g = guards[size_t(index)];
+  Guard there = g;
+  there.sector = p.to;
+  there.feet = point(p.through, g.feet);
+  there.velocity = direction(p.through, g.velocity);
+  there.aim = point(p.through, g.aim);
+  V3 ahead = direction(p.through, direction(standingFrame(map.sectors[size_t(g.sector)].up), forwardFrom(g.yaw, 0)));
+  M4 frame = standingFrame(map.sectors[size_t(p.to)].up);
+  there.yaw = std::atan2(dot(ahead, direction(frame, {0, 1, 0})), dot(ahead, direction(frame, {1, 0, 0})));
+  Box body = guardBody(there);
+  bool taken = player.sector == p.to && !playerDead() && overlaps(player.body(), body);
+  for (size_t i = 0; i < guards.size(); ++i) taken = taken || (int(i) != index && guards[i].alive() && guards[i].sector == p.to && overlaps(guardBody(guards[i]), body));
+  if (taken) {  // waits on its side
+    g.feet[p.axis] = p.frame.center[p.axis] + (p.maxSide ? -0.01f : 0.01f);
+    g.velocity[p.axis] = 0;
+    return;
+  }
+  g = there;
+}
+
+// If the goal is behind a doorway, first to where the guard fits through it.
+V3 World::wayTo(const Guard& g, V3 goal) const {
+  for (const Portal& p : map.portals) {
+    if (!p.plain || p.from != g.sector) continue;
+    float plane = p.frame.center[p.axis];
+    if (p.maxSide ? goal[p.axis] <= plane : goal[p.axis] >= plane) continue;
+    V3 up = map.sectors[size_t(g.sector)].up, d = goal - g.feet;
+    if (std::abs(d[p.axis]) < 1e-4f) continue;
+    V3 at = g.feet + d * ((plane - g.feet[p.axis]) / d[p.axis]);
+    float room = std::max(p.half - kPlayerRadius - 0.25f, 0.0f);
+    bool near = true;  // the line to the goal goes through this one, or close by
+    for (int i = 0; i < 3; ++i)
+      if (i != p.axis && std::abs(up[i]) < 0.5f) {
+        near = near && std::abs(at[i] - p.frame.center[i]) < p.half + 0.5f;
+        at[i] = std::clamp(at[i], p.frame.center[i] - room, p.frame.center[i] + room);
+      }
+    if (!near) continue;
+    at[p.axis] += p.maxSide ? 0.3f : -0.3f;
+    return at;
+  }
+  return goal;
+}
+
 void World::moveGuard(int index, V3 wish, float dt) {
   Guard& g = guards[size_t(index)];
   V3 up = map.sectors[size_t(g.sector)].up;
@@ -320,8 +392,14 @@ void World::moveGuard(int index, V3 wish, float dt) {
   float sign = up[vertical];
   // Guards mind ledges and keep out of portals in the floor.
   if (g.grounded && length(wish) > 0.01f) {
-    RayHit floor = trace(g.sector, g.feet + normalize(wish) * (kPlayerRadius + 0.1f) + up * 0.5f, -up, 1.2f);
-    if (floor.portalsCrossed || length(floor.normal) < 0.5f) wish = {};
+    V3 next = g.feet + normalize(wish) * (kPlayerRadius + 0.1f) + up * 0.5f;
+    const Box& room = map.sectors[size_t(g.sector)].box;
+    bool inside = true;
+    for (int i = 0; i < 3; ++i) inside = inside && next[i] > room.min[i] && next[i] < room.max[i];
+    if (inside) {  // else it is about to go through a doorway, or along a wall
+      RayHit floor = trace(g.sector, next, -up, 1.2f);
+      if (floor.portalsCrossed || length(floor.normal) < 0.5f) wish = {};
+    }
   }
   float rise = dot(g.velocity, up) - movement.gravity * dt;
   V3 run = g.velocity - up * dot(g.velocity, up);
@@ -330,7 +408,15 @@ void World::moveGuard(int index, V3 wish, float dt) {
     float delta = run[axis] * dt;
     if (std::abs(delta) < 1e-7f) continue;
     Guard before = g;
-    if (!slideGuard(index, axis, delta)) continue;
+    bool stopped = slideGuard(index, axis, delta);
+    const Box& room = map.sectors[size_t(g.sector)].box;
+    if (g.feet[axis] > room.max[axis] || g.feet[axis] < room.min[axis])
+      if (const Portal* p = guardDoorway(g, axis, g.feet[axis] > room.max[axis])) {
+        g.velocity = run + up * rise;
+        followThrough(index, *p);
+        return;
+      }
+    if (!stopped) continue;
     float got = std::abs(g.feet[axis] - before.feet[axis]);
     if (before.grounded) {  // try again from one stair higher
       Guard flat = g;
@@ -390,7 +476,7 @@ void World::updateGuard(int index, float dt) {
 
   V3 to = flat(g.aim - g.feet), wish;
   float distance = length(to);
-  to = normalize(to);
+  to = normalize(flat(wayTo(g, g.aim) - g.feet));
   if (g.state != Guard::kStasis && distance > 0.1f) {
     float want = std::atan2(dot(to, direction(frame, {0, 1, 0})), dot(to, direction(frame, {1, 0, 0})));
     float turn = std::remainder(want - g.yaw, 6.283185307f);
@@ -415,7 +501,14 @@ void World::updateGuard(int index, float dt) {
     case Guard::kAttack: {
       if (g.beast) {
         if (time - g.seenAt > 1.5f) setState(g, Guard::kSeek);
-        else wish = to * updateBeast(index, dt, distance, dot(ahead, to));
+        else {
+          if (time >= g.nextWeave) {
+            g.weave = -g.weave;
+            g.nextWeave = time + 0.35f + 0.5f * random();
+          }
+          wish = to * updateBeast(index, dt, distance, dot(ahead, to));
+          if (g.charge < 0 && g.grounded && distance > 4.4f) wish = normalize(wish + cross(up, wish) * (0.55f * g.weave)) * kBeastSpeed;
+        }
         break;
       }
       if (time - g.seenAt > 0.6f) {
@@ -913,16 +1006,25 @@ float World::updateBeast(int index, float dt, float distance, float facing) {
   Guard& g = guards[size_t(index)];
   if (g.charge >= 0) {
     g.charge += dt / 0.28f;
-    if (g.charge < 1) return 0.4f;
+    if (g.charge < 1) return g.grounded ? 0.4f : kBeastLeap;
     g.charge = -1;
     g.nextShot = time + 0.8f + 0.5f * random();
     V3 up = map.sectors[size_t(g.sector)].up, from = g.feet + up * 0.8f;
     emit(Sound::kBeastBite, g.sector, from);
-    if (distance < 1.75f && facing > 0.6f && g.sector == player.sector && clearLine(g.sector, from, player.eye - player.up() * 0.6f)) {
+    if (distance < 1.75f && facing > 0.6f && !playerDead() && (g.sector == player.sector ? clearLine(g.sector, from, player.eye - player.up() * 0.6f) : g.sees)) {
       events.push_back("bitten");
       hurtPlayer(kBeastBite, normalize(player.eye - from) * 1.5f, false);
     }
     return 0;
+  }
+  // From a few steps away it leaps, and bites as it lands.
+  if (distance > 2.6f && distance < 4.4f && facing > 0.9f && g.grounded && g.sees && time >= g.nextShot) {
+    V3 up = map.sectors[size_t(g.sector)].up, to = g.aim - g.feet;
+    g.velocity = normalize(to - up * dot(to, up)) * kBeastLeap + up * 2.6f;
+    g.grounded = false;
+    g.charge = 0;
+    emit(Sound::kBeastRoar, g.sector, g.feet + up * 0.8f, 0.7f);
+    return kBeastLeap;
   }
   if (distance < 1.4f) {
     if (time >= g.nextShot && facing > 0.8f) g.charge = 0;

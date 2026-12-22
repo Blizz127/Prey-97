@@ -263,8 +263,8 @@ cliffs(W, H, 23, (4, 10), gaps=(('e', 13.5, 22.5), ('w', 13.5, 22.5)))
 say('\n# --- what happens')
 for g in ('pumps', 'shop', 'park'):
     say(f'group {g} waits')
-for x, y, yaw, pack in ((44.0, 25.0, 180, 'pumps'), (30.0, 33.0, -90, 'pumps'), (36.5, 38.3, 180, 'shop'), (46.0, 36.6, 180, 'shop'),
-                        (58.0, 34.5, 180, 'park'), (69.5, 36.0, 200, 'park'), (60.5, 43.0, -90, 'park')):
+for x, y, yaw, pack in ((44.0, 25.0, 180, 'pumps'), (30.0, 33.0, -90, 'pumps'), (17.5, 31.0, -60, 'pumps'), (36.5, 38.3, 180, 'shop'), (46.0, 36.6, 180, 'shop'),
+                        (58.0, 34.5, 180, 'park'), (69.5, 36.0, 200, 'park'), (60.5, 43.0, -90, 'park'), (49.0, 24.0, 40, 'park')):
     say(f'beast {R} {f(x, y, .03, yaw)} {pack}')
 say(f'trigger near_pumps {R} {f(22.5, 14, 0, 31, 30, 3)}')
 say(f'trigger in_shop {R} {f(26.3, 35.4, 0, 30.5, 43.6, 3)}')
@@ -285,11 +285,11 @@ on crash bring shop
 on in_park bring park
 on in_park say spotted
 on dead park text That was the last of them. The truck.
-on truck text East, then. To the canyon.
+on truck text East, then. The old missile base, and the canyon behind it.
 on truck say kill
 on truck after 3 gone
-on truck_other_side text East, then. To the canyon.
+on truck_other_side text East, then. The old missile base, and the canyon behind it.
 on truck_other_side after 3 gone
-on gone leave canyon""")
+on gone leave missile_base""")
 say(f'spawn {R} {f(21.8, 18.6, 1.75, 35)}')
 write('gas_station')

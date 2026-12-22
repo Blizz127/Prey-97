@@ -26,7 +26,8 @@ constexpr float kGuardHealth = 70;
 // The beasts of the reservation: only that they are there is documented.
 constexpr float kBeastHealth = 55;
 constexpr float kBeastBite = 13;
-constexpr float kBeastSpeed = 2.7f;      // faster than running, slower than sprinting
+constexpr float kBeastSpeed = 4.3f;      // nobody outruns it
+constexpr float kBeastLeap = 7.0f;       // metres per second
 constexpr float kWrenchDamage = 20, kCrowbarDamage = 34, kSwingTime = 0.55f, kSwingReach = 1.7f;
 constexpr float kStationCharge = 60, kStationRate = 22;  // points, and per second
 constexpr float kShotDamage = 25;
@@ -320,6 +321,9 @@ class World {
   void setState(Guard& g, Guard::State s);
   void moveGuard(int index, V3 wish, float dt);
   bool slideGuard(int index, int axis, float delta);
+  const Portal* guardDoorway(const Guard& g, int axis, bool maxSide) const;
+  void followThrough(int index, const Portal& p);
+  V3 wayTo(const Guard& g, V3 goal) const;
   void updateBolts(float dt);
   void updateChunks(float dt);
   void updateDoors(float dt);

@@ -112,6 +112,8 @@ box(19.4, 14.7, 2.6, 22.8, 17.7, 2.75, 'concrete')
 breakable('hut_desk', 19.8, 15.1, .75, 22.0, 15.7, .82, 'shelf', 2, 'shelf')
 breakable('hut_screen', 20.6, 15.15, .82, 21.3, 15.55, 1.3, 'frame', 1, 'frame', n='screens')
 say('body outside 21.4 16.6 .01 170')
+say('health outside 22.25 14.9 1.45 0 -1 0')
+glow(22.25, 14.2, 2.2, .22, .34, .30, 3)
 glow(21.1, 16.2, 2.3, .45, .40, .28, 4)
 # the bunker: a slope of concrete with the way in
 box(17, 31.2, 0, 26.8, 36, 5.2, 'block_dark')

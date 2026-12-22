@@ -118,18 +118,21 @@ breakable canyon box2 17 31.4 0 18.4 32.8 1.2 wall_brace 8 wall_brace
 
 # --- what happens
 group path waits
-group guards
+group guards waits
 group late waits
 beast canyon 24.6 27 0 -90 path
 beast canyon 21.6 29 0 -90 path
-guard canyon 20.4 36.6 0 -100 guards
-guard canyon 26 37.2 0 -80 guards
+guard canyon 22.2 39.4 1.6 -90 guards
+guard canyon 23.6 41.4 2.4 -90 guards
 guard canyon 23 45 2.4 -90 late
 trigger narrow canyon 15 14 0 31 17 4
 trigger ramp canyon 21.4 32.5 0 24.6 35 4
 trigger aboard canyon 20.6 41.4 1.9 25.4 45 5.1
 on start text There. That is how they came, and that is how they took her.
 on narrow bring path
+on dead path after 1.5 out
+on out bring guards
+on out say spotted
 on dead guards say kill
 on ramp bring late
 on aboard text The end of Chapter 1. Chapter 2 begins aboard this ship and is still to be built.
