@@ -193,7 +193,7 @@ for scene, pose in (('talon_house', ('home', 41.2, 10, 1.7, 30, -6)), ('gas_stat
 
 # The graphics of 1999 add to those of 1997, but do not make it brighter; a scene has black bars.
 kitchen = ('home', 24.9, 17.4, 1.75, -35, -14)
-plain, rich = (render('talon_house', kitchen, '--skip', f'--graphics={y}') for y in (1997, 1999))
+plain, rich = (render('talon_house', kitchen, '--skip', '--wait=4', f'--graphics={y}') for y in (1997, 1999))
 assert changed(plain, rich, 6) > 0.1
 light = [sum(mean(p, 0, 0, W, H)) for p in (plain, rich)]
 assert 0.85 < light[1] / light[0] < 1.15, light
