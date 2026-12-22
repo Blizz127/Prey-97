@@ -19,7 +19,7 @@ A game is a folder:
 
 ## What is general already
 
-Rooms and brushes, portals and moving portals, per-room gravity, mirrors, ray-traced coloured light maps with bounces and sky light, glowing strips, clouds, materials from pictures, furniture from model files, doors, level changes, breakable things with flying pieces, explosions, stains, collision, sound that travels through portals, and 3D rendering with Vulkan. None of these know about Prey.
+Rooms and brushes, portals and moving portals, per-room gravity, mirrors, ray-traced coloured light maps with bounces and sky light, glowing strips, clouds, materials from pictures, furniture from model files, doors, level changes, saved games, items, switches, scripted events, text on screen, health stations, fires, breakable things with flying pieces, explosions, stains, collision, sound that travels through portals, and 3D rendering with Vulkan. None of these know about Prey.
 
 ## What is still Prey, inside the engine
 

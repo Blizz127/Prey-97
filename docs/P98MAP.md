@@ -18,6 +18,16 @@
 | `breakable` | sector, name, min xyz, max xyz, material, shots it takes, material of its pieces, then sides as for `box`, and optionally `blast` and a radius: it explodes. With the material `none` only the props that go with it are seen |
 | `prop` | sector, model, foot xyz, yaw in degrees, and optionally the breakable it goes with. Props do not stop anyone; put a box or breakable where they stand |
 | `door` | sector, name, min xyz, max xyz when shut, hinge xy, `left` or `right`, material. Turns a quarter about the hinge, seen from above, when the player uses it |
+| `item` | sector, name, `revolver` `blaster` `crowbar` or `thing`, foot xyz, yaw in degrees, model. Picked up by touch. A `thing` is only carried, such as a key |
+| `unarmed` | The player starts with nothing but a wrench |
+| `switch` | sector, name, min xyz, max xyz, then optionally `needs` and an item, and `again`. Works when the player looks at it and uses it. It is not drawn: put something there |
+| `lock` | door, and optionally the item that opens it |
+| `group` | name, and optionally `waits`: its enemies are not there until something brings them. Must come before them |
+| `beast` | sector, feet xyz, yaw in degrees, and optionally a group. `guard` can have a group too |
+| `body` | sector, feet xyz, yaw in degrees, and optionally a model of a person. Somebody who was too late |
+| `health` | sector, middle xyz on a wall, facing xyz. Heals while the player holds the use key, until it is empty |
+| `fire` | sector, foot xyz, size. Burns, gives light and hurts |
+| `on` | event, action. See below |
 | `exit` | sector, min xyz, max xyz, map. Walking in loads that map. Health, weapon and ammunition go along |
 | `creature` | sector, position xyz, patrol radius |
 | `guard` | sector, feet xyz, yaw in degrees. An enemy, see EVIDENCE.md |
@@ -46,18 +56,35 @@ A portal turns the view, so it also turns "down". The loader rejects a portal wh
 
 `brush <sector>` is followed by one or more groups of `nx ny nz distance material`: a plane whose normal points out of the solid. The planes must enclose a convex shape. Materials are those of `material` lines, the built-in `panel` `floor` `ceiling` `organic` `crate` `trim` `plaster` `planks` `tiles` `dirt` `rug` `rock` `stone` `wood` `leather` `metal` `cloth`, `auto` to follow the sector's theme, or `none`: solid but not drawn. Brushes cast shadows, stop players and shots, and are clipped to the sector box when drawn.
 
-Write these with TrenchBroom, not by hand: see [tools/trenchbroom/README.md](../tools/trenchbroom/README.md).
+The levels of the campaign are written by the scripts in `game/maps/src`, with helpers in `p98build.py`. For levels drawn by hand use TrenchBroom: see [tools/trenchbroom/README.md](../tools/trenchbroom/README.md).
 
 ## Interpretations to confirm
 
 The first two maps predate this document, and two fields had no written meaning.
 
-- The last two portal numbers (`0 2`) are read as reserved flags and the side length of a square aperture. A 2 m opening centred at z=1 sits exactly on the floor. They could also have been meant as something and a recursion depth of 2.
+- The last two portal numbers (`0 2`) are read as flags and the side length of a square aperture. We use the flag 1 for a portal without a glowing rim, for ordinary doorways. A 2 m opening centred at z=1 sits exactly on the floor. They could also have been meant as something and a recursion depth of 2.
 - The last `mirror_floor` number (`0.35`, `0.25`) is read as reflectivity, not a height.
+
+## Things that happen
+
+`on EVENT ACTION`. An event is the name of a trigger, a switch, an item that was taken or a timer, or `start`, `broken NAME` for a breakable, `dead GROUP` when the last of a group dies. Actions:
+
+| Action | What |
+|---|---|
+| `open` `shut` `lock` | door. Opening also unlocks |
+| `bring` | group. They appear and know where the player is |
+| `break` | breakable, xyz the way its pieces fly |
+| `blast` | sector, xyz, radius |
+| `text` | the rest of the line, shown for five seconds |
+| `say` | one of the moments in `voices.cfg` |
+| `after` | seconds, event. A timer |
+| `leave` | map |
+
+Any number of lines may answer the same event.
 
 ## Current limits
 
-Sectors are axis-aligned boxes that brushes fill in, and portals are axis-aligned squares on the box. Creatures ignore portals and brushes and always use -Z as down. Triggers only log an event. The light of a lamp stays when the lamp breaks.
+Sectors are axis-aligned boxes that brushes fill in, and portals are axis-aligned squares on the box. Creatures ignore portals and brushes and always use -Z as down. Guards and beasts stay in their own room. The light of a lamp stays when the lamp breaks.
 
 ## Building on the 1995 map
 

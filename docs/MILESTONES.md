@@ -7,8 +7,8 @@
 
 ## Order of work
 
-1. Single-player campaign, chapter by chapter. Done: the house (`talon_house`), which leads to the 1995 level.
-2. Next in Chapter 1: gas station and garage, for which most of the surviving pictures were made. Then what every level needs: saving, health stations, switches and scripted moments.
+1. Single-player campaign, chapter by chapter, after the gameflow of 14 July 1998. Done: Chapter 1 (`talon_house`, `gas_station`, `missile_base`, `canyon`) with saving, health stations, switches and scripted events.
+2. Next: Chapter 2, the Trocaran shuttle: loading room, storage, service tunnels, a puzzle with two doors, captives in cells, the bridge. The 1995 level is a demonstration only.
 3. Walls that break and structures that topple.
 4. Multiplayer comes last.
 
