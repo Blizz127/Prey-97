@@ -90,6 +90,7 @@ Map loadPrototypeMap(const std::string& root, bool exact) {
       throw std::runtime_error("texture " + name + " on a wall is not 64x64 with 7 sizes");
     if (!layer.emplace(name, int(out->textures.size())).second) continue;
     auto& levels = out->textures.emplace_back();
+    out->names.push_back(name);
     levels.push_back(t.px);
     levels.insert(levels.end(), t.mips.begin(), t.mips.end());
   }

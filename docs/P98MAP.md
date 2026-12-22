@@ -61,6 +61,7 @@ Must come right after `version`. Adds the room `demo4`, which is the original 19
 | Entity | Fields |
 |---|---|
 | `relight` | `demo4`, tint rgb. Draws the 1995 map in the manner of 1998: enlarged smooth textures, and light maps that start from the light of 1995 times the tint, then add lamps, sky light and bounces |
+| `reskin` | 1995 texture, picture file, tiles across, tiles down, optional gain. Shows a BMP or TGA from the textures folder (`--textures=DIR`, `$PREY_TEXTURES98`, or `textures/` in the game's folder) in place of a 1995 texture, one picture over that many old tiles. Needs `relight`. Without the folder the old texture is used |
 | `polished` | `demo4`, x0 y0 z x1 y1, reflectivity 0-1. Floor polygons of the 1995 map at that height reflect. Needs `relight` |
 
 ## Lamps, sky and rings

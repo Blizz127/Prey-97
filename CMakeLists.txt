@@ -19,7 +19,7 @@ endif()
 add_library(prey_core STATIC engine/core/blocks95.cpp engine/core/brush.cpp engine/core/combat.cpp engine/core/map.cpp engine/core/world.cpp)
 
 find_package(Threads REQUIRED)
-add_library(prey_scene STATIC engine/render_gpu98/lightmap.cpp engine/render_gpu98/scene.cpp)
+add_library(prey_scene STATIC engine/render_gpu98/lightmap.cpp engine/render_gpu98/picture.cpp engine/render_gpu98/scene.cpp)
 target_link_libraries(prey_scene PUBLIC prey_core Threads::Threads)
 if(NOT MSVC)
   # Light maps are baked at load, so keep debug builds usable too.

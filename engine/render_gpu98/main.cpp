@@ -28,6 +28,9 @@ const char* kUsage = R"(usage: prey_gpu98 [options]
                       service_deck, rip_lab, combat_lab
   --assets95=DIR      the original 1995 files (default: $PREY_ASSET_ROOT, then
                       assets/1995_original next to the game)
+  --textures=DIR      pictures of the 1998 version, not part of this project (default:
+                      $PREY_TEXTURES98, then textures/ in the game's folder). Without
+                      them the textures of 1995 are enlarged
   --map=FILE          load a .p98map file directly
   --prototype95-root=DIR  the 1995 game itself, without anything newer: DEMO4.BSP,
                       DEMO4.BIN and MACT.WAD, with its own movement. Space rises,
@@ -58,7 +61,7 @@ controls: WASD run, shift sprint (no firing), alt walk, mouse look, space jump,
 )";
 
 struct Options {
-  std::string game, scene, map, prototypeRoot, assets95, demo, capture, pose, push, mines, sounds;
+  std::string game, scene, map, prototypeRoot, assets95, textures, demo, capture, pose, push, mines, sounds;
   bool check{}, dither{true}, hud{};
   int demoFrame{0}, portalDepth{3}, bounces{3}, internalHeight{0}, width{1280}, height{720}, volume{70}, shots{};
   float walk{}, wait{};
@@ -86,6 +89,7 @@ Options parseArgs(int argc, char** argv) {
     else if (a == "--map") o.map = value;
     else if (a == "--prototype95-root") o.prototypeRoot = value;
     else if (a == "--assets95") o.assets95 = value;
+    else if (a == "--textures") o.textures = value;
     else if (a == "--demo95") o.demo = value;
     else if (a == "--demo95-frame") o.demoFrame = integer(value, 0, 10000000, "--demo95-frame");
     else if (a == "--check") o.check = true;
@@ -329,6 +333,14 @@ int main(int argc, char** argv) {
     prey::Base95 base;
     if (!assets.empty()) base = [&] { return prey::loadPrototypeMap(assets, false); };
     prey::Map loaded = o.prototypeRoot.empty() ? prey::loadMap(path, base) : prey::loadPrototypeMap(o.prototypeRoot);
+    if (!loaded.reskins.empty()) {
+      std::error_code ignored;
+      const char* set = std::getenv("PREY_TEXTURES98");
+      for (const std::filesystem::path& dir : {std::filesystem::path(o.textures), std::filesystem::path(set ? set : ""), game.folder / "textures"})
+        if (loaded.pictures.empty() && !dir.empty() && std::filesystem::exists(dir / loaded.reskins[0].file, ignored)) loaded.pictures = dir.string();
+      if (loaded.pictures.empty() && !o.textures.empty()) throw std::runtime_error("no " + loaded.reskins[0].file + " in " + o.textures);
+      std::cout << "textures of 1998: " << (loaded.pictures.empty() ? "none, using those of 1995" : loaded.pictures) << "\n";
+    }
     prey::World world(std::move(loaded));
     const prey::Map& m = world.map;
     std::cout << "map " << path << ": " << m.sectors.size() << " sectors, " << m.portals.size() << " portals, "

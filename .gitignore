@@ -5,3 +5,6 @@ assets/1995_original/
 .prey-frame.ppm
 sounds/
 __pycache__/
+game/textures/
+*.tga
+*.TGA

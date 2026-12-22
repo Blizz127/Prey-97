@@ -1,5 +1,6 @@
 #include <sstream>
 
+#include "../engine/render_gpu98/picture.hpp"
 #include "../engine/render_gpu98/scene.hpp"
 #include "check.hpp"
 using namespace prey;
@@ -132,6 +133,34 @@ int main() {
     bool threw = false;
     try { parse(std::string("sector a slate 0 0 0 6 6 4\nspawn a 3 3 1.7\n") + bad); } catch (const std::runtime_error&) { threw = true; }
     CHECK(threw);
+  }
+  {  // Pictures: a 2x2 image as BMP with 24 and 8 bits, and as TGA, plain and packed.
+    auto word = [](std::vector<uint8_t>& f, uint32_t v, int bytes) { for (int i = 0; i < bytes; ++i) f.push_back(uint8_t(v >> (8 * i))); };
+    auto bmp = [&](int bits, std::vector<uint8_t> rest, uint32_t pixels) {
+      std::vector<uint8_t> f{'B', 'M'};
+      word(f, 0, 4); word(f, 0, 4); word(f, pixels, 4); word(f, 40, 4); word(f, 2, 4); word(f, 2, 4); word(f, 1, 2); word(f, uint32_t(bits), 2);
+      for (int i = 0; i < 6; ++i) word(f, 0, 4);
+      f.insert(f.end(), rest.begin(), rest.end());
+      return f;
+    };
+    auto tga = [&](uint8_t kind, std::vector<uint8_t> rest) {
+      std::vector<uint8_t> f{0, 0, kind, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 2, 0, 24, 0};
+      f.insert(f.end(), rest.begin(), rest.end());
+      return f;
+    };
+    // Bottom row green, green; top row red, blue. Files hold blue first, and the bottom row first.
+    const std::vector<uint8_t> want{255, 0, 0, 255, 0, 0, 255, 255, 0, 255, 0, 255, 0, 255, 0, 255};
+    std::vector<uint8_t> packed = tga(10, {0x81, 0, 255, 0, 0x01, 0, 0, 255, 255, 0, 0});
+    CHECK(decodePicture(bmp(24, {0, 255, 0, 0, 255, 0, 9, 9, 0, 0, 255, 255, 0, 0, 9, 9}, 54), "a").rgba == want);
+    CHECK(decodePicture(bmp(8, {0, 255, 0, 0, 0, 0, 255, 0, 255, 0, 0, 0, 0, 0, 9, 9, 1, 2, 9, 9}, 66), "b").rgba == want);
+    CHECK(decodePicture(tga(2, {0, 255, 0, 0, 255, 0, 0, 0, 255, 255, 0, 0}), "c").rgba == want);
+    CHECK(decodePicture(packed, "d").rgba == want);
+    for (size_t n = 0; n < packed.size(); ++n) {  // cut short anywhere: an error, never a crash
+      bool threw = false;
+      try { decodePicture({packed.begin(), packed.begin() + long(n)}, "e"); } catch (const std::runtime_error&) { threw = true; }
+      CHECK(threw);
+    }
+    CHECK(resizeTile(decodePicture(packed, "f"), 2) == want);
   }
   return finish("lighting");
 }

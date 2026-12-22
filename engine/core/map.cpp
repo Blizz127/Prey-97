@@ -255,6 +255,18 @@ Map parseMap(std::istream& in, const std::string& source, const Base95& base95) 
       if (sector() != map.prototypeSector) r.fail("relight is for the 1995 map");
       map.relit = true;
       map.tint = r.vec("tint");
+    } else if (kind == "reskin") {
+      Reskin s;
+      s.texture = r.word("1995 texture");
+      if (!map.prototype || std::find(map.prototype->names.begin(), map.prototype->names.end(), s.texture) == map.prototype->names.end())
+        r.fail("the 1995 map has no texture " + s.texture);
+      s.file = r.word("picture file");
+      if (s.file.find_first_of("/\\") != std::string::npos) r.fail("picture files are named without a folder");
+      s.wide = r.number("tiles across");
+      s.high = r.number("tiles down");
+      if (r.more()) s.gain = r.number("gain");
+      if (s.wide <= 0 || s.high <= 0 || s.gain <= 0) r.fail("sizes and gain must be positive");
+      map.reskins.push_back(s);
     } else if (kind == "sky") {
       map.sky.sector = sector();
       map.sky.high = r.vec("sky color overhead");

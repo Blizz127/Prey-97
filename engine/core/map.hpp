@@ -104,6 +104,7 @@ struct Prototype95 {
   struct Polygon { int first{}, count{}; };                 // its vertices: a fan of triangles
   std::vector<Polygon> polygons;
   std::vector<std::vector<std::vector<uint8_t>>> textures;  // [texture][size]: palette indices
+  std::vector<std::string> names;                           // of the textures
   int skyTexture{};
   std::vector<uint8_t> light;                               // RGBA8, kLightWidth x lightHeight, 0-31
   int lightHeight{};
@@ -112,6 +113,13 @@ struct Prototype95 {
 
   // Brightness of the ground under a point: 1 leaves colours alone. 0 where there is only sky.
   float lightBelow(V3 p, V3 down) const;
+};
+
+// A picture file that takes the place of a texture of the 1995 map.
+struct Reskin {
+  std::string texture, file;
+  float wide{1}, high{1};  // how many of the old tiles one picture covers
+  float gain{1};
 };
 
 struct CameraPose { V3 eye, forward, right; };
@@ -134,6 +142,8 @@ struct Map {
   bool relit{};
   V3 tint;
   std::vector<Strip> strips;
+  std::vector<Reskin> reskins;
+  std::string pictures;  // folder they are in; empty if there is none
   Sky sky;
   bool exact95{};                                // nothing but the 1995 game, with its own movement
   int spawnSector{-1};

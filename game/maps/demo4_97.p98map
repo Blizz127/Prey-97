@@ -101,3 +101,19 @@ strip demo4 4.762 44.882 1.300  4.762 44.882 2.700  -0.7071 -0.7071 0  0.2  1.81
 strip demo4 -26.790 26.982 0.980  -26.790 26.982 2.380  0 1 0  0.2  0.39 1.43 1.31  9
 strip demo4 17.190 36.022 1.350  17.190 36.022 2.750  0 1 0  0.2  1.81 1.58 1.22  9
 strip demo4 -21.780 44.528 1.300  -21.780 44.528 2.700  -0 -1 0  0.2  0.39 1.43 1.31  9
+
+# Pictures of the 1998 version in place of the metal of 1995: walls, columns, ceilings and
+# floors. They are not in this project; without them these lines do nothing. Rock and grown
+# surfaces stay as they were. Which one goes where is our own choice.
+# reskin <1995 texture> <file> <tiles across> <tiles down> <gain>
+reskin PREY12 wall_tech05sah.bmp 2 4 1.5
+reskin PREY16 wall_tech01sah.bmp 2 4 1.5
+reskin PREY6 metalGray5sah.bmp 1 2 1.5
+reskin PREY3 bracednot2sah.bmp 2 4 1.5
+reskin PREY15 wall_tech03sah.bmp 1 2 1.4
+reskin PREY7 wall_braced01sa.bmp 3 3 1.5
+reskin PREY22 floor_diam1sah.bmp 1 1 1.4
+reskin WALL35 floor_octa2sah.bmp 2 4 1.35
+reskin PREY14 floor_grated03s.bmp 2 4 1.6
+reskin PREY24 a51_wirerun1sah.bmp 1 2 1.3
+reskin WALL46 WALL_H~8.bmp 3 3 1.2

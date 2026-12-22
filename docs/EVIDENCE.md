@@ -12,13 +12,17 @@ Sources, all read on 2026-12-21:
 These were read through a summarising tool, so check the original page before relying on fine detail. Of the videos, ten frames of the E3 1998 one were looked at (a 240-line copy on YouTube).
 - **[Shots]** 17 of the 1998 screenshots at full size, seen on 2026-12-22, and the 1997 ones as small previews. https://duke4ever.altervista.org/prey/screenshots1998.html
 
-Not used yet: textures said to be from this version (`prey1998textures.zip` on the same site) and photographs from an artist's backup CD of January 1998.
+- **[Textures]** 70 pictures of this version, which the same site took from the 2001 Duke Nukem Forever build. About half still carry dates from August 1997 to October 1998. They belong to others and are **not in this repository**; the game reads them from the player's disk if they are there. Most are for Chapter 1 (house, garage, gas station). About a dozen are the metal walls and floors seen in the E3 1998 portal room. https://duke4ever.altervista.org/prey/files.html
+- **[E3 reports]** Blue's News and others on the 1998 demo: https://www.bluesnews.com/articles/e3.html, http://www.matero.net/games/prey/about/news/98june.html
+- **[Audio]** 37 recorded lines of Talon (5 August 1998, actor unknown) and 41 of his great-grandfather (John William Galt, 21 April 1998) survive. Not listened to and not used. https://duke4ever.altervista.org/prey/audio.html
+
+Not used yet: photographs from an artist's backup CD of January 1998.
 
 | Topic | Evidence | Runtime |
 |---|---|---|
 | Portals | Invisible geometry that clips the view, can link a room to itself, can be dynamic, used instead of BSP [Interviews]. Dynamic ones are "limited" [Design 5] | Static portals and free-standing "rips" that drift and spin. Portals set in a wall cannot move |
 | Shooting through portals | Shown at E3 1998 with a pair of portal mines, through which players could see and shoot their own character [Interviews, Footage] | Done, and it hurts |
-| How mines behave | Beyond the above, not found | Our choice: right mouse throws one, it opens an upright 2 m rip facing the thrower, a third closes the pair |
+| How mines behave | Thrown: "a little circle thingie" in one report, a portal generator dropped twice to make a gate in another [E3 reports]. In 2025 Scott Miller remembered a gun that shoots portals; reports from 1998 describe mines | Our choice: right mouse throws one, it opens an upright 2 m rip facing the thrower, a third closes the pair |
 | Spinning portal | E3 1998 showed a portal inside three gyroscope rings, leading to a public bathroom [Footage] | Spinning rips work. That scene is not recreated |
 | Seeing yourself | A floor reflection of Talon was reported from E3 1998 [Interviews] | Player body visible in mirrors and portals. The figure is our own stand-in |
 | Gravity | Set per room or per level, along with viscosity [Design 5]. Nothing found about gravity flipping or wall walking as a player feature in this version; those belong to 1996 and 2006 | Per room. Viscosity missing |

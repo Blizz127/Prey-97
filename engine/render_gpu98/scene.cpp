@@ -4,6 +4,8 @@
 #include <array>
 #include <utility>
 
+#include "picture.hpp"
+
 namespace prey {
 namespace {
 
@@ -193,7 +195,11 @@ void strip(SceneGeometry& g, const Strip& s) {
 
 // Polygons of the 1995 map in the manner of 1998: smooth textures, and light maps that start
 // from the light of 1995, blended between its blocks, and add lamps, sky and bounces.
-void relitPolygon(SceneGeometry& g, const Map& map, size_t index, const std::vector<V3>& average, int firstLayer) {
+struct Skin {
+  V3 average;
+  float u{1}, v{1};  // pictures per tile of 1995
+};
+void relitPolygon(SceneGeometry& g, const Map& map, size_t index, const std::vector<Skin>& skins, int firstLayer) {
   const Prototype95& proto = *map.prototype;
   const Prototype95::Polygon& poly = proto.polygons[index];
   const Prototype95::Vertex* fan = &proto.vertices[size_t(poly.first)];
@@ -226,11 +232,11 @@ void relitPolygon(SceneGeometry& g, const Map& map, size_t index, const std::vec
       float b = (row(ix, iy) * (1 - fx) + row(ix + 1, iy) * fx) * (1 - fy) + (row(ix, iy + 1) * (1 - fx) + row(ix + 1, iy + 1) * fx) * fy;
       return tint * b;
     };
-    surface.reflect = average[size_t(texture)];
+    surface.reflect = skins[size_t(texture)].average;
     id = g.lighting.addSkin(std::move(surface));
   }
   for (int i = 0; i < poly.count; ++i)
-    g.vertices.push_back({fan[i].position, {fan[i].uvLayer.x / 64, fan[i].uvLayer.y / 64, float(firstLayer + texture)}, {1, 1, 1},
+    g.vertices.push_back({fan[i].position, {fan[i].uvLayer.x / 64 * skins[size_t(texture)].u, fan[i].uvLayer.y / 64 * skins[size_t(texture)].v, float(firstLayer + texture)}, {1, 1, 1},
                           id < 0 ? Lighting::kFullyLit : g.lighting.uv(id, fan[i].position)});
 }
 
@@ -512,18 +518,27 @@ SceneGeometry buildScene(const Map& map, LightOptions options) {
   if (map.prototype) ambient[size_t(map.prototypeSector)] = {.02f, .02f, .02f};
   SceneGeometry g{Lighting(map, ambient, options), {}, {}, {}, {}, {}, {}, {}};
   for (int i = 0; i < kLayerCount; ++i) g.textures.push_back(buildTexture(i));
-  std::vector<V3> average;  // of the 1995 textures
+  std::vector<Skin> skins;  // of the 1995 textures
   if (map.relit)
     for (size_t i = 0; i < map.prototype->textures.size(); ++i) {
-      std::vector<uint8_t> rgba;
-      V3 sum;
-      for (uint8_t index : map.prototype->textures[i][0])
-        for (size_t k = 0; k < 4; ++k) {
-          rgba.push_back(map.prototype->colors[(16 * 256 + size_t(index)) * 4 + k]);
-          if (k < 3) sum[int(k)] += float(rgba.back()) / 255 / 4096;
+      Skin skin;
+      std::vector<uint8_t> picture;
+      for (const Reskin& r : map.reskins)
+        if (r.texture == map.prototype->names[i] && !map.pictures.empty()) {
+          picture = resizeTile(loadPicture(map.pictures + "/" + r.file), kTextureSize, r.gain);
+          skin.u = 1 / r.wide;
+          skin.v = 1 / r.high;
         }
-      average.push_back(sum);
-      g.textures.push_back(enlarge(rgba, .8f, int(i) + 100));
+      if (picture.empty()) {
+        std::vector<uint8_t> rgba;
+        for (uint8_t index : map.prototype->textures[i][0])
+          for (size_t k = 0; k < 4; ++k) rgba.push_back(map.prototype->colors[(16 * 256 + size_t(index)) * 4 + k]);
+        picture = enlarge(rgba, .8f, int(i) + 100);
+      }
+      for (size_t k = 0; k < picture.size(); ++k)
+        if (k % 4 < 3) skin.average[int(k % 4)] += float(picture[k]) / 255 / float(kTextureSize * kTextureSize);
+      skins.push_back(skin);
+      g.textures.push_back(std::move(picture));
     }
   auto record = [&](auto&& emit) {
     Range r{uint32_t(g.vertices.size()), 0};
@@ -551,7 +566,7 @@ SceneGeometry buildScene(const Map& map, LightOptions options) {
       if (s == map.prototypeSector && map.relit) {
         for (size_t i = 0; i < map.prototype->polygons.size(); ++i)
           if (std::none_of(map.mirrors.begin(), map.mirrors.end(), [&](auto& m) { return !m.whole && polishedBy(map, m, map.prototype->polygons[i]); }))
-            relitPolygon(g, map, i, average, kLayerCount);
+            relitPolygon(g, map, i, skins, kLayerCount);
         return;
       }
       if (s == map.prototypeSector) {
@@ -573,7 +588,7 @@ SceneGeometry buildScene(const Map& map, LightOptions options) {
   for (const MirrorFloor& m : map.mirrors) g.mirrorFloors.push_back(record([&] {
       if (m.whole) return floorOf(m.sector);
       for (size_t i = 0; map.relit && i < map.prototype->polygons.size(); ++i)
-        if (polishedBy(map, m, map.prototype->polygons[i])) relitPolygon(g, map, i, average, kLayerCount);
+        if (polishedBy(map, m, map.prototype->polygons[i])) relitPolygon(g, map, i, skins, kLayerCount);
     }));
   for (const DestructibleWall& w : map.walls)
     g.walls.push_back(record([&] {

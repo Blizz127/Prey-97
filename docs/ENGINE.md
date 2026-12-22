@@ -12,6 +12,7 @@ A game is a folder:
 |---|---|
 | `game.cfg` | `title` (window title), `start` (first map), and optionally `start_without_1995` (first map if the original 1995 Prey files are missing) |
 | `maps/*.p98map` | Levels, see [P98MAP.md](P98MAP.md). TrenchBroom can write them |
+| `textures/` | Optional. Pictures that `reskin` lines in maps refer to |
 | `sounds/*.wav` | Optional. Missing ones use the built-in sounds |
 
 ## What is general already
