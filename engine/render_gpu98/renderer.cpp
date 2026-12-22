@@ -208,6 +208,7 @@ void Renderer::createResources(const World& world, LightOptions light) {
     if (std::any_of(world.map.guards.begin(), world.map.guards.end(), [](const GuardSpawn& g) { return g.beast; })) beastModel_ = loadModel(folder + "beast.p98model");
     wrenchModel_ = loadModel(folder + "wrench.p98model");
     crowbarModel_ = loadModel(folder + "crowbar.p98model");
+    for (const Corpse& c : world.map.corpses) corpseModels_.push_back(loadModel(folder + c.model + ".p98model"));
     for (const Item& t : world.map.items) itemModels_.push_back(loadModel(folder + t.model + ".p98model"));
   }
   SDL_GPUBufferCreateInfo buffer{};
@@ -609,6 +610,14 @@ void Renderer::buildMovingParts(const World& world) {
     Bones bones;
     bones[kRoot] = standing(t.foot, t.yaw, t.sector);
     items_.push_back(record([&] { if (!world.itemTaken[i]) appendModel(moving_, itemModels_[i], bones, {l.glows, l.soft + V3{gleam, gleam, gleam}, watcher_}); }));
+  }
+  for (size_t i = 0; i < world.map.corpses.size(); ++i) {
+    const Corpse& c = world.map.corpses[i];
+    V3 up = world.map.sectors[size_t(c.sector)].up;
+    const Lit& l = litAt(0xb0000000u + uint32_t(i), c.sector, c.feet + up * .5f, up);
+    Pose lying;
+    lying.fallen = 1;
+    chunks_.push_back({c.sector, c.feet, record([&] { appendModel(moving_, corpseModels_[i], poseBones(lying, standing(c.feet, c.yaw, c.sector)), {l.glows, l.soft * 1.4f, watcher_}); })});
   }
   for (size_t i = 0; i < world.map.stations.size(); ++i) {
     const HealthStation& s = world.map.stations[i];

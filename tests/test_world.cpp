@@ -881,46 +881,106 @@ static void testCampaignParts() {
   CHECK(h.player.health < before);
 }
 
-// The first level can be played through: every door on the way opens, and the exit is reached on foot.
-static void testHouse() {
-  Map m = loadMap(maps + "/talon_house.p98map");
-  CHECK(m.guards.size() == 2 && m.doors.size() == 7 && m.walls.size() > 100 && m.props.size() > 15);
-  for (const Prop& p : m.props) CHECK(p.wall >= 0 || p.model == "bathtub");  // all but the tub can be broken
-  m.guards.clear();
-  World w(std::move(m));
-  run(w, 0.5f, {});
-  CHECK(w.player.grounded && std::abs(w.player.feet().z - 0.2f) < 0.01f);
-  auto walk = [&](float x, float y) {
-    for (int i = 0; i < 60 * 40 && w.leaveFor.empty(); ++i) {
-      V3 to = V3{x, y, 0} - V3{w.player.eye.x, w.player.eye.y, 0};
-      if (length(to) < 0.15f) return true;
-      w.player.yaw = std::atan2(to.y, to.x);
-      w.step(1 / 60.f, {1, 0, false});
+// Plays a level by walking from place to place, as a player would.
+struct Walk : World {
+  explicit Walk(const char* name) : World(loadMap(maps + "/" + name + ".p98map")) {}
+  void go(float seconds) {
+    for (int i = 0; i < int(seconds * 60); ++i) {
+      player.health = kPlayerHealth;  // this is about the way, not the fight
+      step(1 / 60.f, {});
     }
-    return !w.leaveFor.empty();
-  };
-  auto open = [&](float yaw, const char* name) {
-    w.player.yaw = yaw;
-    w.player.pitch = 0;
-    w.use();
-    CHECK(saw(w, std::string("opened ") + name));
-    run(w, 1, {});
-  };
-  const float north = 1.5707963f;
-  CHECK(walk(18.67f, 19.2f));
-  open(north, "hall_door");
-  CHECK(walk(18.67f, 20.85f) && walk(15.07f, 20.75f));
-  open(north, "bathroom_door");
-  CHECK(walk(15.07f, 23.5f) && walk(15.07f, 20.85f) && walk(19.47f, 20.75f));
-  open(north, "bedroom_door");
-  CHECK(walk(19.47f, 23.3f) && walk(19.47f, 20.85f) && walk(25.47f, 20.75f));
-  open(north, "store_door");
-  CHECK(walk(25.47f, 23.3f) && walk(25.47f, 20.85f) && walk(25.67f, 20.95f));
-  open(-north, "kitchen_door");
-  CHECK(walk(25.67f, 18.5f) && walk(24.9f, 14.6f) && walk(21, 14.6f) && walk(21, 16) && walk(18.9f, 16) && walk(18.07f, 13));
-  open(-north, "front_door");
-  CHECK(walk(18.07f, 9) && w.player.feet().z < 0.01f && walk(31, 9.5f) && walk(35.5f, 15) && walk(35.5f, 20.5f));
-  CHECK(w.leaveFor == "demo4_97");
+  }
+  // True once there, or once the level is left.
+  bool to(float x, float y, bool jump = false) {
+    for (int i = 0; i < 60 * 60 && leaveFor.empty(); ++i) {
+      V3 d = V3{x, y, 0} - V3{player.eye.x, player.eye.y, 0};
+      if (length(d) < 0.15f) return true;
+      player.yaw = std::atan2(d.y, d.x);
+      player.health = kPlayerHealth;
+      step(1 / 60.f, {1, 0, jump});
+    }
+    if (leaveFor.empty()) std::cerr << "  stuck at " << player.eye.x << " " << player.eye.y << " on the way to " << x << " " << y << "\n";
+    return !leaveFor.empty();
+  }
+  void face(float degrees, float pitch = 0) {
+    player.yaw = degrees * 0.0174533f;
+    player.pitch = pitch;
+  }
+  bool open(float degrees, const char* name) {
+    face(degrees);
+    use();
+    go(1);
+    return saw(*this, std::string("opened ") + name);
+  }
+  int alive() const { return int(std::count_if(guards.begin(), guards.end(), [](const Guard& g) { return g.alive(); })); }
+  void killAll() {
+    for (size_t i = 0; i < guards.size(); ++i)
+      if (guards[i].alive()) hurtGuard(int(i), 1000, player.eye);
+    go(1);
+  }
+};
+
+static void testHouse() {
+  Walk w("talon_house");
+  CHECK(w.map.guards.size() == 5 && w.map.doors.size() == 7 && w.map.props.size() > 15 && w.alive() == 0);
+  for (const Prop& p : w.map.props) CHECK(p.wall >= 0 || p.model == "bathtub");  // all but the tub can be broken
+  CHECK(!w.player.has[Player::kRevolver] && w.player.weapon == Player::kWrench);
+  w.go(5);
+  CHECK(w.player.grounded && std::abs(w.player.feet().z - 0.2f) < 0.01f && saw(w, "explosion"));
+  // Through every door of the house.
+  CHECK(w.to(18.67f, 19.2f) && w.open(90, "hall_door") && w.to(18.67f, 20.85f) && w.to(15.07f, 20.75f) && w.open(90, "bathroom_door"));
+  CHECK(w.to(15.07f, 23.5f) && w.to(15.07f, 20.85f) && w.to(19.47f, 20.75f) && w.open(90, "bedroom_door"));
+  CHECK(w.to(19.47f, 23.3f) && w.to(17.7f, 23.7f) && w.carries("revolver") && w.player.weapon == Player::kRevolver);
+  CHECK(w.to(19.47f, 23.3f) && w.to(19.47f, 20.85f) && w.to(25.47f, 20.75f) && w.open(90, "store_door"));
+  CHECK(w.to(25.47f, 23.3f) && w.to(25.47f, 20.85f) && w.to(25.67f, 20.95f) && w.open(-90, "kitchen_door"));
+  CHECK(w.to(25.67f, 18.5f) && w.to(24.9f, 14.6f) && w.to(21, 14.6f) && w.to(21, 16) && w.to(18.9f, 16) && w.to(18.07f, 13) && w.open(-90, "front_door"));
+  // The porch brings the first beasts, and they find the player.
+  CHECK(w.to(18.07f, 9));
+  CHECK(w.alive() == 2 && w.player.feet().z < 0.1f);
+  w.go(9);
+  CHECK(saw(w, "bitten"));
+  w.killAll();
+  CHECK(w.message.find("bus") != std::string::npos);
+  // The bus needs its keys, which are down in the pit; one can climb out again.
+  CHECK(w.to(31, 9.5f) && w.to(38.5f, 11.07f) && w.to(42, 11.07f) && w.to(43.3f, 12.65f) && w.to(43.8f, 14.6f) && w.carries("crowbar") && w.player.crowbar);
+  CHECK(w.to(43.3f, 12.65f) && w.to(48.9f, 12.75f) && w.player.feet().z < -1.5f && w.carries("bus_keys") && w.alive() == 2);
+  CHECK(w.to(43.0f, 12.65f) && w.player.feet().z > -0.01f);
+  w.killAll();
+  CHECK(w.to(43.0f, 14.2f) && w.to(52.5f, 16.2f));
+  w.face(90, -0.2f);
+  w.use();
+  CHECK(saw(w, "used bus"));
+  w.go(5);
+  CHECK(saw(w, "destroyed garage_wall11") && w.leaveFor == "gas_station");
+}
+
+static void testGasStation() {
+  Walk w("gas_station");
+  w.player.has[Player::kRevolver] = true;
+  CHECK(w.map.guards.size() == 7 && w.alive() == 0 && w.map.corpses.size() == 1);
+  CHECK(w.to(27, 24.5f) && w.alive() == 2);
+  w.go(8);
+  CHECK(saw(w, "bitten"));
+  w.killAll();
+  // The front door is locked, so through the workshop.
+  CHECK(w.to(28.5f, 34.4f));
+  w.face(90);
+  w.use();
+  CHECK(w.message == "It is locked." && w.to(30, 32.5f) && w.to(43.5f, 32.5f) && w.to(43.5f, 37.0f) && w.to(39.6f, 38.6f) && w.to(39.2f, 41.87f) && w.open(180, "work_door"));
+  CHECK(w.to(36.7f, 41.8f) && w.to(36.4f, 40.0f) && w.to(30, 39.9f) && w.to(28.7f, 41.8f) && w.to(26.8f, 41.7f) && w.to(26.8f, 39.4f) && w.carries("truck_keys"));
+  w.go(3);
+  CHECK(w.alive() == 2 && saw(w, "destroyed shop_glass0") && w.doors[0].open > 0.9f);
+  w.go(8);
+  w.killAll();
+  CHECK(w.to(26.8f, 41.7f) && w.to(28.6f, 41.8f) && w.to(28.6f, 34) && w.to(50.5f, 32.8f) && w.to(55, 32.5f) && w.alive() == 3);
+  w.go(8);
+  w.killAll();
+  // The trailers can be entered.
+  CHECK(w.to(55.5f, 25.5f) && w.to(61.97f, 25.5f) && w.to(61.97f, 28.5f) && w.player.feet().z > 0.55f && w.to(61.97f, 25.5f) && w.to(65.6f, 25.8f) && w.to(65.6f, 28.9f));
+  w.face(90, -0.2f);
+  w.use();
+  w.go(4);
+  CHECK(w.leaveFor == "canyon");
 }
 
 static void testInteraction() {
@@ -955,6 +1015,7 @@ int main() {
   testGuards();
   testCampaignParts();
   testHouse();
+  testGasStation();
   testInteraction();
   {  // The energy gun: slow pulses that push, hurt through portals, and drain a battery.
     std::istringstream in("version 1\nsector a slate 0 0 0 20 6 4\nspawn a 2 3 1.7 0\nguard a 9 3 0 0\n");

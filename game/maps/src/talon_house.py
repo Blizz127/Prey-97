@@ -1,21 +1,22 @@
 #!/usr/bin/env python3
-"""Writes game/maps/talon_house.p98map, the first level: a house on the reservation, at dusk.
+"""Writes game/maps/talon_house.p98map, the first level: the reservation, at night.
 
     python3 game/maps/src/talon_house.py [output file]
 
 [reconstructed] The rooms, their finishes and most of the furniture follow the four pictures
-of the house from 1997 (docs/EVIDENCE.md). The floor plan, the yard and what happens there are
-ours: no map of it was found. Units are metres; x is east, y is north.
+of the house from 1997 (docs/EVIDENCE.md). What happens follows the gameflow paper of 14 July
+1998, level CH1L1: Talon at home in dim light, an explosion, flames and beasts outside, the garage
+with its oil pit, the bus keys, a crowbar, and the bus that drives out through the wall. The floor
+plans, the yard and all of the words are ours: no map of it was found.
 """
 import math
 import random
-import sys
-from pathlib import Path
 
-out = []
-say = out.append
+import p98build
+from p98build import *
+
+p98build.set_room('home', 0.2)
 R = 'home'
-f = lambda *v: ' '.join(f'{x:.3f}'.rstrip('0').rstrip('.') if isinstance(x, (int, float)) else str(x) for x in v)
 
 # The roof: two slopes that meet over y = 19. The living room is open to it.
 EAVE_S, RIDGE, EAVE_N, LOW, HIGH = 11.4, 19.0, 26.8, 2.75, 4.7
@@ -25,15 +26,6 @@ def under_roof(y):
     if y <= RIDGE:
         return LOW + (HIGH - LOW) * (y - EAVE_S) / (RIDGE - EAVE_S)
     return LOW + (HIGH - LOW) * (EAVE_N - y) / (EAVE_N - RIDGE)
-
-
-def box(x0, y0, z0, x1, y1, z1, mat, **sides):
-    names = {'w': 'x-', 'e': 'x+', 's': 'y-', 'n': 'y+', 'b': 'z-', 't': 'z+'}
-    say(f'box {R} {f(x0, y0, z0, x1, y1, z1)} {mat}' + ''.join(f' {names[k]} {m}' for k, m in sides.items()))
-
-
-def brush(planes):
-    say(f'brush {R} ' + '  '.join(f'{f(*n)} {f(round(d, 4))} {m}' for n, d, m in planes))
 
 
 def sloped(x0, y0, z0, x1, y1, mat, lift=0.0, **sides):
@@ -57,21 +49,6 @@ def slab(x0, y0, x1, y1, lift, thick, mat, **sides):
     m = lambda s: sides.get(s, mat)
     brush([((1, 0, 0), x1, m('e')), ((-1, 0, 0), -x0, m('w')), ((0, 1, 0), y1, m('n')), ((0, -1, 0), -y0, m('s')),
            (up, d + thick, m('t')), ((0, -up[1], -up[2]), -d, m('b'))])
-
-
-def wall_x(y0, y1, x0, x1, top, south, north, holes=()):
-    """A wall that runs east, with holes (x0, x1, z0, z1) in it."""
-    ends = dict(w=TRIM, e=TRIM, t=TRIM, b=TRIM)
-    at = x0
-    for a, b, lo, hi in sorted(holes):
-        if a > at:
-            box(at, y0, 0, a, y1, top, south, n=north, **ends)
-        if lo > FLOOR:
-            box(a, y0, 0, b, y1, lo, south, n=north, **ends)
-        box(a, y0, hi, b, y1, top, south, n=north, **ends)
-        at = b
-    if at < x1:
-        box(at, y0, 0, x1, y1, top, south, n=north, **ends)
 
 
 def wall_y(x0, x1, y0, y1, west, east, holes=(), top=None):
@@ -98,71 +75,13 @@ def wall_y(x0, x1, y0, y1, west, east, holes=(), top=None):
         piece(at, y1, 0)
 
 
-def window(axis, wall0, wall1, a, b, inside, lo=1.05, hi=2.05):
-    """Green frame, a cross bar, and a blind that is half down. inside: +1 or -1."""
-    w = 0.06
-
-    def part(u0, z0, u1, z1, d0, d1, mat):
-        if axis == 'x':
-            box(u0, d0, z0, u1, d1, z1, mat)
-        else:
-            box(d0, u0, z0, d1, u1, z1, mat)
-
-    face = wall1 if inside > 0 else wall0
-    d0, d1 = sorted((face + 0.025 * inside, face - 0.09 * inside))
-    part(a, lo, a + w, hi, d0, d1, 'frame')
-    part(b - w, lo, b, hi, d0, d1, 'frame')
-    part(a + w, lo, b - w, lo + w, d0, d1, 'frame')
-    part(a + w, hi - w, b - w, hi, d0, d1, 'frame')
-    mid = (a + b) / 2
-    e0, e1 = sorted((face - 0.05 * inside, face - 0.08 * inside))
-    part(mid - 0.02, lo + w, mid + 0.02, hi - w, e0, e1, 'frame')
-    e0, e1 = sorted((face + 0.0 * inside, face - 0.02 * inside))
-    part(a + w, hi - w - 0.48, b - w, hi - w, e0, e1, 'blind')
-
-
-def prop(model, x, y, z, yaw, breaks=''):
-    say(f'prop {R} {model} {f(x, y, z, yaw)} {breaks}'.rstrip())
-
-
-def breakable(name, x0, y0, z0, x1, y1, z1, mat, shots, pieces, **extra):
-    names = {'w': 'x-', 'e': 'x+', 's': 'y-', 'n': 'y+', 'b': 'z-', 't': 'z+', 'blast': 'blast'}
-    say(f'breakable {R} {name} {f(x0, y0, z0, x1, y1, z1)} {mat} {shots} {pieces}' + ''.join(f' {names[k]} {v}' for k, v in extra.items()))
-
-
-def light(x, y, z, r, g, b, radius):
-    say(f'light {R} {f(x, y, z, r, g, b, radius)}')
-
-
-def lamp(name, x, y, z, bright=1.0):
-    breakable(name, x - 0.14, y - 0.14, z, x + 0.14, y + 0.14, z + 0.6, 'none', 1, 'lamp_pot')
-    prop('table_lamp', x, y, z, 0, name)
-    light(x, y, z + 0.78, 1.0 * bright, 0.76 * bright, 0.48 * bright, 6.2)
-    light(x + 0.02, y, z + 0.24, 0.42 * bright, 0.32 * bright, 0.2 * bright, 2.2)
-
-
-def table(name, x0, y0, x1, y1, top, leg=0.09, mat='dark_wood', shots=3, thick=0.07):
-    """Legs that stay, and a top that breaks."""
-    breakable(name, x0, y0, top - thick, x1, y1, top, mat, shots, mat)
-    i = 0
-    for x in (x0 + 0.05, x1 - 0.05 - leg):
-        for y in (y0 + 0.05, y1 - 0.05 - leg):
-            i += 1
-            breakable(f'{name}_leg{i}', x, y, FLOOR, x + leg, y + leg, top - thick, mat, 1, mat)
-
-
-def panel_lamp(x, y, z, bright=0.62):
-    box(x - 0.17, y - 0.17, z - 0.06, x + 0.17, y + 0.17, z, 'white_trim')
-    say(f'strip {R} {f(x - 0.13, y, z - 0.062, x + 0.13, y, z - 0.062)}  0 0 -1  0.24  {f(0.95 * bright, 0.92 * bright, 0.8 * bright)}  5')
-
-
 FLOOR = 0.2
 TRIM = 'dark_wood'
 
 say('# Written by game/maps/src/talon_house.py. Change that, not this.')
 say('# [reconstructed] Chapter 1: the house. Rooms and finishes after pictures of 1997, floor plan ours.')
 say('version 1')
-say(f'sector {R} slate 0 0 0 44 38 14')
+say(f'sector {R} slate 0 0 -1.6 64 38 14')
 say('# Surfaces: name, picture of 1998, metres across and down (0: fitted), gain, stand-in and its color')
 for line in '''brick Brick.bmp 1.5 1.5 1.15 stone .62 .36 .27
 wallpaper WallPaper01.bmp 1.1 .55 1 plaster .78 .74 .72
@@ -190,7 +109,7 @@ plaster_wall - 2 2 1 plaster .60 .64 .55
 plaster_top - 2 2 1 plaster .46 .45 .38
 boards - 1.6 .72 1 planks .86 .54 .30
 roof_boards - 2.4 1.1 1 planks .60 .42 .24
-kitchen_tiles - 1.6 1.6 1 tiles .72 .62 .36
+kitchen_tiles - 1.8 1.8 1 tiles .70 .57 .36
 bath_tiles - .9 .9 1 tiles .95 .95 .86
 dark_wood - 1.2 .8 1 wood .46 .25 .14
 beam - 1.5 .6 1 wood .38 .25 .14
@@ -215,9 +134,25 @@ painting - 0 0 1 rock 1.1 .52 .30
 painting2 - 0 0 1 dirt .62 .80 .40
 paper - 0 0 1 cloth 1.2 1.18 1.05'''.splitlines():
     say('material ' + line)
+materials(VEHICLES)
+materials('''asphalt - 4 4 1 dirt .30 .30 .32
+block_wall - 2.4 2.4 1 stone .66 .66 .62
+steel_wall - 1.6 1.6 1 corrugated .52 .50 .44
+check_floor - 1.6 1.6 1 checker .92 .90 .84
+hazard_paint - 1 1 1 hazard 1 1 1
+grate floor_grating01.bmp .5 2 1.3 metal .4 .3 .22
+drum_paint - 0 0 1 metal .20 .34 .52
+spray_box detail_ear_carboardboxes1.tga 0 0 1 dirt .7 .5 .38
+spray_end detail_ear_carboardend.tga 0 0 1 dirt .7 .5 .38
+soot - 1.4 1.4 1 wood .10 .085 .075
+shelf - 1 1 1 metal .36 .37 .40
+red_boards - 1.2 .6 1 planks .52 .24 .19''')
 say(f'look {R} none desert none')
-say('# A red evening')
-say(f'sky {R}  .16 .10 .20  .82 .34 .16  1.0 .56 .32  .95 .62 .58')
+say('unarmed')
+say('# Night, with a red glow low in the sky')
+say(f'sky {R}  .012 .016 .045  .20 .075 .06  .10 .09 .14  .36 .40 .66')
+PIT = (44, 12, 50, 13.3)
+ground(0, 0, 64, 38, -1.6, 'desert', [PIT])
 
 say('\n# --- the house: floors')
 box(12, 12, 0, 20.1, 20.1, FLOOR, 'boards')
@@ -307,21 +242,10 @@ for x0, x1, z0, z1, p in ((15.6, 16.7, 1.45, 2.15, 'painting'), (12.9, 13.35, 1.
 box(12.2, 12.2, FLOOR, 17.6, 12.225, FLOOR + 0.12, 'dark_wood')
 box(18.55, 12.2, FLOOR, 20, 12.225, FLOOR + 0.12, 'dark_wood')
 box(12.2, 19.975, FLOOR, 18.2, 20, FLOOR + 0.12, 'dark_wood')
-light(17.2, 15.4, 3.3, 0.34, 0.30, 0.25, 8)
+light(17.2, 15.4, 3.3, 0.13, 0.12, 0.10, 8)
 
 say('\n# --- kitchen')
 CT = FLOOR + 0.92
-
-
-def cabinets(axis, at, depth, a, b, z0, z1, face, name):
-    """A row of doors, each about half a metre wide. face: which way they look."""
-    n = max(1, round((b - a) / 0.48))
-    for i in range(n):
-        u0, u1 = a + (b - a) * i / n, a + (b - a) * (i + 1) / n
-        if axis == 'x':
-            breakable(f'{name}{i}', u0, at, z0, u1, at + depth, z1, 'dark_wood', 3, 'dark_wood', **{face: 'cabinet'})
-        else:
-            breakable(f'{name}{i}', at, u0, z0, at + depth, u1, z1, 'dark_wood', 3, 'dark_wood', **{face: 'cabinet'})
 
 
 # along the east wall
@@ -351,16 +275,16 @@ for i, (x, y, yaw) in enumerate(((22.4, 15.35, 90), (23.4, 15.3, 85), (22.45, 17
     prop('kitchen_chair', x, y, FLOOR, yaw, f'chair{i}')
 breakable('fan', 22.3, 15.7, 2.2, 23.5, 16.9, 2.6, 'none', 2, 'dark_wood')
 prop('ceiling_fan', 22.9, 16.3, 2.6, 0, 'fan')
-light(22.9, 16.3, 2.02, 0.75, 0.64, 0.44, 5)
+light(22.9, 16.3, 2.02, 0.40, 0.33, 0.22, 5)
 for x, y in ((25.0, 13.6), (26.2, 15.2), (26.2, 17.2), (25.0, 18.9), (22.6, 13.3)):
-    panel_lamp(x, y, 2.6)
+    panel_lamp(x, y, 2.6, .30)
 breakable('picture_kitchen', 21.6, 19.955, 1.35, 22.9, 19.995, 2.2, 'painting2', 1, 'dark_wood')
 box(20.2, 19.975, FLOOR, 25.2, 20, FLOOR + 0.12, 'dark_wood')
 box(26.15, 19.975, FLOOR, 27.8, 20, FLOOR + 0.12, 'dark_wood')
 
 say('\n# --- hall')
-panel_lamp(16.0, 20.85, 2.55, 0.5)
-panel_lamp(23.5, 20.85, 2.55, 0.5)
+panel_lamp(16.0, 20.85, 2.55, 0.36)
+panel_lamp(23.5, 20.85, 2.55, 0.36)
 box(21.2, 21.485, 0.35, 21.7, 21.5, 0.7, 'vent')
 
 say('\n# --- bathroom')
@@ -372,7 +296,7 @@ cabinets('x', 25.2, 0.6, 14.9, 16.4, FLOOR, FLOOR + 0.8, 's', 'vanity')
 breakable('counter_bath', 14.85, 25.15, FLOOR + 0.8, 16.5, 25.8, FLOOR + 0.84, 'counter', 3, 'counter')
 prop('sink', 15.65, 25.46, FLOOR + 0.84, -90, 'counter_bath')
 breakable('medicine', 15.35, 25.66, 1.55, 15.95, 25.8, 2.2, 'dark_wood', 2, 'dark_wood', s='cabinet')
-panel_lamp(14.4, 23.7, 2.55, 1.0)
+panel_lamp(14.4, 23.7, 2.55, .82)
 
 say('\n# --- bedroom')
 breakable('bed', 16.75, 24.7, FLOOR, 18.85, 25.75, FLOOR + 0.62, 'none', 6, 'bedding')
@@ -429,45 +353,75 @@ breakable('crate_yard1', 30.8, 17.0, 0, 31.8, 18.0, 0.95, 'crate', 3, 'crate')
 breakable('crate_yard2', 31.0, 18.1, 0, 31.9, 19.0, 0.85, 'crate', 3, 'crate')
 breakable('crate_yard3', 31.0, 17.3, 0.95, 31.7, 17.95, 1.6, 'crate', 2, 'crate')
 
-say('\n# --- red cliffs all around')
-random.seed(11)
 
+say('\n# --- the garage')
+GX0, GY0, GX1, GY1, GH = 40, 8, 57, 24, 5.0
+W = .3
+wall('y', GX0, GX0 + W, GY0, GY1, 0, GH, 'steel_wall', 'block_wall', [(10.6, 11.55, 0, 2.2)], 'beam')
+wall('x', GY0, GY0 + W, GX0 + W, GX1 - W, 0, GH, 'steel_wall', 'block_wall', [(47, 50, 2.6, 3.8)], 'beam')
+wall('x', GY1 - W, GY1, GX0 + W, GX1 - W, 0, GH, 'block_wall', 'steel_wall', [], 'beam')
+wall('y', GX1 - W, GX1, GY0, GY1, 0, GH, 'block_wall', 'steel_wall', [(16.6, 21.8, 0, 4.2)], 'beam')
+for i, (a, b) in enumerate(((16.6, 18.33), (18.33, 20.07), (20.07, 21.8))):
+    for j, (lo, hi) in enumerate(((0, 1.4), (1.4, 2.8), (2.8, 4.2))):
+        breakable(f'garage_wall{i}{j}', GX1 - W + .05, a, lo, GX1 - .05, b, hi, 'block_wall', 40, 'block_wall', e='steel_wall')
+box(GX0 - .3, GY0 - .3, GH, GX1 + .3, GY1 + .3, GH + .2, 'steel_wall')
+for x in (44.2, 48.4, 52.6):
+    box(x - .12, GY0 + W, GH - .35, x + .12, GY1 - W, GH, 'beam')
+# floor: thin, laid around the pit
+px0, py0, px1, py1 = PIT
+for a in ((GX0 + W, GY0 + W, GX1 - W, py0), (GX0 + W, py1, GX1 - W, GY1 - W), (GX0 + W, py0, px0, py1), (px1, py0, GX1 - W, py1)):
+    box(a[0], a[1], 0, a[2], a[3], .012, 'check_floor')
+for a in ((px0 - .25, py0 - .25, px1 + .25, py0), (px0 - .25, py1, px1 + .25, py1 + .25), (px1, py0, px1 + .25, py1)):
+    box(a[0], a[1], .012, a[2], a[3], .02, 'hazard_paint')
+# the pit: steps down at its west end
+for i in range(3):
+    box(px0 + i * .5, py0, -1.6, px0 + (i + 1) * .5, py1, -.4 * (i + 1), 'block_wall')
+box(px0 + 1.5, py0, -1.6, px1, py0 + .03, 0, 'block_wall')
+box(px0 + 1.5, py1 - .03, -1.6, px1, py1, 0, 'block_wall')
+box(px1 - .03, py0 + .03, -1.6, px1, py1 - .03, 0, 'block_wall')
+box(px0 + 1.5, py0 + .03, -1.6, px1 - .03, py1 - .03, -1.58, 'grate')
+box(48.6, py0 + .03, -1.58, 49.2, py0 + .4, -1.1, 'shelf')
+say(f'item {R} bus_keys thing {f(49.3, 12.75, -1.57)} 25 item_keys')
+light(47.5, 12.65, -.35, .9, .55, .22, 3.2)
+say(f'strip {R} {f(46.6, py0 + .035, -.5, 48.0, py0 + .035, -.5)}  0 1 0  .08  .75 .5 .22  3')
+# the bus
+bus(44.5, 19.2)
+say(f'switch {R} bus {f(51.0, 17.2, 0, 55.6, 18.3, 2.4)} needs bus_keys')
+# work bench, shelves, tyres, drums
+box(41.0, GY1 - W - .8, 0, 47.0, GY1 - W, .9, 'dark_wood', t='shelf')
+box(41.0, GY1 - W - .05, 1.3, 47.0, GY1 - W, 2.4, 'old_boards')
+for i in range(5):
+    x = 41.3 + i * .9
+    breakable(f'spray{i}', x, GY1 - W - .55, .9, x + .62, GY1 - W - .15, 1.22, 'spray_end', 1, 'spray_box', s='spray_box')
+box(43.4, 15.0, 0, 44.3, 15.8, .75, 'red_boards')
+say(f'item {R} crowbar crowbar {f(43.85, 15.25, .75)} 65 item_crowbar')
+for i, (x, y) in enumerate(((41.0, 22.3), (41.6, 21.9), (55.9, 9.2), (55.2, 9.0), (55.8, 10.0))):
+    drum(f'drum{i}', x, y, .012, 4 if i in (0, 3) else 0)
+for i in range(4):
+    wheel(42.0 + .02 * i, 9.2, .37, .36, .22) if i == 0 else box(41.2, 13.6 + i, .012, 41.9, 14.3 + i, .24, 'tyre')
+say(f'health {R} {f(GX0 + W, 13.0, 1.45)} 1 0 0')
+for x, y, c in ((43.5, 10.6, .62), (52.0, 10.8, .34), (46.4, 15.9, .5), (53.6, 15.9, .62), (50.0, 22.6, .34)):
+    box(x - .75, y - .16, GH - .75, x + .75, y + .16, GH - .62, 'shelf')
+    box(x - .02, y - .02, GH - .62, x + .02, y + .02, GH, 'shelf')
+    say(f'strip {R} {f(x - .65, y, GH - .755, x + .65, y, GH - .755)}  0 0 -1  .2  {f(.78 * c, .95 * c, .98 * c)}  8')
+light(GX0 - .4, 11.1, 2.7, .9, .65, .3, 7)
+box(GX0 - .15, 11.0, 2.75, GX0, 11.2, 2.92, 'white_trim')
 
-# A leaning block. axis: the way its face looks, into the yard.
-def cliff(x, y, wide, deep, high, lean, axis):
-    lean = min(lean, math.degrees(math.atan((deep if axis in 'ns' else wide) * 0.85 / high)))  # still flat on top
-    a = math.radians(lean)
-    c, s = round(math.cos(a), 6), round(math.sin(a), 6)
-    x0, x1, y0, y1 = x - wide / 2, x + wide / 2, y - deep / 2, y + deep / 2
-    n = {'n': (0, c, s), 's': (0, -c, s), 'e': (c, 0, s), 'w': (-c, 0, s)}[axis]
-    foot = {'n': (x, y1, 0), 's': (x, y0, 0), 'e': (x1, y, 0), 'w': (x0, y, 0)}[axis]
-    planes = [((1, 0, 0), x1), ((-1, 0, 0), -x0), ((0, 1, 0), y1), ((0, -1, 0), -y0), ((0, 0, 1), high), ((0, 0, -1), 0)]
-    flat = {'n': 2, 's': 3, 'e': 0, 'w': 1}[axis]
-    planes[flat] = (n, sum(p * q for p, q in zip(n, foot)))
-    brush([(p, d, 'cliff') for p, d in planes])
+say('\n# --- a shed that burns')
+for x in (34.0, 37.6):
+    for y in (31.0, 34.0):
+        box(x, y, 0, x + .22, y + .22, 2.6 if y < 33 else 2.1, 'soot')
+box(34.0, 31.0, 2.35, 37.8, 31.18, 2.6, 'soot')
+box(34.0, 34.04, 0, 36.2, 34.2, 1.2, 'soot')
+for x, y, size in ((35.0, 32.0, 2.6), (36.9, 33.2, 2.2), (34.6, 33.7, 1.7), (10.3, 10.2, 1.5), (30.4, 27.6, 1.2)):
+    say(f'fire {R} {f(x, y, 0, size)}')
 
+say('\n# --- red cliffs all around, open where the road leaves')
+cliffs(64, 38, 11, gaps=(('w', 14.5, 24.5),))
+box(57, 16.4, 0, 64, 22, .015, 'asphalt')
 
-at = 0.0
-while at < 44:
-    w = min(random.uniform(3.2, 6.2), 44 - at)
-    if 44 - at - w < 2:
-        w = 44 - at
-    m = at + w / 2
-    cliff(m, 1.6, w, 3.2 + random.uniform(-1.2, 0), random.uniform(3.5, 8), random.uniform(8, 24), 'n')
-    cliff(m, 36.2, w, 3.6, random.uniform(5, 10), random.uniform(8, 22), 's')
-    at += w
-at = 3.0
-while at < 34.5:
-    w = min(random.uniform(3.2, 6.2), 34.5 - at)
-    if 34.5 - at - w < 2:
-        w = 34.5 - at
-    m = at + w / 2
-    cliff(1.7, m, 3.4 + random.uniform(-1.2, 0), w, random.uniform(4, 9), random.uniform(8, 24), 'e')
-    cliff(42.2, m, 3.6, w, random.uniform(4, 9), random.uniform(8, 22), 'w')
-    at += w
-
-say('\n# --- what has come down in the yard: a ship overhead, its light, and two guards')
-SX, SY = 35.5, 20.5
+say('\n# --- a ship of the Keepers over the north of the yard')
+SX, SY = 24.0, 32.0
 for z0, z1, r in ((8.6, 9.3, 4.6), (9.3, 10.2, 3.4), (8.3, 8.6, 2.4)):
     planes = []
     for i in range(8):
@@ -476,20 +430,41 @@ for z0, z1, r in ((8.6, 9.3, 4.6), (9.3, 10.2, 3.4), (8.3, 8.6, 2.4)):
         planes.append((n, n[0] * SX + n[1] * SY + r, 'hull'))
     planes += [((0, 0, 1), z1, 'hull'), ((0, 0, -1), -z0, 'trim' if z0 == 8.3 else 'hull')]
     brush(planes)
-for i in range(4):
-    a = math.radians(90 * i)
-    x, y = SX + 2.0 * math.cos(a), SY + 2.0 * math.sin(a)
-    light(x, y, 8.0, 0.35, 0.75, 1.1, 12)
-light(SX, SY, 2.4, 0.5, 1.0, 1.4, 7)
-for i in range(8):
-    a = math.radians(45 * i)
-    x, y = SX + 1.7 * math.cos(a), SY + 1.7 * math.sin(a)
-    box(x - 0.09, y - 0.09, 0, x + 0.09, y + 0.09, 0.07, 'trim')
-say(f'guard {R} {f(33.0, 17.0, 0, 200)}')
-say(f'guard {R} {f(33.2, 24.0, 0, 170)}')
-say(f'exit {R} {f(SX - 1.1, SY - 1.1, 0, SX + 1.1, SY + 1.1, 3)} demo4_97')
-say(f'spawn {R} {f(16.9, 18.2, FLOOR + 1.7, -140)}')
+light(SX, SY, 7.6, .5, 1.0, 1.45, 13)
+light(SX, SY, 2.4, .35, .7, 1.0, 7)
 
-text = '\n'.join(out) + '\n'
-target = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / 'talon_house.p98map'
-target.write_text(text)
+say('\n# --- what happens')
+say('group first waits')
+say('group second waits')
+say('group last waits')
+for x, y, yaw, pack in ((31.0, 9.5, 180, 'first'), (33.5, 13.0, 180, 'first'), (42.0, 9.6, 90, 'second'), (53.5, 14.6, 180, 'second'),
+                        (38.5, 14.0, 0, 'last')):
+    say(f'beast {R} {f(x, y, 0, yaw)} {pack}')
+say(f'item {R} revolver revolver {f(17.0, 24.38, FLOOR + .55)} 200 item_revolver')
+say(f'item {R} medallion thing {f(15.45, 15.75, FLOOR + .42)} 60 item_medallion')
+say(f'trigger porch {R} {f(16.9, 9.4, 0, 19.3, 12.0, 2.5)}')
+say(f'trigger at_garage {R} {f(36.5, 9.5, 0, 40, 12.5, 2.5)}')
+say(f"""on start after 3 boom
+on boom blast {R} {f(29.5, 24.5, .6)} 4
+on boom after 1 heard
+on heard text What was that? It came from outside.
+on heard after 7 arm
+on arm text The revolver is in the bedroom.
+on revolver say spotted
+on porch bring first
+on porch text The shed is on fire, and something is moving out there.
+on dead first text The garage. If the bus still runs, that is the way out.
+on at_garage text The keys are where they always are: down in the oil pit.
+on bus_keys bring second
+on dead second text Now the bus, before more of them come.
+on dead second bring last
+on bus say kill
+on bus text Hold on.
+on bus after 1.2 drive
+on drive after 2.2 gone
+on gone leave gas_station""")
+for i in range(3):
+    for j in range(3):
+        say(f'on drive break garage_wall{i}{j} 3.5 {f((i - 1) * .8, .6)}')
+say(f'spawn {R} {f(16.9, 18.2, FLOOR + 1.7, -140)}')
+write('talon_house')

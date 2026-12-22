@@ -12,7 +12,7 @@ namespace {
 
 // Surfaces the engine draws itself.
 bool isStock(const std::string& m) {
-  for (const char* s : {"panel", "floor", "ceiling", "organic", "crate", "trim", "plaster", "planks", "tiles", "dirt", "rug", "rock", "stone", "wood", "leather", "metal", "cloth"})
+  for (const char* s : {"panel", "floor", "ceiling", "organic", "crate", "trim", "plaster", "planks", "tiles", "dirt", "rug", "rock", "stone", "wood", "leather", "metal", "cloth", "checker", "corrugated", "hazard"})
     if (m == s) return true;
   return false;
 }
@@ -574,6 +574,14 @@ Map parseMap(std::istream& in, const std::string& source, const Base95& base95) 
       Light l{f.sector, f.foot + V3{0, 0, f.size * 0.8f}, V3{1.5f, .62f, .2f} * std::min(f.size, 1.6f), 5 + 4 * f.size};
       within(l.sector, l.position, "fire");
       map.lights.push_back(l);
+    } else if (kind == "body") {
+      Corpse c;
+      c.sector = sector();
+      c.feet = r.vec("body's feet");
+      c.yaw = r.number("body yaw") * 0.01745329252f;
+      c.model = r.more() ? r.word("model") : "mechanic";
+      within(c.sector, c.feet, "body");
+      map.corpses.push_back(c);
     } else if (kind == "unarmed") {
       map.unarmed = true;
     } else if (kind == "lock") {

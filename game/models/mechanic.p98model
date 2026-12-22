@@ -1,0 +1,65 @@
+# A mechanic in blue overalls, one of the people of the reservation. Our own figure.
+tiles 2
+part pelvis cloth .20 .24 .34 sides 10
+ring 0 0 -.14 .105 .095 2.3
+ring 0 0 -.03 .155 .115 2.4
+ring 0 0 .10 .135 .10 2.3
+part pelvis leather .28 .18 .11 sides 10 hard
+ring 0 0 .075 .147 .112 2.5
+ring 0 0 .115 .143 .108 2.5
+part chest cloth .55 .53 .50 sides 10
+ring 0 0 -.02 .135 .10 2.3
+ring .01 0 .12 .155 .112 2.4
+ring .015 0 .27 .185 .12 2.4
+ring 0 0 .36 .15 .095 2.2
+ring 0 0 .41 .07 .065 2
+part chest cloth .20 .26 .34 sides 12            # overalls
+ring -.012 0 -.07 .155 .108 2.5
+ring -.01 0 .10 .172 .117 2.6
+ring -.005 0 .27 .202 .122 2.6
+ring -.015 0 .37 .155 .098 2.3
+part head skin .60 .42 .32 sides 12
+ring -.01 0 -.03 .052 .056
+ring 0 0 .03 .052 .058
+ring .02 0 .06 .05 .068
+ring .025 0 .12 .072 .092
+ring .012 0 .20 .076 .098
+ring 0 0 .25 .055 .07
+ring 0 0 .275 .01 .012
+part head skin .58 .40 .31 hard                   # nose
+ring .115 0 .095 .014 .016 2.4
+ring .105 0 .145 .008 .010 2.4
+part head leather .07 .06 .06 sides 12            # hair
+ring -.045 0 .02 .062 .05
+ring -.035 0 .10 .084 .078
+ring -.012 0 .19 .087 .102
+ring -.006 0 .25 .068 .084
+ring -.006 0 .288 .015 .02
+both arm_r cloth .20 .26 .34 sides 8
+ring 0 -.01 -.05 .04 .045
+ring 0 -.01 .01 .072 .076
+ring 0 0 .14 .062 .064
+ring 0 0 .31 .044 .047
+both forearm_r skin .56 .40 .30 sides 8
+ring 0 0 -.02 .046 .049
+ring 0 0 .08 .049 .052
+ring 0 0 .22 .038 .04
+both hand_r skin .60 .42 .32 sides 8
+ring 0 0 -.03 .026 .03
+ring 0 0 .02 .04 .026 2.6
+ring .012 0 .07 .038 .022 2.6
+ring .03 0 .10 .024 .014
+both thigh_r cloth .19 .23 .33 sides 8
+ring 0 0 -.06 .08 .088
+ring 0 0 .10 .082 .092
+ring 0 0 .28 .064 .07
+ring 0 0 .43 .052 .056
+both shin_r cloth .18 .22 .32 sides 8
+ring 0 0 -.02 .053 .058
+ring -.01 0 .12 .057 .064
+ring 0 0 .40 .05 .056
+both foot_r leather .20 .14 .09 sides 10
+ring .04 0 -.088 .046 .118 3
+ring .04 0 -.06 .046 .116 3
+ring .02 0 -.03 .043 .08 2.6
+ring 0 0 .05 .046 .052 2.3

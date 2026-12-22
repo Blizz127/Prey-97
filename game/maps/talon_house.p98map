@@ -1,7 +1,7 @@
 # Written by game/maps/src/talon_house.py. Change that, not this.
 # [reconstructed] Chapter 1: the house. Rooms and finishes after pictures of 1997, floor plan ours.
 version 1
-sector home slate 0 0 0 44 38 14
+sector home slate 0 0 -1.6 64 38 14
 # Surfaces: name, picture of 1998, metres across and down (0: fitted), gain, stand-in and its color
 material brick Brick.bmp 1.5 1.5 1.15 stone .62 .36 .27
 material wallpaper WallPaper01.bmp 1.1 .55 1 plaster .78 .74 .72
@@ -29,7 +29,7 @@ material plaster_wall - 2 2 1 plaster .60 .64 .55
 material plaster_top - 2 2 1 plaster .46 .45 .38
 material boards - 1.6 .72 1 planks .86 .54 .30
 material roof_boards - 2.4 1.1 1 planks .60 .42 .24
-material kitchen_tiles - 1.6 1.6 1 tiles .72 .62 .36
+material kitchen_tiles - 1.8 1.8 1 tiles .70 .57 .36
 material bath_tiles - .9 .9 1 tiles .95 .95 .86
 material dark_wood - 1.2 .8 1 wood .46 .25 .14
 material beam - 1.5 .6 1 wood .38 .25 .14
@@ -53,9 +53,34 @@ material hull - 3 3 1 panel .42 .44 .50
 material painting - 0 0 1 rock 1.1 .52 .30
 material painting2 - 0 0 1 dirt .62 .80 .40
 material paper - 0 0 1 cloth 1.2 1.18 1.05
+material tyre - .6 .6 1 leather .16 .16 .17
+material bus_paint - 1.6 1.6 1 plaster 1.05 .66 .10
+material bus_dark - 1 1 1 metal .16 .16 .18
+material bus_glass - 2 2 1 plaster .10 .14 .20
+material truck_paint - 1.4 1.4 1 plaster .55 .12 .10
+material chrome - .8 .8 1 metal .95 .95 1.0
+material head_lamp - 0 0 1 plaster 1.5 1.45 1.2
+material tail_lamp - 0 0 1 plaster .9 .08 .06
+material asphalt - 4 4 1 dirt .30 .30 .32
+material block_wall - 2.4 2.4 1 stone .66 .66 .62
+material steel_wall - 1.6 1.6 1 corrugated .52 .50 .44
+material check_floor - 1.6 1.6 1 checker .92 .90 .84
+material hazard_paint - 1 1 1 hazard 1 1 1
+material grate floor_grating01.bmp .5 2 1.3 metal .4 .3 .22
+material drum_paint - 0 0 1 metal .20 .34 .52
+material spray_box detail_ear_carboardboxes1.tga 0 0 1 dirt .7 .5 .38
+material spray_end detail_ear_carboardend.tga 0 0 1 dirt .7 .5 .38
+material soot - 1.4 1.4 1 wood .10 .085 .075
+material shelf - 1 1 1 metal .36 .37 .40
+material red_boards - 1.2 .6 1 planks .52 .24 .19
 look home none desert none
-# A red evening
-sky home  .16 .10 .20  .82 .34 .16  1.0 .56 .32  .95 .62 .58
+unarmed
+# Night, with a red glow low in the sky
+sky home  .012 .016 .045  .20 .075 .06  .10 .09 .14  .36 .40 .66
+box home 0 0 -1.6 44 38 0 desert
+box home 44 0 -1.6 50 12 0 desert
+box home 44 13.3 -1.6 50 38 0 desert
+box home 50 0 -1.6 64 38 0 desert
 
 # --- the house: floors
 box home 12 12 0 20.1 20.1 0.2 boards
@@ -199,7 +224,7 @@ breakable home side_table_s_leg3 12.83 13.45 0.2 12.9 13.52 0.68 dark_wood 1 dar
 breakable home side_table_s_leg4 12.83 13.88 0.2 12.9 13.95 0.68 dark_wood 1 dark_wood
 breakable home side_table_s_lamp 12.51 13.56 0.75 12.79 13.84 1.35 none 1 lamp_pot
 prop home table_lamp 12.65 13.7 0.75 0 side_table_s_lamp
-light home 12.65 13.7 1.53 1 0.76 0.48 6.2
+light home 12.65 13.7 1.53 0.72 0.53 0.32 6
 light home 12.67 13.7 0.99 0.42 0.32 0.2 2.2
 breakable home side_table_n 12.6 18.6 0.68 13.2 19.2 0.75 dark_wood 3 dark_wood
 breakable home side_table_n_leg1 12.65 18.65 0.2 12.72 18.72 0.68 dark_wood 1 dark_wood
@@ -208,7 +233,7 @@ breakable home side_table_n_leg3 13.08 18.65 0.2 13.15 18.72 0.68 dark_wood 1 da
 breakable home side_table_n_leg4 13.08 19.08 0.2 13.15 19.15 0.68 dark_wood 1 dark_wood
 breakable home side_table_n_lamp 12.76 18.76 0.75 13.04 19.04 1.35 none 1 lamp_pot
 prop home table_lamp 12.9 18.9 0.75 0 side_table_n_lamp
-light home 12.9 18.9 1.53 1 0.76 0.48 6.2
+light home 12.9 18.9 1.53 0.72 0.53 0.32 6
 light home 12.92 18.9 0.99 0.42 0.32 0.2 2.2
 breakable home tv_cabinet 19.35 12.6 0.2 19.95 13.9 0.82 dark_wood 5 dark_wood
 breakable home television 19.42 12.88 0.82 19.92 13.62 1.36 none 2 microwave
@@ -230,7 +255,7 @@ breakable home canvas_painting2 12.95 19.945 1.55 13.3 19.955 2.05 painting2 1 p
 box home 12.2 12.2 0.2 17.6 12.225 0.32 dark_wood
 box home 18.55 12.2 0.2 20 12.225 0.32 dark_wood
 box home 12.2 19.975 0.2 18.2 20 0.32 dark_wood
-light home 17.2 15.4 3.3 0.34 0.3 0.25 8
+light home 17.2 15.4 3.3 0.13 0.12 0.1 8
 
 # --- kitchen
 breakable home low_e0 27.2 12.8 0.2 27.8 13.275 1.08 dark_wood 3 dark_wood x- cabinet
@@ -291,26 +316,26 @@ breakable home chair4 24.08 16.08 0.2 24.52 16.52 1.12 none 2 chair_red
 prop home kitchen_chair 24.3 16.3 0.2 175 chair4
 breakable home fan 22.3 15.7 2.2 23.5 16.9 2.6 none 2 dark_wood
 prop home ceiling_fan 22.9 16.3 2.6 0 fan
-light home 22.9 16.3 2.02 0.75 0.64 0.44 5
+light home 22.9 16.3 2.02 0.4 0.33 0.22 5
 box home 24.83 13.43 2.54 25.17 13.77 2.6 white_trim
-strip home 24.87 13.6 2.538 25.13 13.6 2.538  0 0 -1  0.24  0.589 0.57 0.496  5
+strip home 24.87 13.6 2.538 25.13 13.6 2.538  0 0 -1  0.24  0.285 0.276 0.24  5
 box home 26.03 15.03 2.54 26.37 15.37 2.6 white_trim
-strip home 26.07 15.2 2.538 26.33 15.2 2.538  0 0 -1  0.24  0.589 0.57 0.496  5
+strip home 26.07 15.2 2.538 26.33 15.2 2.538  0 0 -1  0.24  0.285 0.276 0.24  5
 box home 26.03 17.03 2.54 26.37 17.37 2.6 white_trim
-strip home 26.07 17.2 2.538 26.33 17.2 2.538  0 0 -1  0.24  0.589 0.57 0.496  5
+strip home 26.07 17.2 2.538 26.33 17.2 2.538  0 0 -1  0.24  0.285 0.276 0.24  5
 box home 24.83 18.73 2.54 25.17 19.07 2.6 white_trim
-strip home 24.87 18.9 2.538 25.13 18.9 2.538  0 0 -1  0.24  0.589 0.57 0.496  5
+strip home 24.87 18.9 2.538 25.13 18.9 2.538  0 0 -1  0.24  0.285 0.276 0.24  5
 box home 22.43 13.13 2.54 22.77 13.47 2.6 white_trim
-strip home 22.47 13.3 2.538 22.73 13.3 2.538  0 0 -1  0.24  0.589 0.57 0.496  5
+strip home 22.47 13.3 2.538 22.73 13.3 2.538  0 0 -1  0.24  0.285 0.276 0.24  5
 breakable home picture_kitchen 21.6 19.955 1.35 22.9 19.995 2.2 painting2 1 dark_wood
 box home 20.2 19.975 0.2 25.2 20 0.32 dark_wood
 box home 26.15 19.975 0.2 27.8 20 0.32 dark_wood
 
 # --- hall
 box home 15.83 20.68 2.49 16.17 21.02 2.55 white_trim
-strip home 15.87 20.85 2.488 16.13 20.85 2.488  0 0 -1  0.24  0.475 0.46 0.4  5
+strip home 15.87 20.85 2.488 16.13 20.85 2.488  0 0 -1  0.24  0.342 0.331 0.288  5
 box home 23.33 20.68 2.49 23.67 21.02 2.55 white_trim
-strip home 23.37 20.85 2.488 23.63 20.85 2.488  0 0 -1  0.24  0.475 0.46 0.4  5
+strip home 23.37 20.85 2.488 23.63 20.85 2.488  0 0 -1  0.24  0.342 0.331 0.288  5
 box home 21.2 21.485 0.35 21.7 21.5 0.7 vent
 
 # --- bathroom
@@ -325,7 +350,7 @@ breakable home counter_bath 14.85 25.15 1 16.5 25.8 1.04 counter 3 counter
 prop home sink 15.65 25.46 1.04 -90 counter_bath
 breakable home medicine 15.35 25.66 1.55 15.95 25.8 2.2 dark_wood 2 dark_wood y- cabinet
 box home 14.23 23.53 2.49 14.57 23.87 2.55 white_trim
-strip home 14.27 23.7 2.488 14.53 23.7 2.488  0 0 -1  0.24  0.95 0.92 0.8  5
+strip home 14.27 23.7 2.488 14.53 23.7 2.488  0 0 -1  0.24  0.779 0.754 0.656  5
 
 # --- bedroom
 breakable home bed 16.75 24.7 0.2 18.85 25.75 0.82 none 6 bedding
@@ -337,7 +362,7 @@ breakable home night_table_leg3 17.19 24 0.2 17.25 24.06 0.68 dark_wood 1 dark_w
 breakable home night_table_leg4 17.19 24.39 0.2 17.25 24.45 0.68 dark_wood 1 dark_wood
 breakable home night_lamp 16.88 24.08 0.75 17.16 24.36 1.35 none 1 lamp_pot
 prop home table_lamp 17.02 24.22 0.75 0 night_lamp
-light home 17.02 24.22 1.53 0.9 0.684 0.432 6.2
+light home 17.02 24.22 1.53 0.648 0.477 0.288 6
 light home 17.04 24.22 0.99 0.378 0.288 0.18 2.2
 breakable home dresser0 22.4 22.6 0.2 23 23.1 1.2 dark_wood 3 dark_wood x- cabinet
 breakable home dresser1 22.4 23.1 0.2 23 23.6 1.2 dark_wood 3 dark_wood x- cabinet
@@ -410,62 +435,234 @@ breakable home crate_yard1 30.8 17 0 31.8 18 0.95 crate 3 crate
 breakable home crate_yard2 31 18.1 0 31.9 19 0.85 crate 3 crate
 breakable home crate_yard3 31 17.3 0.95 31.7 17.95 1.6 crate 2 crate
 
-# --- red cliffs all around
-brush home 1 0 0 4.557 cliff  -1 0 0 -0 cliff  0 0.964 0.266 2.83 cliff  0 -1 0 -0.264 cliff  0 0 1 7.659 cliff  0 0 -1 0 cliff
-brush home 1 0 0 4.557 cliff  -1 0 0 -0 cliff  0 1 0 38 cliff  0 -0.96 0.279 -33.03 cliff  0 0 1 7.539 cliff  0 0 -1 0 cliff
-brush home 1 0 0 8.311 cliff  -1 0 0 -4.557 cliff  0 0.944 0.331 2.743 cliff  0 -1 0 -0.293 cliff  0 0 1 6.335 cliff  0 0 -1 0 cliff
-brush home 1 0 0 8.311 cliff  -1 0 0 -4.557 cliff  0 1 0 38 cliff  0 -0.977 0.212 -33.617 cliff  0 0 1 5.471 cliff  0 0 -1 0 cliff
-brush home 1 0 0 11.783 cliff  -1 0 0 -8.311 cliff  0 0.989 0.151 3.05 cliff  0 -1 0 -0.114 cliff  0 0 1 6.62 cliff  0 0 -1 0 cliff
-brush home 1 0 0 11.783 cliff  -1 0 0 -8.311 cliff  0 1 0 38 cliff  0 -0.955 0.295 -32.869 cliff  0 0 1 9.911 cliff  0 0 -1 0 cliff
-brush home 1 0 0 16.945 cliff  -1 0 0 -11.783 cliff  0 0.99 0.143 2.939 cliff  0 -1 0 -0.231 cliff  0 0 1 4.209 cliff  0 0 -1 0 cliff
-brush home 1 0 0 16.945 cliff  -1 0 0 -11.783 cliff  0 1 0 38 cliff  0 -0.988 0.154 -33.992 cliff  0 0 1 7.642 cliff  0 0 -1 0 cliff
-brush home 1 0 0 20.715 cliff  -1 0 0 -16.945 cliff  0 0.964 0.266 2.646 cliff  0 -1 0 -0.455 cliff  0 0 1 3.635 cliff  0 0 -1 0 cliff
-brush home 1 0 0 20.715 cliff  -1 0 0 -16.945 cliff  0 1 0 38 cliff  0 -0.941 0.339 -32.367 cliff  0 0 1 7.203 cliff  0 0 -1 0 cliff
-brush home 1 0 0 25.473 cliff  -1 0 0 -20.715 cliff  0 0.948 0.319 2.828 cliff  0 -1 0 -0.216 cliff  0 0 1 5.749 cliff  0 0 -1 0 cliff
-brush home 1 0 0 25.473 cliff  -1 0 0 -20.715 cliff  0 1 0 38 cliff  0 -0.979 0.206 -33.661 cliff  0 0 1 7.287 cliff  0 0 -1 0 cliff
-brush home 1 0 0 31.666 cliff  -1 0 0 -25.473 cliff  0 0.944 0.331 3.017 cliff  0 -1 0 -0.003 cliff  0 0 1 7.281 cliff  0 0 -1 0 cliff
-brush home 1 0 0 31.666 cliff  -1 0 0 -25.473 cliff  0 1 0 38 cliff  0 -0.981 0.194 -33.743 cliff  0 0 1 6.576 cliff  0 0 -1 0 cliff
-brush home 1 0 0 35.733 cliff  -1 0 0 -31.666 cliff  0 0.969 0.247 2.56 cliff  0 -1 0 -0.558 cliff  0 0 1 6.948 cliff  0 0 -1 0 cliff
-brush home 1 0 0 35.733 cliff  -1 0 0 -31.666 cliff  0 1 0 38 cliff  0 -0.973 0.232 -33.462 cliff  0 0 1 9.233 cliff  0 0 -1 0 cliff
-brush home 1 0 0 41.807 cliff  -1 0 0 -35.733 cliff  0 0.98 0.197 3.047 cliff  0 -1 0 -0.092 cliff  0 0 1 3.502 cliff  0 0 -1 0 cliff
-brush home 1 0 0 41.807 cliff  -1 0 0 -35.733 cliff  0 1 0 38 cliff  0 -0.968 0.252 -33.292 cliff  0 0 1 9.551 cliff  0 0 -1 0 cliff
-brush home 1 0 0 44 cliff  -1 0 0 -41.807 cliff  0 0.951 0.31 2.698 cliff  0 -1 0 -0.361 cliff  0 0 1 3.829 cliff  0 0 -1 0 cliff
-brush home 1 0 0 44 cliff  -1 0 0 -41.807 cliff  0 1 0 38 cliff  0 -0.979 0.204 -33.676 cliff  0 0 1 8.893 cliff  0 0 -1 0 cliff
-brush home 0.97 0 0.243 2.91 cliff  -1 0 0 -0.4 cliff  0 1 0 6.461 cliff  0 -1 0 -3 cliff  0 0 1 8.82 cliff  0 0 -1 0 cliff
-brush home 1 0 0 44 cliff  -0.98 0 0.199 -39.596 cliff  0 1 0 6.461 cliff  0 -1 0 -3 cliff  0 0 1 4.59 cliff  0 0 -1 0 cliff
-brush home 0.982 0 0.188 2.785 cliff  -1 0 0 -0.564 cliff  0 1 0 9.965 cliff  0 -1 0 -6.461 cliff  0 0 1 7.985 cliff  0 0 -1 0 cliff
-brush home 1 0 0 44 cliff  -0.969 0 0.246 -39.154 cliff  0 1 0 9.965 cliff  0 -1 0 -6.461 cliff  0 0 1 6.796 cliff  0 0 -1 0 cliff
-brush home 0.949 0 0.314 3.075 cliff  -1 0 0 -0.161 cliff  0 1 0 13.737 cliff  0 -1 0 -9.965 cliff  0 0 1 4.655 cliff  0 0 -1 0 cliff
-brush home 1 0 0 44 cliff  -0.971 0 0.24 -39.218 cliff  0 1 0 13.737 cliff  0 -1 0 -9.965 cliff  0 0 1 4.582 cliff  0 0 -1 0 cliff
-brush home 0.972 0 0.235 2.879 cliff  -1 0 0 -0.438 cliff  0 1 0 17.575 cliff  0 -1 0 -13.737 cliff  0 0 1 8.855 cliff  0 0 -1 0 cliff
-brush home 1 0 0 44 cliff  -0.937 0 0.348 -37.869 cliff  0 1 0 17.575 cliff  0 -1 0 -13.737 cliff  0 0 1 5.521 cliff  0 0 -1 0 cliff
-brush home 0.964 0 0.265 2.928 cliff  -1 0 0 -0.363 cliff  0 1 0 21.407 cliff  0 -1 0 -17.575 cliff  0 0 1 8.272 cliff  0 0 -1 0 cliff
-brush home 1 0 0 44 cliff  -0.928 0 0.372 -37.498 cliff  0 1 0 21.407 cliff  0 -1 0 -17.575 cliff  0 0 1 4.502 cliff  0 0 -1 0 cliff
-brush home 0.973 0 0.229 2.876 cliff  -1 0 0 -0.445 cliff  0 1 0 25.247 cliff  0 -1 0 -21.407 cliff  0 0 1 7.863 cliff  0 0 -1 0 cliff
-brush home 1 0 0 44 cliff  -0.988 0 0.157 -39.9 cliff  0 1 0 25.247 cliff  0 -1 0 -21.407 cliff  0 0 1 5.482 cliff  0 0 -1 0 cliff
-brush home 0.953 0 0.303 3.002 cliff  -1 0 0 -0.25 cliff  0 1 0 28.717 cliff  0 -1 0 -25.247 cliff  0 0 1 5.215 cliff  0 0 -1 0 cliff
-brush home 1 0 0 44 cliff  -0.969 0 0.248 -39.14 cliff  0 1 0 28.717 cliff  0 -1 0 -25.247 cliff  0 0 1 5.859 cliff  0 0 -1 0 cliff
-brush home 0.946 0 0.325 2.922 cliff  -1 0 0 -0.31 cliff  0 1 0 34.5 cliff  0 -1 0 -28.717 cliff  0 0 1 6.873 cliff  0 0 -1 0 cliff
-brush home 1 0 0 44 cliff  -0.984 0 0.176 -39.767 cliff  0 1 0 34.5 cliff  0 -1 0 -28.717 cliff  0 0 1 4.914 cliff  0 0 -1 0 cliff
+# --- the garage
+box home 40 8 0 40.3 10.6 5 steel_wall x+ block_wall y- beam y+ beam z+ beam z- beam
+box home 40 10.6 2.2 40.3 11.55 5 steel_wall x+ block_wall y- beam y+ beam z+ beam z- beam
+box home 40 11.55 0 40.3 24 5 steel_wall x+ block_wall y- beam y+ beam z+ beam z- beam
+box home 40.3 8 0 47 8.3 5 steel_wall y+ block_wall x- beam x+ beam z+ beam z- beam
+box home 47 8 0 50 8.3 2.6 steel_wall y+ block_wall x- beam x+ beam z+ beam z- beam
+box home 47 8 3.8 50 8.3 5 steel_wall y+ block_wall x- beam x+ beam z+ beam z- beam
+box home 50 8 0 56.7 8.3 5 steel_wall y+ block_wall x- beam x+ beam z+ beam z- beam
+box home 40.3 23.7 0 56.7 24 5 block_wall y+ steel_wall x- beam x+ beam z+ beam z- beam
+box home 56.7 8 0 57 16.6 5 block_wall x+ steel_wall y- beam y+ beam z+ beam z- beam
+box home 56.7 16.6 4.2 57 21.8 5 block_wall x+ steel_wall y- beam y+ beam z+ beam z- beam
+box home 56.7 21.8 0 57 24 5 block_wall x+ steel_wall y- beam y+ beam z+ beam z- beam
+breakable home garage_wall00 56.75 16.6 0 56.95 18.33 1.4 block_wall 40 block_wall x+ steel_wall
+breakable home garage_wall01 56.75 16.6 1.4 56.95 18.33 2.8 block_wall 40 block_wall x+ steel_wall
+breakable home garage_wall02 56.75 16.6 2.8 56.95 18.33 4.2 block_wall 40 block_wall x+ steel_wall
+breakable home garage_wall10 56.75 18.33 0 56.95 20.07 1.4 block_wall 40 block_wall x+ steel_wall
+breakable home garage_wall11 56.75 18.33 1.4 56.95 20.07 2.8 block_wall 40 block_wall x+ steel_wall
+breakable home garage_wall12 56.75 18.33 2.8 56.95 20.07 4.2 block_wall 40 block_wall x+ steel_wall
+breakable home garage_wall20 56.75 20.07 0 56.95 21.8 1.4 block_wall 40 block_wall x+ steel_wall
+breakable home garage_wall21 56.75 20.07 1.4 56.95 21.8 2.8 block_wall 40 block_wall x+ steel_wall
+breakable home garage_wall22 56.75 20.07 2.8 56.95 21.8 4.2 block_wall 40 block_wall x+ steel_wall
+box home 39.7 7.7 5 57.3 24.3 5.2 steel_wall
+box home 44.08 8.3 4.65 44.32 23.7 5 beam
+box home 48.28 8.3 4.65 48.52 23.7 5 beam
+box home 52.48 8.3 4.65 52.72 23.7 5 beam
+box home 40.3 8.3 0 56.7 12 0.012 check_floor
+box home 40.3 13.3 0 56.7 23.7 0.012 check_floor
+box home 40.3 12 0 44 13.3 0.012 check_floor
+box home 50 12 0 56.7 13.3 0.012 check_floor
+box home 43.75 11.75 0.012 50.25 12 0.02 hazard_paint
+box home 43.75 13.3 0.012 50.25 13.55 0.02 hazard_paint
+box home 50 12 0.012 50.25 13.3 0.02 hazard_paint
+box home 44 12 -1.6 44.5 13.3 -0.4 block_wall
+box home 44.5 12 -1.6 45 13.3 -0.8 block_wall
+box home 45 12 -1.6 45.5 13.3 -1.2 block_wall
+box home 45.5 12 -1.6 50 12.03 0 block_wall
+box home 45.5 13.27 -1.6 50 13.3 0 block_wall
+box home 49.97 12.03 -1.6 50 13.27 0 block_wall
+box home 45.5 12.03 -1.6 49.97 13.27 -1.58 grate
+box home 48.6 12.03 -1.58 49.2 12.4 -1.1 shelf
+item home bus_keys thing 49.3 12.75 -1.57 25 item_keys
+light home 47.5 12.65 -0.35 0.9 0.55 0.22 3.2
+strip home 46.6 12.035 -0.5 48 12.035 -0.5  0 1 0  .08  .75 .5 .22  3
+box home 44.5 18 0.48 53.7 20.4 1.45 bus_paint
+box home 44.5 18.03 1.45 53.7 20.37 2.25 bus_glass
+box home 44.52 17.995 1.45 44.64 18.035 2.25 bus_paint
+box home 44.52 20.365 1.45 44.64 20.405 2.25 bus_paint
+box home 45.65 17.995 1.45 45.77 18.035 2.25 bus_paint
+box home 45.65 20.365 1.45 45.77 20.405 2.25 bus_paint
+box home 46.78 17.995 1.45 46.9 18.035 2.25 bus_paint
+box home 46.78 20.365 1.45 46.9 20.405 2.25 bus_paint
+box home 47.91 17.995 1.45 48.03 18.035 2.25 bus_paint
+box home 47.91 20.365 1.45 48.03 20.405 2.25 bus_paint
+box home 49.04 17.995 1.45 49.16 18.035 2.25 bus_paint
+box home 49.04 20.365 1.45 49.16 20.405 2.25 bus_paint
+box home 50.17 17.995 1.45 50.29 18.035 2.25 bus_paint
+box home 50.17 20.365 1.45 50.29 20.405 2.25 bus_paint
+box home 51.3 17.995 1.45 51.42 18.035 2.25 bus_paint
+box home 51.3 20.365 1.45 51.42 20.405 2.25 bus_paint
+box home 52.43 17.995 1.45 52.55 18.035 2.25 bus_paint
+box home 52.43 20.365 1.45 52.55 20.405 2.25 bus_paint
+box home 53.56 17.995 1.45 53.68 18.035 2.25 bus_paint
+box home 53.56 20.365 1.45 53.68 20.405 2.25 bus_paint
+box home 44.5 18 2.25 53.7 20.4 2.62 bus_paint
+box home 44.6 18.15 2.62 53.5 20.25 2.74 bus_paint
+box home 44.5 17.978 0.8 53.7 18.002 0.85 bus_dark
+box home 44.5 20.398 0.8 53.7 20.422 0.85 bus_dark
+box home 44.5 17.978 1.18 53.7 18.002 1.23 bus_dark
+box home 44.5 20.398 1.18 53.7 20.422 1.23 bus_dark
+box home 53.7 18.35 0.5 55.3 20.05 1.42 bus_paint x+ bus_dark
+box home 55.3 18.1 0.45 55.45 20.3 0.68 bus_dark
+box home 44.38 18.1 0.45 44.5 20.3 0.68 bus_dark
+box home 55.3 18.45 0.95 55.34 18.71 1.21 head_lamp
+box home 44.47 18.13 1.05 44.5 18.37 1.25 tail_lamp
+brush home 0.924 0 0.383 43.652 tyre  0.383 0 0.924 18.757 tyre  -0.383 0 0.924 -16.833 tyre  -0.924 0 0.383 -42.269 tyre  -0.924 0 -0.383 -42.652 tyre  -0.383 0 -0.924 -17.757 tyre  0.383 0 -0.924 17.833 tyre  0.924 0 -0.383 43.269 tyre  0 1 0 18.35 tyre  0 -1 0 -18.01 tyre
+brush home 0.924 0 0.383 50.489 tyre  0.383 0 0.924 21.589 tyre  -0.383 0 0.924 -19.665 tyre  -0.924 0 0.383 -49.106 tyre  -0.924 0 -0.383 -49.489 tyre  -0.383 0 -0.924 -20.589 tyre  0.383 0 -0.924 20.665 tyre  0.924 0 -0.383 50.106 tyre  0 1 0 18.35 tyre  0 -1 0 -18.01 tyre
+box home 55.3 19.69 0.95 55.34 19.95 1.21 head_lamp
+box home 44.47 20.03 1.05 44.5 20.27 1.25 tail_lamp
+brush home 0.924 0 0.383 43.652 tyre  0.383 0 0.924 18.757 tyre  -0.383 0 0.924 -16.833 tyre  -0.924 0 0.383 -42.269 tyre  -0.924 0 -0.383 -42.652 tyre  -0.383 0 -0.924 -17.757 tyre  0.383 0 -0.924 17.833 tyre  0.924 0 -0.383 43.269 tyre  0 1 0 20.39 tyre  0 -1 0 -20.05 tyre
+brush home 0.924 0 0.383 50.489 tyre  0.383 0 0.924 21.589 tyre  -0.383 0 0.924 -19.665 tyre  -0.924 0 0.383 -49.106 tyre  -0.924 0 -0.383 -49.489 tyre  -0.383 0 -0.924 -20.589 tyre  0.383 0 -0.924 20.665 tyre  0.924 0 -0.383 50.106 tyre  0 1 0 20.39 tyre  0 -1 0 -20.05 tyre
+box home 45.5 18.2 0.3 54.1 20.2 0.5 bus_dark
+switch home bus 51 17.2 0 55.6 18.3 2.4 needs bus_keys
+box home 41 22.9 0 47 23.7 0.9 dark_wood z+ shelf
+box home 41 23.65 1.3 47 23.7 2.4 old_boards
+breakable home spray0 41.3 23.15 0.9 41.92 23.55 1.22 spray_end 1 spray_box y- spray_box
+breakable home spray1 42.2 23.15 0.9 42.82 23.55 1.22 spray_end 1 spray_box y- spray_box
+breakable home spray2 43.1 23.15 0.9 43.72 23.55 1.22 spray_end 1 spray_box y- spray_box
+breakable home spray3 44 23.15 0.9 44.62 23.55 1.22 spray_end 1 spray_box y- spray_box
+breakable home spray4 44.9 23.15 0.9 45.52 23.55 1.22 spray_end 1 spray_box y- spray_box
+box home 43.4 15 0 44.3 15.8 0.75 red_boards
+item home crowbar crowbar 43.85 15.25 0.75 65 item_crowbar
+breakable home drum0 40.71 22.01 0.012 41.29 22.59 0.892 none 2 drum_paint blast 4
+prop home oil_drum 41 22.3 0.012 178.9 drum0
+breakable home drum1 41.31 21.61 0.012 41.89 22.19 0.892 none 2 drum_paint
+prop home oil_drum 41.6 21.9 0.012 179.9 drum1
+breakable home drum2 55.61 8.91 0.012 56.19 9.49 0.892 none 2 drum_paint
+prop home oil_drum 55.9 9.2 0.012 35.9 drum2
+breakable home drum3 54.91 8.71 0.012 55.49 9.29 0.892 none 2 drum_paint blast 4
+prop home oil_drum 55.2 9 0.012 359.4 drum3
+breakable home drum4 55.51 9.71 0.012 56.09 10.29 0.892 none 2 drum_paint
+prop home oil_drum 55.8 10 0.012 74.6 drum4
+brush home 0.924 0 0.383 39.305 tyre  0.383 0 0.924 16.774 tyre  -0.383 0 0.924 -15.371 tyre  -0.924 0 0.383 -38.301 tyre  -0.924 0 -0.383 -38.585 tyre  -0.383 0 -0.924 -16.055 tyre  0.383 0 -0.924 16.091 tyre  0.924 0 -0.383 39.021 tyre  0 1 0 9.31 tyre  0 -1 0 -9.09 tyre
+box home 41.2 14.6 0.012 41.9 15.3 0.24 tyre
+box home 41.2 15.6 0.012 41.9 16.3 0.24 tyre
+box home 41.2 16.6 0.012 41.9 17.3 0.24 tyre
+health home 40.3 13 1.45 1 0 0
+box home 42.75 10.44 4.25 44.25 10.76 4.38 shelf
+box home 43.48 10.58 4.38 43.52 10.62 5 shelf
+strip home 42.85 10.6 4.245 44.15 10.6 4.245  0 0 -1  .2  0.484 0.589 0.608  8
+box home 51.25 10.64 4.25 52.75 10.96 4.38 shelf
+box home 51.98 10.78 4.38 52.02 10.82 5 shelf
+strip home 51.35 10.8 4.245 52.65 10.8 4.245  0 0 -1  .2  0.265 0.323 0.333  8
+box home 45.65 15.74 4.25 47.15 16.06 4.38 shelf
+box home 46.38 15.88 4.38 46.42 15.92 5 shelf
+strip home 45.75 15.9 4.245 47.05 15.9 4.245  0 0 -1  .2  0.39 0.475 0.49  8
+box home 52.85 15.74 4.25 54.35 16.06 4.38 shelf
+box home 53.58 15.88 4.38 53.62 15.92 5 shelf
+strip home 52.95 15.9 4.245 54.25 15.9 4.245  0 0 -1  .2  0.484 0.589 0.608  8
+box home 49.25 22.44 4.25 50.75 22.76 4.38 shelf
+box home 49.98 22.58 4.38 50.02 22.62 5 shelf
+strip home 49.35 22.6 4.245 50.65 22.6 4.245  0 0 -1  .2  0.265 0.323 0.333  8
+light home 39.6 11.1 2.7 0.9 0.65 0.3 7
+box home 39.85 11 2.75 40 11.2 2.92 white_trim
 
-# --- what has come down in the yard: a ship overhead, its light, and two guards
-brush home 0.924 0.383 0 45.243 hull  0.383 0.924 0 37.125 hull  -0.383 0.924 0 9.954 hull  -0.924 0.383 0 -20.353 hull  -0.924 -0.383 0 -36.043 hull  -0.383 -0.924 0 -27.925 hull  0.383 -0.924 0 -0.754 hull  0.924 -0.383 0 29.553 hull  0 0 1 9.3 hull  0 0 -1 -8.6 hull
-brush home 0.924 0.383 0 44.043 hull  0.383 0.924 0 35.925 hull  -0.383 0.924 0 8.754 hull  -0.924 0.383 0 -21.553 hull  -0.924 -0.383 0 -37.243 hull  -0.383 -0.924 0 -29.125 hull  0.383 -0.924 0 -1.954 hull  0.924 -0.383 0 28.353 hull  0 0 1 10.2 hull  0 0 -1 -9.3 hull
-brush home 0.924 0.383 0 43.043 hull  0.383 0.924 0 34.925 hull  -0.383 0.924 0 7.754 hull  -0.924 0.383 0 -22.553 hull  -0.924 -0.383 0 -38.243 hull  -0.383 -0.924 0 -30.125 hull  0.383 -0.924 0 -2.954 hull  0.924 -0.383 0 27.353 hull  0 0 1 8.6 hull  0 0 -1 -8.3 trim
-light home 37.5 20.5 8 0.35 0.75 1.1 12
-light home 35.5 22.5 8 0.35 0.75 1.1 12
-light home 33.5 20.5 8 0.35 0.75 1.1 12
-light home 35.5 18.5 8 0.35 0.75 1.1 12
-light home 35.5 20.5 2.4 0.5 1 1.4 7
-box home 37.11 20.41 0 37.29 20.59 0.07 trim
-box home 36.612 21.612 0 36.792 21.792 0.07 trim
-box home 35.41 22.11 0 35.59 22.29 0.07 trim
-box home 34.208 21.612 0 34.388 21.792 0.07 trim
-box home 33.71 20.41 0 33.89 20.59 0.07 trim
-box home 34.208 19.208 0 34.388 19.388 0.07 trim
-box home 35.41 18.71 0 35.59 18.89 0.07 trim
-box home 36.612 19.208 0 36.792 19.388 0.07 trim
-guard home 33 17 0 200
-guard home 33.2 24 0 170
-exit home 34.4 19.4 0 36.6 21.6 3 demo4_97
+# --- a shed that burns
+box home 34 31 0 34.22 31.22 2.6 soot
+box home 34 34 0 34.22 34.22 2.1 soot
+box home 37.6 31 0 37.82 31.22 2.6 soot
+box home 37.6 34 0 37.82 34.22 2.1 soot
+box home 34 31 2.35 37.8 31.18 2.6 soot
+box home 34 34.04 0 36.2 34.2 1.2 soot
+fire home 35 32 0 2.6
+fire home 36.9 33.2 0 2.2
+fire home 34.6 33.7 0 1.7
+fire home 10.3 10.2 0 1.5
+fire home 30.4 27.6 0 1.2
+
+# --- red cliffs all around, open where the road leaves
+brush home 1 0 0 4.558 cliff  -1 0 0 -0.001 cliff  0 0.964 0.266 2.684 cliff  0 -1 0 -0 cliff  0 0 1 8.583 cliff  0 0 -1 0 cliff
+brush home 1 0 0 9.281 cliff  -1 0 0 -4.557 cliff  0 0.96 0.279 2.71 cliff  0 -1 0 -0 cliff  0 0 1 4.516 cliff  0 0 -1 0 cliff
+brush home 1 0 0 14.37 cliff  -1 0 0 -9.28 cliff  0 0.975 0.222 3.032 cliff  0 -1 0 -0 cliff  0 0 1 4.018 cliff  0 0 -1 0 cliff
+brush home 1 0 0 17.842 cliff  -1 0 0 -14.37 cliff  0 0.989 0.151 3.098 cliff  0 -1 0 -0 cliff  0 0 1 7.314 cliff  0 0 -1 0 cliff
+brush home 1 0 0 23.989 cliff  -1 0 0 -17.843 cliff  0 0.952 0.307 3.189 cliff  0 -1 0 0.001 cliff  0 0 1 7.097 cliff  0 0 -1 0 cliff
+brush home 1 0 0 27.661 cliff  -1 0 0 -23.989 cliff  0 0.988 0.156 1.997 cliff  0 -1 0 -0.001 cliff  0 0 1 6.406 cliff  0 0 -1 0 cliff
+brush home 1 0 0 31.433 cliff  -1 0 0 -27.662 cliff  0 0.964 0.266 2.254 cliff  0 -1 0 0.001 cliff  0 0 1 3.665 cliff  0 0 -1 0 cliff
+brush home 1 0 0 35.954 cliff  -1 0 0 -31.432 cliff  0 0.95 0.313 3.02 cliff  0 -1 0 -0.001 cliff  0 0 1 6.355 cliff  0 0 -1 0 cliff
+brush home 1 0 0 40.653 cliff  -1 0 0 -35.953 cliff  0 0.976 0.216 2.859 cliff  0 -1 0 -0.001 cliff  0 0 1 6.015 cliff  0 0 -1 0 cliff
+brush home 1 0 0 46.846 cliff  -1 0 0 -40.653 cliff  0 0.944 0.331 3.203 cliff  0 -1 0 -0 cliff  0 0 1 8.121 cliff  0 0 -1 0 cliff
+brush home 1 0 0 50.992 cliff  -1 0 0 -46.846 cliff  0 0.987 0.159 2.293 cliff  0 -1 0 -0 cliff  0 0 1 5.09 cliff  0 0 -1 0 cliff
+brush home 1 0 0 56.49 cliff  -1 0 0 -50.992 cliff  0 0.97 0.245 2.482 cliff  0 -1 0 0.001 cliff  0 0 1 8.156 cliff  0 0 -1 0 cliff
+brush home 1 0 0 63.999 cliff  -1 0 0 -56.49 cliff  0 0.98 0.197 3.124 cliff  0 -1 0 -0 cliff  0 0 1 3.503 cliff  0 0 -1 0 cliff
+brush home 1 0 0 5.931 cliff  -1 0 0 0.001 cliff  0 1 0 38 cliff  0 -0.969 0.246 -34.254 cliff  0 0 1 8.892 cliff  0 0 -1 0 cliff
+brush home 1 0 0 9.35 cliff  -1 0 0 -5.931 cliff  0 1 0 37.999 cliff  0 -0.977 0.213 -34.31 cliff  0 0 1 7.782 cliff  0 0 -1 0 cliff
+brush home 1 0 0 12.812 cliff  -1 0 0 -9.351 cliff  0 1 0 38 cliff  0 -0.973 0.232 -34.567 cliff  0 0 1 8.802 cliff  0 0 -1 0 cliff
+brush home 1 0 0 16.365 cliff  -1 0 0 -12.811 cliff  0 1 0 38.001 cliff  0 -0.988 0.156 -35.221 cliff  0 0 1 4.056 cliff  0 0 -1 0 cliff
+brush home 1 0 0 21.956 cliff  -1 0 0 -16.366 cliff  0 1 0 38.001 cliff  0 -0.965 0.261 -34.508 cliff  0 0 1 6.576 cliff  0 0 -1 0 cliff
+brush home 1 0 0 25.728 cliff  -1 0 0 -21.956 cliff  0 1 0 38.001 cliff  0 -0.949 0.314 -33.207 cliff  0 0 1 4.22 cliff  0 0 -1 0 cliff
+brush home 1 0 0 29.278 cliff  -1 0 0 -25.728 cliff  0 1 0 37.999 cliff  0 -0.977 0.213 -34.596 cliff  0 0 1 4.671 cliff  0 0 -1 0 cliff
+brush home 1 0 0 35.391 cliff  -1 0 0 -29.277 cliff  0 1 0 38.001 cliff  0 -0.926 0.377 -32.3 cliff  0 0 1 5.173 cliff  0 0 -1 0 cliff
+brush home 1 0 0 39.223 cliff  -1 0 0 -35.391 cliff  0 1 0 38 cliff  0 -0.967 0.256 -34.269 cliff  0 0 1 8.199 cliff  0 0 -1 0 cliff
+brush home 1 0 0 42.724 cliff  -1 0 0 -39.222 cliff  0 1 0 37.999 cliff  0 -0.978 0.21 -33.841 cliff  0 0 1 4.673 cliff  0 0 -1 0 cliff
+brush home 1 0 0 48.242 cliff  -1 0 0 -42.724 cliff  0 1 0 38.001 cliff  0 -0.987 0.159 -35.085 cliff  0 0 1 5.13 cliff  0 0 -1 0 cliff
+brush home 1 0 0 51.712 cliff  -1 0 0 -48.242 cliff  0 1 0 38 cliff  0 -0.953 0.303 -33.533 cliff  0 0 1 4.837 cliff  0 0 -1 0 cliff
+brush home 1 0 0 56.028 cliff  -1 0 0 -51.712 cliff  0 1 0 38 cliff  0 -0.969 0.247 -34.268 cliff  0 0 1 8.775 cliff  0 0 -1 0 cliff
+brush home 1 0 0 60.951 cliff  -1 0 0 -56.027 cliff  0 1 0 37.999 cliff  0 -0.983 0.182 -34.208 cliff  0 0 1 4.506 cliff  0 0 -1 0 cliff
+brush home 1 0 0 64.001 cliff  -1 0 0 -60.952 cliff  0 1 0 38.001 cliff  0 -0.982 0.191 -34.211 cliff  0 0 1 4.872 cliff  0 0 -1 0 cliff
+brush home 0.919 0 0.394 3.048 cliff  -1 0 0 0.001 cliff  0 1 0 5.418 cliff  0 -1 0 -0 cliff  0 0 1 4.581 cliff  0 0 -1 0 cliff
+brush home 0.986 0 0.168 2.804 cliff  -1 0 0 0.001 cliff  0 1 0 11.265 cliff  0 -1 0 -5.418 cliff  0 0 1 5.818 cliff  0 0 -1 0 cliff
+brush home 0.944 0 0.33 3.16 cliff  -1 0 0 -0 cliff  0 1 0 14.581 cliff  0 -1 0 -11.265 cliff  0 0 1 4.811 cliff  0 0 -1 0 cliff
+brush home 0.976 0 0.22 3.076 cliff  -1 0 0 -0.001 cliff  0 1 0 18.552 cliff  0 -1 0 -14.581 cliff  0 0 1 6.781 cliff  0 0 -1 0 cliff
+brush home 0.979 0 0.202 2.946 cliff  -1 0 0 -0 cliff  0 1 0 22.278 cliff  0 -1 0 -18.552 cliff  0 0 1 3.878 cliff  0 0 -1 0 cliff
+brush home 0.976 0 0.216 3.118 cliff  -1 0 0 -0.001 cliff  0 1 0 27.156 cliff  0 -1 0 -22.278 cliff  0 0 1 6.879 cliff  0 0 -1 0 cliff
+brush home 0.977 0 0.213 2.233 cliff  -1 0 0 -0 cliff  0 1 0 33.108 cliff  0 -1 0 -27.156 cliff  0 0 1 3.591 cliff  0 0 -1 0 cliff
+brush home 0.971 0 0.24 2.023 cliff  -1 0 0 0.001 cliff  0 1 0 38 cliff  0 -1 0 -33.108 cliff  0 0 1 4.469 cliff  0 0 -1 0 cliff
+brush home 1 0 0 64 cliff  -0.947 0 0.32 -58.561 cliff  0 1 0 4.917 cliff  0 -1 0 0.001 cliff  0 0 1 5.492 cliff  0 0 -1 0 cliff
+brush home 1 0 0 64 cliff  -0.954 0 0.298 -58.301 cliff  0 1 0 11.057 cliff  0 -1 0 -4.917 cliff  0 0 1 7.302 cliff  0 0 -1 0 cliff
+brush home 1 0 0 63.999 cliff  -0.923 0 0.384 -57.209 cliff  0 1 0 14.68 cliff  0 -1 0 -11.059 cliff  0 0 1 3.598 cliff  0 0 -1 0 cliff
+brush home 1 0 0 64.001 cliff  -0.955 0 0.297 -58.471 cliff  0 1 0 28.055 cliff  0 -1 0 -24.629 cliff  0 0 1 7.554 cliff  0 0 -1 0 cliff
+brush home 1 0 0 63.999 cliff  -0.952 0 0.307 -58.066 cliff  0 1 0 33.465 cliff  0 -1 0 -28.055 cliff  0 0 1 7.863 cliff  0 0 -1 0 cliff
+brush home 1 0 0 63.999 cliff  -0.958 0 0.285 -58.507 cliff  0 1 0 38 cliff  0 -1 0 -33.466 cliff  0 0 1 8.455 cliff  0 0 -1 0 cliff
+box home 57 16.4 0 64 22 0.015 asphalt
+
+# --- a ship of the Keepers over the north of the yard
+brush home 0.924 0.383 0 39.019 hull  0.383 0.924 0 43.349 hull  -0.383 0.924 0 24.98 hull  -0.924 0.383 0 -5.327 hull  -0.924 -0.383 0 -29.819 hull  -0.383 -0.924 0 -34.149 hull  0.383 -0.924 0 -15.78 hull  0.924 -0.383 0 14.527 hull  0 0 1 9.3 hull  0 0 -1 -8.6 hull
+brush home 0.924 0.383 0 37.819 hull  0.383 0.924 0 42.149 hull  -0.383 0.924 0 23.78 hull  -0.924 0.383 0 -6.527 hull  -0.924 -0.383 0 -31.019 hull  -0.383 -0.924 0 -35.349 hull  0.383 -0.924 0 -16.98 hull  0.924 -0.383 0 13.327 hull  0 0 1 10.2 hull  0 0 -1 -9.3 hull
+brush home 0.924 0.383 0 36.819 hull  0.383 0.924 0 41.149 hull  -0.383 0.924 0 22.78 hull  -0.924 0.383 0 -7.527 hull  -0.924 -0.383 0 -32.019 hull  -0.383 -0.924 0 -36.349 hull  0.383 -0.924 0 -17.98 hull  0.924 -0.383 0 12.327 hull  0 0 1 8.6 hull  0 0 -1 -8.3 trim
+light home 24 32 7.6 0.5 1 1.45 13
+light home 24 32 2.4 0.35 0.7 1 7
+
+# --- what happens
+group first waits
+group second waits
+group last waits
+beast home 31 9.5 0 180 first
+beast home 33.5 13 0 180 first
+beast home 42 9.6 0 90 second
+beast home 53.5 14.6 0 180 second
+beast home 38.5 14 0 0 last
+item home revolver revolver 17 24.38 0.75 200 item_revolver
+item home medallion thing 15.45 15.75 0.62 60 item_medallion
+trigger porch home 16.9 9.4 0 19.3 12 2.5
+trigger at_garage home 36.5 9.5 0 40 12.5 2.5
+on start after 3 boom
+on boom blast home 29.5 24.5 0.6 4
+on boom after 1 heard
+on heard text What was that? It came from outside.
+on heard after 7 arm
+on arm text The revolver is in the bedroom.
+on revolver say spotted
+on porch bring first
+on porch text The shed is on fire, and something is moving out there.
+on dead first text The garage. If the bus still runs, that is the way out.
+on at_garage text The keys are where they always are: down in the oil pit.
+on bus_keys bring second
+on dead second text Now the bus, before more of them come.
+on dead second bring last
+on bus say kill
+on bus text Hold on.
+on bus after 1.2 drive
+on drive after 2.2 gone
+on gone leave gas_station
+on drive break garage_wall00 3.5 -0.8 0.6
+on drive break garage_wall01 3.5 -0.8 0.6
+on drive break garage_wall02 3.5 -0.8 0.6
+on drive break garage_wall10 3.5 0 0.6
+on drive break garage_wall11 3.5 0 0.6
+on drive break garage_wall12 3.5 0 0.6
+on drive break garage_wall20 3.5 0.8 0.6
+on drive break garage_wall21 3.5 0.8 0.6
+on drive break garage_wall22 3.5 0.8 0.6
 spawn home 16.9 18.2 1.9 -140

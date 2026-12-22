@@ -46,7 +46,7 @@ Layer stockLayer(const std::string& m) {
   static const std::pair<const char*, Layer> names[] = {
       {"panel", kPanel}, {"floor", kFloor}, {"ceiling", kCeiling}, {"organic", kOrganic}, {"crate", kCrate}, {"trim", kTrim}, {"plaster", kPlaster},
       {"planks", kPlanks}, {"tiles", kTiles}, {"dirt", kDirt}, {"rug", kRug}, {"rock", kRock}, {"stone", kStone}, {"wood", kWood}, {"leather", kLeather},
-      {"metal", kMetal}, {"cloth", kCloth}};
+      {"metal", kMetal}, {"cloth", kCloth}, {"checker", kChecker}, {"corrugated", kCorrugated}, {"hazard", kHazard}};
   for (const auto& [name, layer] : names)
     if (m == name) return layer;
   return kPanel;
@@ -759,12 +759,12 @@ void appendGlow(std::vector<Vertex>& out, V3 center, float radius, V3 color, V3 
 
 void appendFlames(std::vector<Vertex>& out, V3 foot, V3 up, float size, V3 eye, float t) {
   M4 stand = standingFrame(up);
-  for (int i = 0; i < 11; ++i) {
+  for (int i = 0; i < 24; ++i) {
     float offset = hash(i, int(foot.x * 7 + foot.y * 13), 95), life = t * (.75f + .3f * hash(i, 1, 96)) + offset, a = life - std::floor(life);
-    float around = hash(i, int(std::floor(life)), 97) * 6.283f, off = hash(i, int(std::floor(life)), 98) * size * .3f * (1 - .6f * a);
-    V3 at = foot + direction(stand, {std::cos(around) * off, std::sin(around) * off, 0}) + up * (size * (.08f + 1.15f * a));
+    float around = hash(i, int(std::floor(life)), 97) * 6.283f, off = std::sqrt(hash(i, int(std::floor(life)), 98)) * size * .42f * (1 - .7f * a);
+    V3 at = foot + direction(stand, {std::cos(around) * off, std::sin(around) * off, 0}) + up * (size * (.06f + 1.35f * a));
     float heat = 1 - a;
-    appendGlow(out, at, size * (.36f * std::sqrt(heat) + .05f), V3{1.6f, .38f + .8f * heat * heat, .05f + .4f * heat * heat * heat} * (std::min(a * 8, 1.0f) * heat * .9f), eye, around + a);
+    appendGlow(out, at, size * (.34f * std::sqrt(heat) + .06f), V3{1.6f, .38f + .8f * heat * heat, .05f + .4f * heat * heat * heat} * (std::min(a * 8, 1.0f) * heat * .9f), eye, around + a);
   }
 }
 
@@ -943,6 +943,12 @@ std::vector<uint8_t> paintLarge(int layer) {
           c = c * (.8f + .3f * rough + grain * .3f) * ((x % 4) < 2 ? 1.05f : .92f);
           break;
         }
+        case kHazard: {
+          bool dark = (x + y) % 64 < 32;
+          float worn = noise(fx, fy, 16, 99) * .4f + noise(fx, fy, 32, 100) * .3f;
+          c = (dark ? V3{.09f, .09f, .08f} : V3{.80f, .66f, .12f}) * (.62f + worn + grain * .2f);
+          break;
+        }
         case kFont: {  // 16 letters across, each in a field of 16 by 24, dots of 2 by 2
           int letter = y / 24 * 16 + x / 16, column = (x % 16 - 2) / 2, row = (y % 24 - 4) / 2;
           if (letter < 96 && x % 16 >= 2 && column < 5 && y % 24 >= 4 && row < 7) {
@@ -960,7 +966,7 @@ std::vector<uint8_t> paintLarge(int layer) {
 }
 
 std::vector<uint8_t> buildTexture(int layer) {
-  if (layer == kFire || layer == kShock || layer == kRug || layer == kFont) return paintLarge(layer);
+  if (layer == kFire || layer == kShock || layer == kRug || layer == kFont || layer == kHazard) return paintLarge(layer);
   std::vector<uint8_t> px(size_t(kDrawn * kDrawn * 4));
   for (int y = 0; y < kDrawn; ++y)
     for (int x = 0; x < kDrawn; ++x) {
@@ -1024,6 +1030,13 @@ std::vector<uint8_t> buildTexture(int layer) {
           v = .5f + hash((x + (row % 2) * 16) / 32 % 2, row, 89) * .1f + (noise(fx, fy, 16, 90) - .5f) * .26f + grain + (y % 16 == 0 || sx == 0 ? -.28f : y % 16 == 1 || sx == 1 ? .12f : 0);
           break;
         }
+        case kChecker: {  // white and dark squares made of small tiles, dirty
+          bool pale = (x / 32 + y / 32) % 2;
+          float dirt = (noise(fx, fy, 4, 101) - .5f) * .25f + (noise(fx, fy, 16, 102) - .5f) * .3f;
+          v = (pale ? .74f : .13f) + dirt * (pale ? 1 : .4f) + grain * .5f - (x % 8 == 0 || y % 8 == 0 ? (pale ? .16f : .05f) : 0);
+          break;
+        }
+        case kCorrugated: v = .44f + .26f * std::sin(fx * 6.283185307f / 8) + (noise(fx, fy * .25f, 16, 103) - .5f) * .22f + grain * .6f; break;
         case kWood: v = .46f + (noise(fx * .25f, fy * 2, 16, 91) - .5f) * .34f + (noise(fx * .5f, fy, 4, 92) - .5f) * .14f + grain * .6f; break;
         case kTrim: v = .8f + ((x + y) % 16 < 8 ? .15f : 0); break;
         case kSkin: v = .45f + noise(fx, fy, 8, 51) * .35f + (noise(fx, fy, 16, 52) > .62f ? -.18f : 0) + grain; break;

@@ -86,7 +86,7 @@ void appendPortalMask(std::vector<Vertex>& out, const PortalFrame& frame, float 
 
 constexpr int kTextureSize = 256;
 enum Layer { kPanel, kFloor, kCeiling, kOrganic, kCrate, kTrim, kSkin, kGlow, kArmor, kCloth, kLeather, kMetal, kFlesh,
-             kPlaster, kPlanks, kTiles, kDirt, kRug, kRock, kStone, kWood, kFire, kShock, kFont, kLayerCount };
+             kPlaster, kPlanks, kTiles, kDirt, kRug, kRock, kStone, kWood, kChecker, kCorrugated, kHazard, kFire, kShock, kFont, kLayerCount };
 std::vector<uint8_t> buildTexture(int layer);  // RGBA8, kTextureSize squared
 // A 64x64 picture made four times as large: smooth, crisp again, with relief and grain.
 std::vector<uint8_t> enlarge(const std::vector<uint8_t>& rgba, float relief, int seed);

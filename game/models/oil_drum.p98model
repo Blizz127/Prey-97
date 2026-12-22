@@ -1,0 +1,15 @@
+# A steel drum with two ribs.
+tiles 1.6
+point light 0 0 1.05
+part root drum_paint 1 1 1 sides 16 wrap 3 1
+ring 0 0 0 .285 .285
+ring 0 0 .29 .285 .285
+ring 0 0 .30 .295 .295
+ring 0 0 .32 .285 .285
+ring 0 0 .57 .285 .285
+ring 0 0 .59 .295 .295
+ring 0 0 .60 .285 .285
+ring 0 0 .87 .285 .285
+part root metal .22 .22 .24 sides 16
+ring 0 0 .845 .27 .27
+ring 0 0 .875 .28 .28

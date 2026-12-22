@@ -145,6 +145,13 @@ struct HealthStation {
   int sector{};
   V3 position, out;
 };
+// Somebody who was too late.
+struct Corpse {
+  int sector{};
+  V3 feet;
+  float yaw{};
+  std::string model;
+};
 struct Fire {
   int sector{};
   V3 foot;
@@ -227,6 +234,7 @@ struct Map {
   std::vector<Switch> switches;
   std::vector<HealthStation> stations;
   std::vector<Fire> fires;
+  std::vector<Corpse> corpses;
   std::vector<Script> scripts;
   bool unarmed{};  // the player starts with nothing but a wrench
   std::shared_ptr<const Prototype95> prototype;  // the 1995 map, if this one contains it

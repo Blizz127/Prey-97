@@ -1,0 +1,13 @@
+# A tyre lying flat.
+tiles 3
+point light 0 0 .6
+part root leather .17 .17 .18 sides 18
+ring 0 0 0 .20 .20
+ring 0 0 .02 .33 .33
+ring 0 0 .07 .36 .36
+ring 0 0 .17 .36 .36
+ring 0 0 .22 .33 .33
+ring 0 0 .235 .21 .21
+part root leather .07 .07 .08 sides 18
+ring 0 0 .15 .21 .21
+ring 0 0 .16 .21 .21
