@@ -167,13 +167,14 @@ void World::moveMine(Mine& m, float dt) {
   }
 }
 
-// Finds standing room for the opening, backing away towards the thrower.
+// Finds the nearest standing room for the opening, towards or away from the thrower.
 bool World::settle(Mine& m, V3 floor) const {
   V3 up = map.sectors[m.sector].up, side = cross(up, m.facing);
   Player probe;
   probe.sector = m.sector;
   probe.frame = standingFrame(up);
-  for (float back = 0; back < 2.5f; back += 0.1f) {
+  for (int i = 0; i < 60; ++i) {
+    float back = float((i + 1) / 2) * (i % 2 ? 0.1f : -0.1f);
     V3 foot = floor - m.facing * back;
     RayHit ground = trace(m.sector, foot + up * 0.2f, -up, 0.4f);
     if (length(ground.normal) < 0.5f || ground.portalsCrossed || dot(ground.normal, up) < kWalkable) continue;

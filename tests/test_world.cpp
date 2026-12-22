@@ -485,6 +485,11 @@ static void testMines() {
   toss(tight, 0, -0.4f);
   CHECK(tight.mines.empty() && saw(tight, "mine fizzled"));
 
+  // Landing right beside another rip, it moves on until there is room.
+  World lab(loadMap(maps + "/rip_lab.p98map"));
+  toss(lab, 0, 0);
+  CHECK(lab.mines.size() == 1 && lab.mines[0].armed && !saw(lab, "mine fizzled"));
+
   // A mine flies through portals and lands in the next room.
   World e(loadMap(maps + "/e3_97.p98map"));
   place(e, "room_a", {8, 4, 0}, 0);
