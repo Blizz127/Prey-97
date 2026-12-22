@@ -41,6 +41,8 @@ struct Hit {
 // size zero. Contact within kContact of a face counts as touching, not inside.
 constexpr float kContact = 1e-3f;
 Hit sweep(const Solid& solid, const Box& shape, V3 from, V3 motion);
+// The same against a plain box.
+Hit sweep(const Box& box, const Box& shape, V3 from, V3 motion);
 // True if the box is inside the solid by more than `tolerance`.
 bool penetrates(const Solid& solid, const Box& shape, V3 at, float tolerance);
 

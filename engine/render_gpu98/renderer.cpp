@@ -346,6 +346,10 @@ void Renderer::drawView(const World& world, const View& view) {
     if (world.mines[i].sector == view.sector) draw(kOpaque, view, movingVertices_, mines_[i]);
   for (size_t i = 0; i < world.rips.size(); ++i)
     if (world.rips[i].sector == view.sector) draw(kOpaque, view, movingVertices_, rims_[i]);
+  for (size_t i = 0; i < world.guards.size(); ++i)
+    if (world.guards[i].sector == view.sector) draw(kOpaque, view, movingVertices_, guards_[i]);
+  for (const Body& b : sparks_)
+    if (b.sector == view.sector) draw(kOpaque, view, movingVertices_, b.range);
   // Nobody sees their own body straight on, nor from inside a copy of it.
   for (const Body& b : bodies_)
     if (view.level > 0 && b.sector == view.sector && length(b.eye - view.eye) > 0.3f) draw(kOpaque, view, movingVertices_, b.range);
@@ -425,6 +429,8 @@ void Renderer::buildMovingParts(const World& world) {
   mines_.clear();
   ripMasks_.clear();
   bodies_.clear();
+  guards_.clear();
+  sparks_.clear();
   auto record = [&](auto&& emit) {
     Range r{uint32_t(moving_.size()), 0};
     emit();
@@ -440,6 +446,30 @@ void Renderer::buildMovingParts(const World& world) {
                          record([&] { appendPortalMask(moving_, p.frame, p.half); })});
   }
 
+  for (const Guard& g : world.guards) {
+    Figure f;
+    f.sector = g.sector;
+    f.place = world.guardPlace(g);
+    f.walked = g.walked;
+    f.stride = std::min(length(g.velocity) / 1.5f, 1.0f);
+    f.guard = true;
+    f.fallen = g.state == Guard::kDead ? 1 : g.state == Guard::kDying ? std::min((world.time - g.since) / 0.8f, 1.0f) : 0;
+    f.flash = std::max(0.0f, 1 - (world.time - g.hurtAt) * 5);
+    f.charge = g.charge;
+    guards_.push_back(record([&] { appendFigure(moving_, light, f); }));
+  }
+  auto spark = [&](int sector, V3 at, float radius, V3 color) {
+    sparks_.push_back({sector, at, record([&] { appendSpark(moving_, at, radius, color); })});
+  };
+  for (const Bolt& b : world.bolts) {
+    V3 along = normalize(b.velocity);
+    for (int i = 0; i < 4; ++i) spark(b.sector, b.position - along * (0.08f * float(i)), 0.09f - 0.018f * float(i), {.4f, 1, .5f});
+  }
+  for (const Impact& h : world.impacts) {
+    float age = (world.time - h.at) / 0.25f;
+    spark(h.sector, h.position + h.normal * (0.03f + 0.1f * age), 0.09f * (1 - age), h.flesh ? V3{1, .15f, .1f} : V3{1, .8f, .4f});
+  }
+
   const Player& p = world.player;
   M4 place;
   V3 axes[3] = {p.heading(), -p.right(), p.up()}, feet = p.viewEye() - p.up() * kEyeHeight;
@@ -449,7 +479,14 @@ void Renderer::buildMovingParts(const World& world) {
   }
   float stride = std::min(length(p.velocity) / 1.5f, 1.0f);
   auto body = [&](int sector, const M4& at) {
-    Range r = record([&] { appendPlayer(moving_, light, sector, at, p.walked, stride); });
+    Figure f;
+    f.sector = sector;
+    f.place = at;
+    f.walked = p.walked;
+    f.stride = stride;
+    f.fallen = world.playerDead() ? std::min((world.time - world.diedTime) / 0.8f, 1.0f) : 0;
+    f.flash = std::max(0.0f, 1 - (world.time - world.hurtTime) * 5);
+    Range r = record([&] { appendFigure(moving_, light, f); });
     bodies_.push_back({sector, point(at, {0, 0, kEyeHeight}), r});
   };
   body(p.sector, place);
@@ -517,9 +554,20 @@ void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const 
   SDL_BindGPUGraphicsPipeline(pass_, post);
   SDL_GPUTextureSamplerBinding scene{color_, sceneSampler_};
   SDL_BindGPUFragmentSamplers(pass_, 0, &scene, 1);
-  float params[4] = {float(w), float(h), options.dither16 ? 1.0f : 0.0f, !options.crosshair                            ? 0.0f
-                     : world.time - world.selfHitTime < 0.4f ? 2.0f
-                                                             : 1.0f};
+  const Player& p = world.player;
+  float health = std::clamp(p.health / kPlayerHealth, 0.0f, 1.0f);
+  // The document ties the heartbeat's speed to health. Without sound, the meter beats.
+  float rate = 1.1f + 1.6f * (1 - health), beat = std::fmod(world.time * rate, 1.0f);
+  float crosshair = !options.crosshair || world.playerDead() ? 0.0f
+                    : world.time - world.hitTime > 0.25f     ? 1.0f
+                    : world.lastHitHead                      ? 3.0f
+                                                             : 2.0f;
+  float params[12] = {float(w), float(h), options.dither16 ? 1.0f : 0.0f, crosshair,
+                      options.crosshair ? health : -1.0f, float(p.rounds),
+                      options.crosshair ? std::clamp(1 - (world.time - world.hurtTime) * 2.5f, 0.0f, 1.0f) : 0.0f,
+                      options.crosshair && world.playerDead() ? std::clamp(world.time - world.diedTime, 0.0f, 1.0f) : 0.0f,
+                      std::exp(-beat * 5) * (health > 0 ? 1.0f : 0.0f),
+                      world.reloading() ? std::clamp(1 - (p.readyAt - world.time) / kReloadTime, 0.0f, 1.0f) : 0.0f, 0, 0};
   SDL_PushGPUFragmentUniformData(cmd, 0, params, sizeof params);
   SDL_DrawGPUPrimitives(pass_, 3, 1, 0, 0);
   SDL_EndGPURenderPass(pass_);

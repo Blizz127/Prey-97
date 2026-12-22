@@ -16,9 +16,10 @@ Needs CMake 3.24, Ninja, a C++20 compiler and SDL3 3.2 or newer. Add `-DPREY_FET
     ./build/linux-clang/prey_gpu98 --scene=gravity_lab  # rooms with different gravity
     ./build/linux-clang/prey_gpu98 --scene=service_deck # built from a TrenchBroom map
     ./build/linux-clang/prey_gpu98 --scene=rip_lab      # drifting and spinning portals
+    ./build/linux-clang/prey_gpu98 --scene=combat_lab   # three guards who shoot back
     ./build/linux-clang/prey_gpu98 --help
 
-WASD runs, Shift sprints (you cannot fire), Alt walks, the mouse looks, Space jumps, left mouse fires, right mouse throws portal mines (two make a pair), F1 toggles dithering, Esc quits.
+WASD runs, Shift sprints (you cannot fire), Alt walks, the mouse looks, Space jumps, left mouse fires (and restarts after a death), right mouse throws portal mines (two make a pair), F1 toggles dithering, Esc quits.
 
 ## Test
 

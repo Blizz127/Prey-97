@@ -12,9 +12,9 @@ SCALE = 32.0
 FEET_BELOW_ORIGIN = 24 / SCALE  # player start box is 24 units deep, as in Quake
 EYE = 1.7
 MATERIALS = {'panel', 'floor', 'ceiling', 'organic', 'crate', 'trim'}
-THEMES = {'green', 'amber', 'blue', 'alien'}
+THEMES = {'green', 'amber', 'blue', 'alien', 'slate', 'rust'}
 WORLD = {'worldspawn', 'func_group', 'func_detail'}
-KNOWN = WORLD | {'prey_sector', 'prey_portal', 'prey_trigger', 'prey_breakable', 'prey_creature', 'prey_rip',
+KNOWN = WORLD | {'prey_sector', 'prey_portal', 'prey_trigger', 'prey_breakable', 'prey_creature', 'prey_rip', 'prey_guard',
                  'info_player_start', 'light'}
 
 
@@ -250,6 +250,10 @@ def convert(text):
         slide, period, spin = e.floats('slide', 3, '0 0 0'), e.floats('period', 1, '8'), e.floats('spin', 1, '0')
         if any(slide) or spin:
             out.append(f'rip_motion {name} {vec(x / SCALE for x in slide)} {num(period)} {num(spin)}')
+    for e in of('prey_guard'):
+        x, y, z = e.origin()
+        p = (x, y, z - FEET_BELOW_ORIGIN)
+        out.append(f'guard {sector_at(e, p)} {vec(p)} {num(e.floats("angle", 1, "0"))}')
     for i, e in enumerate(of('prey_creature')):
         x, y, z = e.origin()
         p = (x, y, z - FEET_BELOW_ORIGIN)

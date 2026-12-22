@@ -181,7 +181,7 @@ Map parseMap(std::istream& in, const std::string& source) {
       s.name = r.word("sector name");
       if (map.findSector(s.name) >= 0) r.fail("duplicate sector " + s.name);
       s.theme = r.word("theme");
-      if (s.theme != "green" && s.theme != "amber" && s.theme != "blue" && s.theme != "alien")
+      if (s.theme != "green" && s.theme != "amber" && s.theme != "blue" && s.theme != "alien" && s.theme != "slate" && s.theme != "rust")
         r.fail("unknown theme " + s.theme);
       s.box = r.box("sector");
       map.sectors.push_back(s);
@@ -280,6 +280,13 @@ Map parseMap(std::istream& in, const std::string& source) {
       p->period = r.number("rip period");
       p->spin = r.number("rip spin") * 0.01745329252f;
       if (length(p->slide) > 0 && p->period < 0.5f) r.fail("a sliding rip needs a period of at least 0.5 s");
+    } else if (kind == "guard") {
+      GuardSpawn g;
+      g.sector = sector();
+      g.feet = r.vec("guard feet");
+      g.yaw = r.number("guard yaw") * 0.01745329252f;
+      within(g.sector, g.feet, "guard");
+      map.guards.push_back(g);
     } else if (kind == "creature") {
       CreatureSpawn c;
       c.sector = sector();

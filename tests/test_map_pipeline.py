@@ -80,6 +80,10 @@ for name, s in slabs.items():
         engine = check(work / 'out.p98map')
         assert engine.returncode == 0 and '2 portals' in engine.stdout, (name, angle, engine.stderr)
 
+r, text = convert(base + entity('prey_guard', origin='64 160 24', angle=45))
+assert r.returncode == 0 and 'guard a 2 5 0 45\n' in text
+assert '1 guards' in check(work / 'out.p98map').stdout
+
 rip = entity('prey_rip', origin='64 160 24', targetname='r1', target='r2', angle=90, slide='32 0 0', period=6)
 r, text = convert(base + rip + entity('prey_rip', origin='800 160 24', targetname='r2', target='r1', spin=20))
 assert r.returncode == 0, r.stderr

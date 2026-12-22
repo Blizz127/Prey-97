@@ -20,6 +20,9 @@ Theme themeOf(const std::string& name) {
   if (name == "green") return {{.55f, 1, .7f}, {.6f, .9f, .75f}, {.05f, .10f, .08f}, {.2f, 1, .8f}, kPanel};
   if (name == "amber") return {{1, .75f, .45f}, {1, .7f, .5f}, {.11f, .06f, .04f}, {1, .5f, .1f}, kPanel};
   if (name == "alien") return {{.95f, .6f, .6f}, {.8f, .6f, .65f}, {.10f, .05f, .07f}, {1, .25f, .5f}, kOrganic};
+  // Muted, for places lit by a few lamps.
+  if (name == "slate") return {{.62f, .66f, .7f}, {.55f, .57f, .6f}, {.045f, .05f, .06f}, {.45f, .55f, .6f}, kPanel};
+  if (name == "rust") return {{.72f, .58f, .48f}, {.6f, .52f, .46f}, {.055f, .045f, .04f}, {.7f, .45f, .25f}, kPanel};
   return {{.65f, .8f, 1}, {.7f, .8f, 1}, {.06f, .08f, .13f}, {.3f, .6f, 1}, kPanel};  // blue
 }
 
@@ -263,17 +266,43 @@ void appendMine(std::vector<Vertex>& out, V3 p, V3 up, bool armed, float t) {
   }
 }
 
-// An original stand-in figure, not the 1997 character.
-void appendPlayer(std::vector<Vertex>& out, const Lighting& lighting, int sector, const M4& place, float walked, float stride) {
+void appendSpark(std::vector<Vertex>& out, V3 c, float radius, V3 color) {
+  const V3 tips[6] = {{1, 0, 0}, {0, 1, 0}, {-1, 0, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+  auto at = [&](int i) { return Vertex{c + tips[i] * radius, {0, 0, kTrim}, color * 0.6f, Lighting::kFullyLit}; };
+  for (int i = 0; i < 4; ++i) {
+    int j = (i + 1) % 4;
+    for (int k : {i, j, 4, j, i, 5}) out.push_back(at(k));
+  }
+}
+
+// Original stand-in figures, not the 1997 characters.
+void appendFigure(std::vector<Vertex>& out, const Lighting& lighting, const Figure& f) {
+  M4 place = f.place;
   V3 up = direction(place, {0, 0, 1});
-  V3 soft = lighting.ambient(sector) + lighting.bouncedBelow(sector, point(place, {0, 0, 1}), -up);
-  const V3 coat{.55f, .6f, .75f}, skin{.95f, .7f, .55f}, cloth{.35f, .33f, .4f};
-  auto limb = [&](std::vector<Bone> bones, V3 tint) { tube(out, lighting, sector, soft, place, bones, tint, kSkin); };
+  if (f.fallen > 0) {  // topples backwards around the heels
+    float a = f.fallen * f.fallen * 1.5f;
+    M4 tilt;
+    tilt.at(0, 0) = tilt.at(2, 2) = std::cos(a);
+    tilt.at(0, 2) = -std::sin(a);
+    tilt.at(2, 0) = std::sin(a);
+    tilt.at(2, 3) = 0.12f * f.fallen;
+    place = place * tilt;
+  }
+  V3 soft = lighting.ambient(f.sector) + lighting.bouncedBelow(f.sector, point(f.place, {0, 0, 1}), -up);
+  soft = soft + V3{.9f, .25f, .15f} * f.flash;
+  const V3 coat = f.guard ? V3{.62f, .3f, .22f} : V3{.55f, .6f, .75f}, skin = f.guard ? V3{.75f, .8f, .6f} : V3{.95f, .7f, .55f};
+  const V3 cloth = f.guard ? V3{.3f, .32f, .3f} : V3{.35f, .33f, .4f}, metal{.45f, .47f, .5f};
+  auto limb = [&](std::vector<Bone> bones, V3 tint, Layer layer = kSkin) { tube(out, lighting, f.sector, soft, place, bones, tint, layer); };
   limb({{{0, 0, .86f}, .03f}, {{0, 0, .9f}, .15f}, {{0, 0, 1.12f}, .15f}, {{0, 0, 1.36f}, .19f}, {{0, 0, 1.47f}, .1f}, {{0, 0, 1.5f}, .05f}}, coat);
   limb({{{0, 0, 1.48f}, .05f}, {{.01f, 0, 1.56f}, .07f}, {{.02f, 0, 1.65f}, .1f}, {{.01f, 0, 1.74f}, .085f}, {{0, 0, 1.79f}, .02f}}, skin);
-  float phase = walked * 4.2f;
+  if (f.guard) {
+    limb({{{0, 0, 1.64f}, .115f}, {{0, 0, 1.7f}, .125f}, {{0, 0, 1.78f}, .09f}, {{0, 0, 1.83f}, .01f}}, metal, kPanel);
+    for (float side : {-1.0f, 1.0f}) limb({{{0, side * .14f, 1.42f}, .03f}, {{0, side * .22f, 1.45f}, .1f}, {{0, side * .3f, 1.4f}, .03f}}, metal, kPanel);
+    limb({{{.3f, -.13f, 1.25f}, .02f}, {{.34f, -.13f, 1.25f}, .05f}, {{.62f, -.13f, 1.27f}, .035f}, {{.66f, -.13f, 1.27f}, .01f}}, metal, kPanel);
+  }
+  float phase = f.walked * 4.2f;
   for (float side : {-1.0f, 1.0f}) {
-    float swing = std::sin(phase) * side * 0.26f * stride, lift = std::max(0.0f, std::cos(phase) * side) * 0.1f * stride;
+    float swing = std::sin(phase) * side * 0.26f * f.stride, lift = std::max(0.0f, std::cos(phase) * side) * 0.1f * f.stride;
     V3 hip{0, side * .09f, .9f}, foot{swing, side * .1f, .05f + lift};
     V3 knee = (hip + foot) * 0.5f + V3{.05f + lift, 0, 0};
     limb({{hip, .095f}, {knee, .065f}, {foot, .05f}, {foot + V3{.05f, 0, -.02f}, .045f}, {foot + V3{.16f, 0, -.03f}, .02f}}, cloth);
@@ -283,6 +312,7 @@ void appendPlayer(std::vector<Vertex>& out, const Lighting& lighting, int sector
     V3 elbow = side < 0 ? V3{.12f, -.27f, 1.12f} : V3{-.04f + swing * .3f, .27f, 1.14f};
     limb({{shoulder, .07f}, {elbow, .05f}, {hand, .038f}, {hand + (hand - elbow) * .2f, .015f}}, coat);
   }
+  if (f.charge >= 0) appendSpark(out, point(place, {.72f, -.13f, 1.27f}), 0.04f + 0.1f * f.charge, V3{.4f, 1, .5f} * (0.5f + f.charge));
 }
 
 SceneGeometry buildScene(const Map& map, LightOptions options) {

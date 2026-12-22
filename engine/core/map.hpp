@@ -52,6 +52,11 @@ struct CreatureSpawn {
   V3 position;
   float patrolRadius{};
 };
+struct GuardSpawn {
+  int sector{};
+  V3 feet;
+  float yaw{};
+};
 // A free-standing portal, open from both sides, that may drift and spin.
 struct RipSpawn {
   std::string name, target;
@@ -64,6 +69,7 @@ struct RipSpawn {
 };
 struct Map {
   std::vector<RipSpawn> rips;
+  std::vector<GuardSpawn> guards;
   std::vector<Sector> sectors;
   std::vector<Portal> portals;
   std::vector<MirrorFloor> mirrors;

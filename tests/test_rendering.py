@@ -115,6 +115,18 @@ r, g, b = mean(body, 157, 112, 163, 117)  # dark legs in front of a lit floor
 fr, fg, fb = mean(body, 140, 112, 146, 117)
 assert r + g + b < 0.6 * (fr + fg + fb), (r, g, b, fr, fg, fb)
 
+# The meters: health at the bottom left, rounds at the bottom right.
+def meters(pose, *extra):
+    img = render('combat_lab', pose, '--hud', *extra)
+    row = [img[(H - 12) * W + x] for x in range(W)]
+    return sum(max(p) > 90 for p in row[9:91]), sum(p[0] > 180 for p in row[W - 55:W - 7])
+
+
+assert meters(('block', 3, 3, 1.7, 180, 0)) == (82, 30)
+assert meters(('foundry', 38, 9.5, 1.7, 0, 0), '--wait=3')[0] < 80  # a guard has had time to hit
+# Nothing of the sort without --hud, so that captures stay comparable.
+assert changed(render('combat_lab'), render('combat_lab', None, '--hud')) > 0.005
+
 # Spinning changes the picture.
 assert changed(render('rip_lab'), render('rip_lab', None, '--wait=2')) > 0.01
 

@@ -5,7 +5,7 @@
 | Entity | Fields |
 |---|---|
 | `version` | `1`, must come first |
-| `sector` | name, theme (`green` `amber` `blue` `alien`), min xyz, max xyz |
+| `sector` | name, theme (`green` `amber` `blue` `alien` `slate` `rust`), min xyz, max xyz |
 | `portal` | name, from, to, center xyz, right xyz, up xyz, flags, size |
 | `mirror_floor` | sector, x0 y0 z0 x1 y1, reflectivity 0-1. Must cover the whole floor |
 | `light` | sector, position xyz, color rgb, radius |
@@ -13,6 +13,7 @@
 | `trigger` | name, sector, min xyz, max xyz. Fires once |
 | `destructible_wall` | sector, name, min xyz, max xyz. Takes three hits |
 | `creature` | sector, position xyz, patrol radius |
+| `guard` | sector, feet xyz, yaw in degrees. An enemy, see EVIDENCE.md |
 | `rip` | name, target rip, sector, foot xyz (middle of the bottom edge), yaw in degrees, size (2 or more) |
 | `rip_motion` | rip, slide xyz, period in seconds, spin in degrees per second |
 

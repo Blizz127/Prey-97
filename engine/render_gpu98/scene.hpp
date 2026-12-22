@@ -34,9 +34,20 @@ SceneGeometry buildScene(const Map& map, LightOptions options = {});
 // Appends the animated, Gouraud-lit creature at time t.
 void appendCreature(std::vector<Vertex>& out, const Lighting& lighting, const CreatureSpawn& c, float t);
 
-// The player's own body, for mirrors and portals. `place` takes standing space
+// People: guards, and the player as seen in mirrors and portals. `place` takes standing space
 // (forward +x, left +y, up +z, feet at the origin) to the world.
-void appendPlayer(std::vector<Vertex>& out, const Lighting& lighting, int sector, const M4& place, float walked, float stride);
+struct Figure {
+  int sector{};
+  M4 place;
+  float walked{}, stride{};
+  bool guard{};      // colours and helmet
+  float fallen{};    // 0 standing, 1 flat on the ground
+  float flash{};     // just got hurt
+  float charge{-1};  // 0..1: the weapon is about to go off
+};
+void appendFigure(std::vector<Vertex>& out, const Lighting& lighting, const Figure& f);
+// A small glowing diamond: bolts, sparks, muzzle glow.
+void appendSpark(std::vector<Vertex>& out, V3 center, float radius, V3 color);
 void appendMine(std::vector<Vertex>& out, V3 position, V3 up, bool armed, float t);
 // The glowing edge of a free-standing portal, and the mask for one of its sides.
 void appendRim(std::vector<Vertex>& out, const PortalFrame& frame, float half);

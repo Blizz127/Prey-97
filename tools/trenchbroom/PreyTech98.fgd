@@ -13,6 +13,8 @@
 		"amber" : "Amber"
 		"blue" : "Blue"
 		"alien" : "Alien"
+		"slate" : "Slate (muted)"
+		"rust" : "Rust (muted)"
 	]
 	gravity(string) : "Direction things fall in this room" : "0 0 -1"
 	mirror(string) : "Floor reflectivity, 0 to 1" : "0"
@@ -61,4 +63,9 @@
 	slide(string) : "Drifts this far and back (x y z, no vertical part)" : "0 0 0"
 	period(string) : "Seconds for a round trip" : "8"
 	spin(string) : "Degrees per second" : "0"
+]
+
+@PointClass size(-16 -16 -24, 16 16 32) color(255 60 60) = prey_guard : "Enemy with a blaster. Only notices what is in front of it, or a player who runs up close."
+[
+	angle(integer) : "Facing" : 0
 ]

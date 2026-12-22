@@ -78,7 +78,8 @@ class Renderer {
     Range range;
   };
   std::vector<Vertex> moving_;
-  std::vector<Range> creatures_, rims_, mines_;
+  std::vector<Range> creatures_, rims_, mines_, guards_;
+  std::vector<Body> sparks_;
   std::vector<std::array<Range, 2>> ripMasks_;  // for a viewer behind and in front of the normal
   std::vector<Body> bodies_;
   uint32_t movingCapacity_{};

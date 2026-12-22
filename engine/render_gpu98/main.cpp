@@ -18,13 +18,14 @@ namespace {
 
 const char* kUsage = R"(usage: prey_gpu98 [options]
   --scene=NAME        map from game/maps (e3_97, ch01_earth_opening, portal_lab,
-                      gravity_lab, service_deck, rip_lab)
+                      gravity_lab, service_deck, rip_lab, combat_lab)
   --map=FILE          load a .p98map file directly
   --check             validate the map and exit; needs no GPU
   --portal-depth=N    portal and mirror recursion limit, 0-8 (default 3)
   --light-bounces=N   bounced light passes, 0-8 (default 3)
   --internal-height=N render at N lines and upscale, e.g. 480
   --no-dither16       full colour instead of 16-bit output with 4x4 Bayer dithering
+  --hud               show the crosshair and meters in captures
   --capture=FILE.bmp  render one frame offscreen and exit
     --size=WxH        capture size (default 1280x720)
     --pose=SECTOR,X,Y,Z,YAW,PITCH   eye position in metres, angles in degrees
@@ -33,13 +34,14 @@ const char* kUsage = R"(usage: prey_gpu98 [options]
     --mines=YAW,YAW   throw two mines from there in these directions, then wait 1 s
     --walk=SECONDS    simulate holding forward before the capture
 controls: WASD run, shift sprint (no firing), alt walk, mouse look, space jump,
-          left mouse fire, right mouse throw a portal mine,
+          left mouse fire (or restart when dead),
+          right mouse throw a portal mine,
           F1 dither, Esc quit
 )";
 
 struct Options {
   std::string scene{"e3_97"}, map, capture, pose, push, mines;
-  bool check{}, dither{true};
+  bool check{}, dither{true}, hud{};
   int portalDepth{3}, bounces{3}, internalHeight{0}, width{1280}, height{720};
   float walk{}, wait{};
 };
@@ -64,6 +66,7 @@ Options parseArgs(int argc, char** argv) {
     if (a == "--scene") o.scene = value;
     else if (a == "--map") o.map = value;
     else if (a == "--check") o.check = true;
+    else if (a == "--hud") o.hud = true;
     else if (a == "--dither16") o.dither = true;
     else if (a == "--no-dither16") o.dither = false;
     else if (a == "--capture") o.capture = value;
@@ -144,7 +147,7 @@ void printLighting(const prey::Renderer& r) {
 
 int captureFrame(prey::World& world, const Options& o, prey::RenderOptions render) {
   SdlSession sdl(true);
-  render.crosshair = false;
+  render.crosshair = o.hud;
   prey::Renderer renderer(nullptr, world, lightOptions(o));
   printLighting(renderer);
   SDL_Surface* frame = renderer.capture(world, render, o.width, o.height);
@@ -175,7 +178,10 @@ int play(prey::World& world, const Options& o, prey::RenderOptions render) {
     while (SDL_PollEvent(&e)) {
       if (e.type == SDL_EVENT_QUIT) running = false;
       if (e.type == SDL_EVENT_MOUSE_MOTION) world.look(e.motion.xrel, e.motion.yrel);
-      if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT) world.fire();
+      if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT) {
+        if (!world.playerDead()) world.pullTrigger();
+        else if (world.time - world.diedTime > 1) world.restart();
+      }
       if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_RIGHT) world.throwMine();
       if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
         if (e.key.key == SDLK_ESCAPE) running = false;
@@ -208,7 +214,8 @@ int main(int argc, char** argv) {
     const prey::Map& m = world.map;
     std::cout << "map " << path << ": " << m.sectors.size() << " sectors, " << m.portals.size() << " portals, "
               << m.mirrors.size() << " mirrors, " << m.lights.size() << " lights, " << m.walls.size() << " walls, "
-              << m.triggers.size() << " triggers, " << m.creatures.size() << " creatures, " << m.rips.size() << " rips\n";
+              << m.triggers.size() << " triggers, " << m.creatures.size() << " creatures, " << m.rips.size() << " rips, "
+              << m.guards.size() << " guards\n";
     if (o.check) return 0;
 #ifdef PREY_HAS_SDL3
     if (!o.pose.empty()) applyPose(world, o.pose);

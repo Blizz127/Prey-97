@@ -1,6 +1,7 @@
 #include "world.hpp"
 
 #include <algorithm>
+#include <utility>
 
 namespace prey {
 namespace {
@@ -34,6 +35,13 @@ World::World(Map m) : map(std::move(m)) {
   wallHealth.assign(map.walls.size(), kWallHealth);
   for (const DestructibleWall& w : map.walls) wallSolids_.push_back(makeSolid(w.box));
   triggerFired.assign(map.triggers.size(), false);
+  for (const GuardSpawn& p : map.guards) {
+    Guard g;
+    g.sector = p.sector;
+    g.feet = p.feet;
+    g.yaw = p.yaw;
+    guards.push_back(g);
+  }
   updateRips();
 }
 
@@ -119,7 +127,7 @@ void World::crossRips(V3 oldEye, const std::vector<Rip>& before) {
 }
 
 void World::throwMine() {
-  if (player.sprinting) return;
+  if (player.sprinting || playerDead()) return;
   for (const Mine& m : mines)
     if (!m.armed) return;  // one in the air at a time
   if (mines.size() == 2) {
@@ -245,7 +253,7 @@ Hit World::sweepSolids(V3 motion, const Portal* doorway) const {
   Box body = player.body();
   Box shape{body.min - player.eye, body.max - player.eye};
   auto room = [&](int sector, const Box& s, V3 from, V3 along, const M4* back) {
-    auto test = [&](const Solid& solid) {
+    auto test = [&](const auto& solid) {
       Hit h = sweep(solid, s, from, along);
       if (h.t >= first.t) return;
       first = h;
@@ -255,6 +263,8 @@ Hit World::sweepSolids(V3 motion, const Portal* doorway) const {
       if (b.sector == sector) test(b.solid);
     for (size_t i = 0; i < map.walls.size(); ++i)
       if (map.walls[i].sector == sector && wallHealth[i] > 0) test(wallSolids_[i]);
+    for (size_t i = 0; i < guardBoxes_.size(); ++i)
+      if (guardSectors_[i] == sector) test(guardBoxes_[i]);
   };
   room(player.sector, shape, player.eye, motion, nullptr);
   if (doorway) {
@@ -385,16 +395,26 @@ void World::substep(float dt, const Input& input) {
   V3 oldEye = player.eye;
   time += dt;
   updateRips();
+  guardBoxes_.clear();
+  guardSectors_.clear();
+  for (const Guard& g : guards)
+    if (g.alive()) {
+      guardBoxes_.push_back(guardBody(g));
+      guardSectors_.push_back(g.sector);
+    }
+  if (player.rounds == 0 && time >= player.readyAt) player.rounds = kCylinder;
   V3 up = player.up();
   V3 wish = player.heading() * input.forward + player.right() * input.strafe;
   if (length(wish) > 1) wish = normalize(wish);
+  if (playerDead()) wish = {};
   float rise = dot(player.velocity, up);
   V3 run = player.velocity - up * rise;
   player.sprinting = input.sprint && length(wish) > 0.1f;
   float speed = input.sprint ? movement.sprint : input.walk ? movement.walk : movement.run;
   run = run + (wish * speed - run) * (1 - std::exp(-kResponse * dt));
-  bool walking = player.grounded && !input.jump;
-  if (input.jump && player.grounded) rise = std::sqrt(2 * movement.gravity * movement.jumpHeight);
+  bool jump = input.jump && player.grounded && !playerDead();
+  bool walking = player.grounded && !jump;
+  if (jump) rise = std::sqrt(2 * movement.gravity * movement.jumpHeight);
   rise = std::clamp(rise - movement.gravity * dt, -kMaxFall, kMaxFall);
   player.velocity = run + up * rise;
 
@@ -423,6 +443,9 @@ void World::substep(float dt, const Input& input) {
     if (events.size() > fizzled && events.back() == "mine fizzled") mines.pop_back();
   }
 
+  for (size_t i = 0; i < guards.size(); ++i) updateGuard(int(i), dt);
+  updateBolts(dt);
+
   for (size_t i = 0; i < map.triggers.size(); ++i) {
     const Trigger& t = map.triggers[i];
     if (triggerFired[i] || t.sector != player.sector || !overlaps(player.body(), t.box)) continue;
@@ -437,7 +460,7 @@ void World::step(float dt, const Input& input) {
   for (int i = 0; i < n; ++i) substep(dt / float(n), input);
 }
 
-RayHit World::trace(int sector, V3 origin, V3 dir, float range, bool seeSelf) const {
+RayHit World::trace(int sector, V3 origin, V3 dir, float range, Targets targets) const {
   RayHit hit;
   dir = normalize(dir);
   int skip = -1;  // the rip the ray has just come out of
@@ -473,11 +496,46 @@ RayHit World::trace(int sector, V3 origin, V3 dir, float range, bool seeSelf) co
       reach = t;
       rip = int(i);
     }
+    // Bodies: the player is one box, guards have a box per hit location.
     bool self = false;
-    if (seeSelf && hop > 0 && sector == player.sector) {
-      Hit h = sweep(makeSolid(player.body()), {}, origin, dir * reach);
-      if (h.t < 1) { reach *= h.t; nearest.normal = h.normal; self = true; }
-    }
+    int guard = -1;
+    Zone zone = Zone::kTorso;
+    V3 bodyNormal;
+    auto testBox = [&](const Box& b, V3 o, V3 d) {
+      float in = 0, out = reach;
+      for (int i = 0; i < 3; ++i) {
+        if (std::abs(d[i]) < 1e-7f) {
+          if (o[i] < b.min[i] || o[i] > b.max[i]) return false;
+          continue;
+        }
+        float t0 = (b.min[i] - o[i]) / d[i], t1 = (b.max[i] - o[i]) / d[i];
+        in = std::max(in, std::min(t0, t1));
+        out = std::min(out, std::max(t0, t1));
+      }
+      if (in >= out) return false;
+      reach = in;
+      bodyNormal = -dir;
+      return true;
+    };
+    if (targets.player && sector == player.sector && !playerDead() && (hop > 0 || !targets.byPlayer))
+      self = testBox(player.body(), origin, dir);
+    if (targets.guards)
+      for (size_t i = 0; i < guards.size(); ++i) {
+        const Guard& g = guards[i];
+        if (g.sector != sector || !g.alive() || (hop == 0 && int(i) == targets.byGuard)) continue;
+        // Standing space: forward +x, left +y, up +z, feet at the origin.
+        static const std::pair<Zone, Box> zones[] = {
+            {Zone::kHead, {{-.13f, -.13f, 1.48f}, {.15f, .13f, 1.82f}}},
+            {Zone::kTorso, {{-.18f, -.2f, .88f}, {.18f, .2f, 1.48f}}},
+            {Zone::kArm, {{-.15f, .2f, .82f}, {.2f, .36f, 1.48f}}},
+            {Zone::kArm, {{-.12f, -.36f, 1.0f}, {.46f, -.2f, 1.48f}}},
+            {Zone::kLeg, {{-.22f, -.2f, 0}, {.26f, .2f, .88f}}}};
+        M4 local = rigidInverse(guardPlace(g));
+        V3 o = point(local, origin), d = direction(local, dir);
+        for (const auto& [part, box] : zones)
+          if (testBox(box, o, d)) { guard = int(i); zone = part; self = false; }
+      }
+    if (self || guard >= 0) rip = -1;
     hit.sector = sector;
     if (hit.distance + reach > range) {  // ends in mid-air
       hit.position = origin + dir * (range - hit.distance);
@@ -487,9 +545,11 @@ RayHit World::trace(int sector, V3 origin, V3 dir, float range, bool seeSelf) co
     V3 at = origin + dir * reach;
     hit.position = at;
     hit.distance += reach;
-    if (self) {
-      hit.self = true;
-      hit.normal = nearest.normal;
+    if (self || guard >= 0) {
+      hit.self = self;
+      hit.guard = guard;
+      hit.zone = zone;
+      hit.normal = bodyNormal;
       return hit;
     }
     if (rip < 0) {
@@ -526,20 +586,6 @@ RayHit World::trace(int sector, V3 origin, V3 dir, float range, bool seeSelf) co
     sector = to;
     ++hit.portalsCrossed;
   }
-}
-
-RayHit World::fire() {
-  if (player.sprinting) return {};
-  RayHit hit = trace(player.sector, player.eye, player.forward(), kEndless, true);
-  if (hit.self) {
-    selfHitTime = time;
-    events.push_back("shot yourself");
-  }
-  if (hit.wall >= 0) {
-    const std::string& name = map.walls[hit.wall].name;
-    events.push_back((--wallHealth[hit.wall] > 0 ? "hit " : "destroyed ") + name);
-  }
-  return hit;
 }
 
 }  // namespace prey

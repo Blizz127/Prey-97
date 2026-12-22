@@ -109,7 +109,44 @@ Solid makeSolid(const Box& b) {
   return makeSolid(std::move(faces));
 }
 
+// Whether the swept shape comes anywhere near a box: cheap, and usually false.
+static bool approaches(const Box& box, const Box& shape, V3 from, V3 motion) {
+  for (int i = 0; i < 3; ++i) {
+    float lo = from[i] + shape.min[i] + std::min(motion[i], 0.0f), hi = from[i] + shape.max[i] + std::max(motion[i], 0.0f);
+    if (lo > box.max[i] + kContact || hi < box.min[i] - kContact) return false;
+  }
+  return true;
+}
+
+Hit sweep(const Box& box, const Box& shape, V3 from, V3 motion) {
+  if (!approaches(box, shape, from, motion)) return {};
+  float enter = -1, exit = 1;
+  V3 normal;
+  bool outside = false;
+  for (int i = 0; i < 3; ++i)
+    for (float side : {-1.0f, 1.0f}) {
+      // How far the shape is in front of this face, now and at the end.
+      float a = side > 0 ? from[i] + shape.min[i] - box.max[i] : box.min[i] - from[i] - shape.max[i];
+      float step = side * motion[i], b = a + step;
+      if (a >= -kContact) {
+        outside = true;
+        if (step >= -1e-9f || b >= 0) return {};
+        float t = std::max(a, 0.0f) / (std::max(a, 0.0f) - b);
+        if (t > enter) {
+          enter = t;
+          normal = {};
+          normal[i] = side;
+        }
+      } else if (b > 0) {
+        exit = std::min(exit, a / (a - b));
+      }
+    }
+  if (!outside || enter >= exit) return {};
+  return {enter, normal};
+}
+
 Hit sweep(const Solid& solid, const Box& shape, V3 from, V3 motion) {
+  if (!approaches(solid.bounds, shape, from, motion)) return {};
   float enter = -1, exit = 1;
   V3 normal;
   bool outside = false;

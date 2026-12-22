@@ -127,6 +127,16 @@ inline M4 portalTransform(const PortalFrame& from, const PortalFrame& to) {
   return t;
 }
 
+// Undoes a rotation plus translation.
+inline M4 rigidInverse(const M4& a) {
+  M4 r;
+  for (int i = 0; i < 3; ++i)
+    for (int k = 0; k < 3; ++k) r.at(i, k) = a.at(k, i);
+  V3 o = -direction(r, {a.at(0, 3), a.at(1, 3), a.at(2, 3)});
+  for (int i = 0; i < 3; ++i) r.at(i, 3) = o[i];
+  return r;
+}
+
 // The same opening seen from the other side.
 inline PortalFrame reversed(const PortalFrame& f) { return {f.center, -f.right, f.up, -f.normal}; }
 
