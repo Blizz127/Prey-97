@@ -24,6 +24,9 @@ class Mixer {
   // Takes the world's new sounds and moves the ones already playing. Not while mixing.
   void update(World& world);
   void mix(float* stereo, int frames);
+  // One voice at a time, close to the ear. A new line takes the place of an unfinished one.
+  void speak(Samples line) { line_ = std::move(line); lineAt_ = 0; }
+  bool speaking() const { return lineAt_ < double(line_.size()); }
   size_t playing() const { return voices_.size(); }
   float volume{1};
 
@@ -48,6 +51,9 @@ class Mixer {
 
   SoundBank bank_;
   std::vector<Voice> voices_;
+  Samples line_;
+  double lineAt_{};
+  float duck_{1};  // everything else steps back while someone speaks
   uint32_t seed_{1};
 };
 

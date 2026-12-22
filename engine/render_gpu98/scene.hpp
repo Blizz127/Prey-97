@@ -35,18 +35,6 @@ SceneGeometry buildScene(const Map& map, LightOptions options = {});
 // Appends the animated, Gouraud-lit creature at time t.
 void appendCreature(std::vector<Vertex>& out, const Lighting& lighting, const CreatureSpawn& c, float t);
 
-// People: guards, and the player as seen in mirrors and portals. `place` takes standing space
-// (forward +x, left +y, up +z, feet at the origin) to the world.
-struct Figure {
-  int sector{};
-  M4 place;
-  float walked{}, stride{};
-  bool guard{};      // colours and helmet
-  float fallen{};    // 0 standing, 1 flat on the ground
-  float flash{};     // just got hurt
-  float charge{-1};  // 0..1: the weapon is about to go off
-};
-void appendFigure(std::vector<Vertex>& out, const Lighting& lighting, const Figure& f);
 // A small glowing diamond: bolts, sparks, muzzle glow.
 void appendSpark(std::vector<Vertex>& out, V3 center, float radius, V3 color);
 // The player's revolver, held in front of the camera.
@@ -57,8 +45,17 @@ struct HeldGun {
   float reload{-1};      // 0..1 while reloading
   float bob{}, stride{}; // walking
   int turned{};          // chambers the cylinder has moved on
+  float raised{1};       // 0..1 while it is drawn
+  bool blaster{};        // else the revolver
+  float side{};          // blaster: which barrel fired, -1 or 1
 };
-void appendRevolver(std::vector<Vertex>& out, const Lighting& lighting, const HeldGun& g);
+// Gun space (forward +x, left +y, up +z) to the world, with the kick, sway and so on in it.
+M4 gunPlace(const HeldGun& g);
+// Light on the gun: what is around, a little of its own, and the flash of a shot.
+struct GunLight { std::vector<Lighting::Glow> glows; V3 soft; };
+GunLight gunLight(const Lighting& lighting, const HeldGun& g);
+// The gun only; the hand is a model.
+void appendRevolver(std::vector<Vertex>& out, const HeldGun& g, const M4& place, const GunLight& light);
 void appendMine(std::vector<Vertex>& out, V3 position, V3 up, bool armed, float t);
 // The glowing edge of a free-standing portal, and the mask for one of its sides.
 void appendRim(std::vector<Vertex>& out, const PortalFrame& frame, float half);
@@ -66,7 +63,7 @@ void appendRings(std::vector<Vertex>& out, const Lighting& lighting, int sector,
 void appendPortalMask(std::vector<Vertex>& out, const PortalFrame& frame, float half, bool round = false);
 
 constexpr int kTextureSize = 256;
-enum Layer { kPanel, kFloor, kCeiling, kOrganic, kCrate, kTrim, kSkin, kGlow, kLayerCount };
+enum Layer { kPanel, kFloor, kCeiling, kOrganic, kCrate, kTrim, kSkin, kGlow, kArmor, kCloth, kLeather, kMetal, kFlesh, kLayerCount };
 std::vector<uint8_t> buildTexture(int layer);  // RGBA8, kTextureSize squared
 // A 64x64 picture made four times as large: smooth, crisp again, with relief and grain.
 std::vector<uint8_t> enlarge(const std::vector<uint8_t>& rgba, float relief, int seed);

@@ -1,0 +1,55 @@
+// Low-polygon models from text files (docs/MODELS.md): lofts of rounded or boxy cross-sections
+// that hang on bones. No GPU dependency.
+#pragma once
+#include <array>
+#include <istream>
+#include <string>
+#include <vector>
+
+#include "scene.hpp"
+
+namespace prey {
+
+enum BoneId {
+  kRoot, kPelvis, kChest, kHeadBone, kArmR, kArmL, kForearmR, kForearmL, kHandR, kHandL,
+  kThighR, kThighL, kShinR, kShinL, kFootR, kFootL, kWeapon, kBoneCount
+};
+using Bones = std::array<M4, kBoneCount>;
+
+struct Model {
+  struct Ring { V3 center; float wide{}, deep{}, square{2}; };  // half sizes; square 2: ellipse, more: box
+  struct Part {
+    int bone{}, layer{}, sides{8};
+    V3 tint;
+    bool hard{};     // flat faces instead of smooth ones
+    bool glows{};    // needs no light
+    bool alongX{};   // rings follow each other along x rather than z
+    float shine{};
+    std::vector<Ring> rings;
+  };
+  float tiles{2};  // of texture per metre
+  std::vector<Part> parts;
+  std::vector<std::pair<std::string, V3>> points;  // named places, such as the muzzle
+  V3 at(const std::string& name) const;
+};
+
+// Both throw std::runtime_error with "<source>:<line>: message".
+Model parseModel(std::istream& in, const std::string& source);
+Model loadModel(const std::string& path);
+
+struct Shine { std::vector<Lighting::Glow> glows; V3 soft, eye; };
+void appendModel(std::vector<Vertex>& out, const Model& model, const Bones& bones, const Shine& light);
+
+// Where the bones of a person are. Standing space: forward +x, left +y, up +z, feet at the origin.
+struct Pose {
+  float walked{}, stride{};  // metres on foot, and 0..1 how fast
+  float ready{};             // 0: weapon lowered, 1: aiming
+  float aimPitch{};
+  float hurt{};              // 0..1: thrown back by a hit
+  float fallen{};            // 0..1
+  float breath{};            // seconds
+  bool armed{};
+};
+Bones poseBones(const Pose& p, const M4& place);
+
+}  // namespace prey

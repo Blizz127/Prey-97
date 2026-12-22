@@ -16,6 +16,7 @@ constexpr float kHearShot = 40.0f;       // less than half of that through a wal
 constexpr float kAlertTime = 0.4f;
 constexpr float kChargeTime = 0.4f;      // the glow before each bolt
 constexpr float kBoltSpeed = 11.0f;
+constexpr float kPulseSpeed = 28.0f;
 constexpr float kPainTime = 0.35f;
 constexpr float kDyingTime = 0.8f;
 constexpr float kKick = 1.6f;            // the blaster's documented "kinetic punch"
@@ -35,6 +36,7 @@ void World::restart() {
   *this = World(std::move(map));
   movement = keep;
   events.push_back("restarted");
+  cues = {Cue::kReturn};
 }
 
 // --- sound ---
@@ -89,7 +91,7 @@ Heard World::hear(int sector, V3 position) const { return hearFrom(player.sector
 
 void World::addImpact(const RayHit& h) {
   if (impacts.size() >= 24) impacts.erase(impacts.begin());
-  impacts.push_back({h.sector, h.position, h.normal, time, h.self || h.guard >= 0});
+  impacts.push_back({h.sector, h.position, h.normal, time, h.self || h.guard >= 0, false});
 }
 
 RayHit World::fire() {
@@ -122,8 +124,34 @@ RayHit World::fire() {
   return hit;
 }
 
+void World::takeWeapon(Player::Weapon w) {
+  if (playerDead() || w == player.weapon) return;
+  player.weapon = w;
+  player.switchedAt = time;
+  player.readyAt = time + kSwitchTime;
+  emitOwn(Sound::kSwitch, 0.6f);
+  if (reloading()) {  // put away empty, so it is loaded now
+    player.readyAt = time + kReloadTime;
+    emitOwn(Sound::kReload, 0.7f);
+  }
+}
+
 void World::pullTrigger() {
-  if (player.sprinting || playerDead() || player.rounds == 0 || time < player.readyAt) return;
+  if (player.sprinting || playerDead() || time < player.readyAt) return;
+  if (player.weapon == Player::kBlaster) {
+    if (player.battery < kPulseCost) return;
+    player.battery -= kPulseCost;
+    player.readyAt = time + kPulseInterval;
+    shotTime = time;
+    ++player.pulses;
+    float side = player.pulses % 2 ? 1.0f : -1.0f;
+    bolts.push_back({player.sector, -1, player.eye, player.forward() * kPulseSpeed, time, 0,
+                     player.right() * (0.13f + 0.03f * side) - cross(player.right(), player.forward()) * 0.1f});
+    emitOwn(Sound::kPulse, 0.8f);
+    soundAlarm(player.sector);
+    return;
+  }
+  if (player.rounds == 0) return;
   --player.rounds;
   player.readyAt = time + (player.rounds ? (player.fastFire ? kShotInterval * 0.5f : kShotInterval) : kReloadTime);
   fire();
@@ -137,7 +165,9 @@ void World::hurtPlayer(float amount, V3 push, bool viaPortal) {
   player.velocity = player.velocity + push;
   hurtTime = time;
   lastHurtViaPortal = viaPortal;
+  if (!playerDead() && player.health < kPlayerHealth * 0.3f && player.health + amount >= kPlayerHealth * 0.3f) cues.push_back(Cue::kBadlyHurt);
   if (playerDead()) {
+    cues.push_back(Cue::kDeath);
     diedTime = time;
     events.push_back("you died");
   }
@@ -152,6 +182,7 @@ void World::hurtGuard(int index, float amount, V3 from) {
   if (g.health <= 0) {
     setState(g, Guard::kDying);
     events.push_back("guard killed");
+    cues.push_back(std::none_of(guards.begin(), guards.end(), [](const Guard& o) { return o.alive(); }) ? Cue::kClear : Cue::kKill);
     emit(Sound::kGuardDeath, g.sector, g.feet + map.sectors[size_t(g.sector)].up * kChest);
     return;
   }
@@ -204,6 +235,7 @@ M4 World::guardPlace(const Guard& g) const {
 void World::setState(Guard& g, Guard::State s) {
   if (g.state == Guard::kStasis && s != Guard::kStasis && s != Guard::kDying) {
     events.push_back("guard alerted");
+    cues.push_back(Cue::kSpotted);
     emit(Sound::kGuardAlert, g.sector, g.feet + map.sectors[size_t(g.sector)].up * kChest);
   }
   g.state = s;
@@ -403,22 +435,36 @@ void World::updateBolts(float dt) {
     Targets targets;
     targets.guards = targets.player = true;
     targets.byGuard = b.portalsCrossed ? -1 : b.owner;
+    targets.byPlayer = b.owner < 0 && !b.portalsCrossed;
     RayHit h = trace(b.sector, b.position, b.velocity, length(b.velocity) * dt, targets);
     b.sector = h.sector;
     b.position = h.position;
     b.velocity = direction(h.turned, b.velocity);
+    b.drawnOff = direction(h.turned, b.drawnOff);
     b.portalsCrossed += h.portalsCrossed;
     V3 along = normalize(b.velocity);
     bool landed = h.self || h.guard >= 0 || length(h.normal) > 0.5f;
     if (landed) {
       addImpact(h);
+      impacts.back().pulse = true;
       emit(Sound::kBoltHit, h.sector, h.position + h.normal * 0.05f, 0.8f);
     }
     if (h.self) {
       events.push_back("hit by a bolt");
-      hurtPlayer(kBoltDamage, along * kKick, b.portalsCrossed > 0);
+      hurtPlayer(b.owner < 0 ? kPulseDamage : kBoltDamage, along * kKick, b.portalsCrossed > 0);
     } else if (h.guard >= 0) {
-      hurtGuard(h.guard, kBoltDamage * zoneFactor(h.zone), h.position - along * 4);
+      if (b.owner < 0) {
+        hitTime = time;
+        lastHitHead = h.zone == Zone::kHead;
+        events.push_back(std::string("guard hit: ") + zoneName(h.zone));
+        Guard& g = guards[size_t(h.guard)];
+        if (g.alive()) g.velocity = g.velocity + along * kKick;
+      }
+      hurtGuard(h.guard, (b.owner < 0 ? kPulseDamage : kBoltDamage) * zoneFactor(h.zone), h.position - along * 4);
+    } else if (h.wall >= 0 && b.owner < 0) {
+      const std::string& name = map.walls[size_t(h.wall)].name;
+      events.push_back((--wallHealth[size_t(h.wall)] > 0 ? "hit " : "destroyed ") + name);
+      if (wallHealth[size_t(h.wall)] == 0) emit(Sound::kBreak, h.sector, h.position);
     }
     if (landed || time - b.born > 6) bolts.erase(bolts.begin() + long(i));
     else ++i;

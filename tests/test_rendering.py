@@ -111,8 +111,8 @@ pose = ('hall', 5, 4, 1.7, -125, -3)
 apart, paired = render('rip_lab', pose), render('rip_lab', pose, '--mines=-125,55')
 assert changed(apart, paired) > 0.05
 body = render('rip_lab', pose, '--mines=-125,55', '--portal-depth=1')
-r, g, b = mean(body, 157, 112, 163, 117)  # dark legs in front of a lit floor
-fr, fg, fb = mean(body, 140, 112, 146, 117)
+r, g, b = mean(body, 158, 90, 163, 98)  # a dark jacket in front of a lit wall
+fr, fg, fb = mean(body, 148, 90, 153, 98)
 assert r + g + b < 0.6 * (fr + fg + fb), (r, g, b, fr, fg, fb)
 
 # The meters: a body at the bottom left, green when well and redder with every hit,

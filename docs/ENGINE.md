@@ -13,6 +13,8 @@ A game is a folder:
 | `game.cfg` | `title` (window title), `start` (first map), and optionally `start_without_1995` (first map if the original 1995 Prey files are missing) |
 | `maps/*.p98map` | Levels, see [P98MAP.md](P98MAP.md). TrenchBroom can write them |
 | `textures/` | Optional. Pictures that `reskin` lines in maps refer to |
+| `models/*.p98model` | Guard, player, hand and energy gun, see [MODELS.md](MODELS.md) |
+| `voices.cfg` | Optional. Which recorded line is spoken when, and which recordings replace built-in sounds |
 | `sounds/*.wav` | Optional. Missing ones use the built-in sounds |
 
 ## What is general already
@@ -24,7 +26,7 @@ Rooms and brushes, portals and moving portals, per-room gravity, mirrors, ray-tr
 | Part | Where | What is needed |
 |---|---|---|
 | Weapon, guards, damage, mines | `engine/core/combat.cpp`, `world.cpp` | A game library of its own, called by the engine once per step |
-| Figures, revolver, creature | `engine/render_gpu98/scene.cpp` | Loading models from files |
+| Revolver, creature | `engine/render_gpu98/scene.cpp` | Turning them into model files |
 | Textures and room themes | `engine/render_gpu98/scene.cpp` | Loading pictures and a list of materials from the game's folder |
 | Meters on screen | `engine/render_gpu98/shaders/post.frag` | Drawing given by the game |
 | Player's size and speed | `engine/core/world.hpp` | Settings in `game.cfg` |

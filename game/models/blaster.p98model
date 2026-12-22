@@ -1,0 +1,72 @@
+# The two-barrelled energy gun: a dark angular body with two barrels, one above the other.
+# Drawn after the general idea in screenshots of 1998, in our own shapes. Barrels along +x.
+# Origin: the middle of the grip.
+tiles 7
+point muzzle_a .385 .024 .074
+point muzzle_b .385 -.024 .074
+point grip 0 0 0
+part root leather .13 .12 .12 hard                # grip
+ring -.030 0 -.060 .014 .022 3
+ring -.012 0 .010 .015 .022 3
+ring -.002 0 .045 .016 .026 3
+part root metal .17 .17 .20 x sides 8 hard        # body
+ring -.115 0 .070 .020 .022 6
+ring -.095 0 .075 .034 .036 6
+ring .060 0 .078 .038 .038 6
+ring .120 0 .076 .046 .032 6
+ring .135 0 .076 .040 .026 6
+part root armor .30 .13 .10 x sides 8 hard        # painted top cover
+ring -.080 0 .108 .020 .010 6
+ring -.060 0 .114 .026 .012 6
+ring .070 0 .114 .026 .012 6
+ring .095 0 .106 .020 .008 6
+both root metal .24 .24 .28 x sides 10            # barrels
+ring .110 -.024 .074 .018 .018
+ring .330 -.024 .074 .016 .016
+ring .332 -.024 .074 .021 .021
+ring .383 -.024 .074 .021 .021
+ring .384 -.024 .074 .012 .012
+ring .350 -.024 .074 .011 .011
+both root metal .46 .40 .32 x sides 10 hard       # cooling rings
+ring .165 -.024 .074 .0225 .0225
+ring .177 -.024 .074 .0225 .0225
+both root metal .46 .40 .32 x sides 10 hard
+ring .195 -.024 .074 .0225 .0225
+ring .207 -.024 .074 .0225 .0225
+both root metal .46 .40 .32 x sides 10 hard
+ring .225 -.024 .074 .0225 .0225
+ring .237 -.024 .074 .0225 .0225
+part root metal .20 .20 .22 x sides 8 hard        # bridge between the barrels
+ring .130 0 .074 .012 .012 6
+ring .335 0 .074 .012 .010 6
+part root leather .15 .13 .12 x sides 8           # fore grip
+ring .135 0 .042 .024 .016 3
+ring .150 0 .036 .028 .020 3
+ring .270 0 .040 .027 .018 3
+ring .290 0 .048 .020 .010 3
+both root armor .20 .19 .20 x sides 8 hard        # side plates
+ring -.085 -.030 .066 .008 .014 6
+ring -.075 -.033 .062 .008 .018 6
+ring .090 -.037 .060 .008 .016 6
+ring .105 -.036 .062 .006 .010 6
+both root metal .55 .47 .34 x sides 6 hard        # bolts in them
+ring .070 -.047 .062 .001 .001
+ring .0705 -.045 .062 .005 .005
+ring .0805 -.045 .062 .005 .005
+ring .081 -.047 .062 .001 .001
+part root leather .16 .13 .11 x sides 8             # cable along the top
+ring -.050 .012 .130 .004 .004
+ring .040 .016 .132 .004 .004
+ring .120 .010 .112 .004 .004
+part root glow .10 .55 .62 x sides 8              # battery window
+ring -.060 -.0345 .078 .0035 .012 6
+ring .020 -.0375 .080 .0035 .012 6
+part root metal .15 .15 .17 x sides 8 hard        # sight
+ring -.030 -.018 .134 .009 .010 5
+ring .035 -.018 .134 .011 .012 5
+part root metal .24 .24 .27 sides 6 hard          # guard for the trigger
+ring .046 0 .006 .006 .003 4
+ring .050 0 .045 .006 .003 4
+part root metal .24 .24 .27 x sides 6 hard
+ring .010 0 .008 .006 .003 4
+ring .048 0 .005 .006 .003 4

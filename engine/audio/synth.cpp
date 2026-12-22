@@ -66,6 +66,8 @@ Samples synthesize(Sound sound) {
   auto click = [&](float t, float at, float rate) { return t < at ? 0.0f : a.white() * fade(t - at, rate); };
   switch (sound) {
     case Sound::kShot: return make(0.7f, [&](float t) { return a.white() * fade(t, 45) + b.low(900) * 3 * fade(t, 9) + tone(glide(t, 170, 45, 25)) * fade(t, 14); });
+    case Sound::kPulse: return make(0.32f, [&](float t) { return tone(glide(t, 900, 110, 16)) * fade(t, 11) + .5f * tone(glide(t, 1810, 230, 16)) * fade(t, 16) + b.low(2600) * 1.6f * fade(t, 30) + tone(glide(t, 130, 50, 30)) * fade(t, 15); });
+    case Sound::kSwitch: return make(0.4f, [&](float t) { return a.low(1200) * std::sin(std::min(t / .2f, 1.0f) * 3.14159f) + click(t, .24f, 80) + click(t, .3f, 110) * .6f; });
     case Sound::kReload: return make(1.6f, [&](float t) { float s = click(t, .1f, 60) + click(t, 1.35f, 45) * 1.3f; for (int i = 0; i < 6; ++i) s += click(t, .35f + .14f * float(i), 120) * .5f; return s; });
     case Sound::kHitWall: return make(0.3f, [&](float t) { return a.white() * fade(t, 60) + tone(glide(t, 2600, 1500, 12)) * fade(t, 22) * .35f; });
     case Sound::kHitFlesh: return make(0.25f, [&](float t) { return a.low(700) * 4 * fade(t, 25) + tone(glide(t, 160, 70, 30)) * fade(t, 22); });

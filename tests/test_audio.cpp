@@ -1,6 +1,7 @@
 #include <sstream>
 
 #include "../engine/audio/mixer.hpp"
+#include "../engine/audio/voices.hpp"
 #include "check.hpp"
 using namespace prey;
 
@@ -116,5 +117,39 @@ int main() {
   World enemy(parse(room + "guard a 32 10 0 180\n"));
   CHECK(count(enemy, 5, {}, Sound::kStep, false) > 3);
   CHECK(count(enemy, 5, {}, Sound::kBolt, false) > 0);
+  {  // Voices: which line, and when to be quiet.
+    std::istringstream cfg("# x\nstart a.wav\nkill b.wav # y\nkill c.wav\nsound break boom.wav\n");
+    VoiceScript script = parseVoices(cfg, "t");
+    CHECK(script.lines.size() == 3 && script.sounds.at("break") == "boom.wav" && script.lines[2].cue == Cue::kKill);
+    for (const char* bad : {"nothing a.wav\n", "kill\n", "kill ../a.wav\n", "sound moo a.wav\n"}) {
+      bool threw = false;
+      std::istringstream in(bad);
+      try { parseVoices(in, "t"); } catch (const std::runtime_error&) { threw = true; }
+      CHECK(threw);
+    }
+    Narrator n({Cue::kStart, Cue::kKill, Cue::kKill});
+    CHECK(n.next({Cue::kStart}, 0.1f, false) == -1);  // a breath first
+    CHECK(n.next({}, 0.5f, false) == 0);
+    CHECK(n.next({Cue::kKill}, 1, true) == -1);       // not over another line
+    int said = 0, previous = -1;
+    bool repeated = false;
+    for (int i = 0; i < 600; ++i) {  // a kill every second for ten minutes
+      int line = n.next({Cue::kKill}, 1, false);
+      if (line < 0) continue;
+      ++said;
+      repeated |= line == previous;
+      previous = line;
+    }
+    CHECK(said > 20 && said < 70 && !repeated);
+    CHECK(Narrator{}.next({Cue::kStart}, 1, false) == -1);
+
+    Mixer m(SoundBank{});
+    std::vector<float> out(2000);
+    m.speak(Samples(500, 0.5f));
+    m.mix(out.data(), 400);
+    CHECK(m.speaking() && out[100] > 0.3f && out[101] == out[100]);
+    m.mix(out.data(), 1000);
+    CHECK(!m.speaking() && out[1999] == 0);
+  }
   return finish("audio");
 }

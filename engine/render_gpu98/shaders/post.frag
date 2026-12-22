@@ -5,7 +5,7 @@ layout(set = 2, binding = 0) uniform sampler2D scene;
 layout(set = 3, binding = 0) uniform Post {
   vec4 params;  // xy=scene size, z=dither16, w=crosshair (2: hit, 3: head hit)
   vec4 hud;     // x=health 0..1 (negative: no hud), y=rounds, z=hurt flash, w=death fade
-  vec4 more;    // x=heartbeat 0..1, y=reload progress, w=seconds
+  vec4 more;    // x=heartbeat 0..1, y=reload progress, z=battery 0..1 (negative: revolver), w=seconds
 };
 // The body of the 1998 meter: an outline that a bright bar scans up and down. Our own drawing.
 float limb(vec2 p, vec2 a, vec2 b, float ra, float rb) {
@@ -53,7 +53,8 @@ void main() {
     if (q.y >= 8.0 && q.y < 16.0 && s >= 0.0 && s < 48.0 && mod(s, 8.0) < 5.0) {
       float slot = floor(s / 8.0);
       bool loaded = hud.y > 0.5 ? slot < hud.y : (slot + 1.0) / 6.0 <= more.y;
-      c = loaded ? vec3(0.9, 0.75, 0.35) * (hud.y > 0.5 ? 1.0 : 0.5) : c * 0.35;
+      c = more.z >= 0.0 ? mix(c * 0.35, vec3(0.25, 0.85, 1.0), clamp(more.z * 6.0 - slot, 0.0, 1.0))  // the battery
+                        : loaded ? vec3(0.9, 0.75, 0.35) * (hud.y > 0.5 ? 1.0 : 0.5) : c * 0.35;
     }
   }
   if (params.z > 0.5) {  // RGB565 with a 4x4 ordered dither

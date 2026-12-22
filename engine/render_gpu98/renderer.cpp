@@ -198,6 +198,13 @@ void Renderer::createResources(const World& world, LightOptions light) {
   sceneSampler_ = need(SDL_CreateGPUSampler(device_, &sampler), "create sampler");
 
   scene_.emplace(buildScene(world.map, light));
+  if (!world.map.exact95) {
+    const std::string folder = world.map.models + "/";
+    guardModel_ = loadModel(folder + "guard.p98model");
+    playerModel_ = loadModel(folder + "player.p98model");
+    handModel_ = loadModel(folder + "hand.p98model");
+    blasterModel_ = loadModel(folder + "blaster.p98model");
+  }
   SDL_GPUBufferCreateInfo buffer{};
   buffer.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
   buffer.size = uint32_t(scene_->vertices.size() * sizeof(Vertex));
@@ -536,28 +543,51 @@ void Renderer::buildMovingParts(const World& world) {
                          record([&] { appendPortalMask(moving_, p.frame, p.half, p.rings); })});
   }
 
+  const V3 watcher = world.player.viewEye();
+  // A person of either kind, with a weapon in hand if `armed`.
+  auto person = [&](const Model& model, int sector, const M4& place, const Pose& pose, float flash) {
+    Shine shine{light.probe(sector, point(place, {0, 0, 1.2f})), light.ambient(sector) + light.bouncedBelow(sector, point(place, {0, 0, 1}), -direction(place, {0, 0, 1})), watcher};
+    shine.soft = shine.soft * 1.7f + V3{.025f, .025f, .025f} + V3{.7f, .2f, .12f} * flash;
+    Bones bones = poseBones(pose, place);
+    appendModel(moving_, model, bones, shine);
+    if (pose.armed) {
+      Bones gun;
+      gun[kRoot] = bones[kWeapon];
+      appendModel(moving_, blasterModel_, gun, shine);
+    }
+    return bones;
+  };
   for (const Guard& g : world.guards) {
-    Figure f;
-    f.sector = g.sector;
-    f.place = world.guardPlace(g);
-    f.walked = g.walked;
-    f.stride = std::min(length(g.velocity) / 1.5f, 1.0f);
-    f.guard = true;
-    f.fallen = g.state == Guard::kDead ? 1 : g.state == Guard::kDying ? std::min((world.time - g.since) / 0.8f, 1.0f) : 0;
-    f.flash = std::max(0.0f, 1 - (world.time - g.hurtAt) * 5);
-    f.charge = g.charge;
-    guards_.push_back(record([&] { appendFigure(moving_, light, f); }));
+    Pose p;
+    p.armed = true;
+    p.walked = g.walked;
+    p.stride = std::min(length(g.velocity) / 1.5f, 1.0f);
+    p.breath = world.time + float(guards_.size()) * 1.3f;
+    p.ready = g.state == Guard::kStasis ? 0 : g.state == Guard::kAlert ? std::min((world.time - g.since) / 0.3f, 1.0f) : g.state == Guard::kSeek ? 0.55f : 1.0f;
+    p.fallen = g.state == Guard::kDead ? 1 : g.state == Guard::kDying ? std::min((world.time - g.since) / 0.8f, 1.0f) : 0;
+    p.hurt = std::max(0.0f, 1 - (world.time - g.hurtAt) * 3.5f);
+    V3 up = world.map.sectors[size_t(g.sector)].up, to = g.aim - (g.feet + up * 1.35f);
+    if (g.state != Guard::kStasis) p.aimPitch = std::clamp(std::asin(std::clamp(dot(normalize(to), up), -1.0f, 1.0f)), -.8f, .8f);
+    M4 place = world.guardPlace(g);
+    guards_.push_back(record([&] {
+      Bones b = person(guardModel_, g.sector, place, p, std::max(0.0f, 1 - (world.time - g.hurtAt) * 5));
+      if (g.charge >= 0) appendSpark(moving_, point(b[kWeapon], blasterModel_.at("muzzle_a")), 0.03f + 0.09f * g.charge, V3{.4f, 1, .5f} * (0.5f + g.charge));
+    }));
   }
   auto spark = [&](int sector, V3 at, float radius, V3 color) {
     sparks_.push_back({sector, at, record([&] { appendSpark(moving_, at, radius, color); })});
   };
   for (const Bolt& b : world.bolts) {
     V3 along = normalize(b.velocity);
-    for (int i = 0; i < 4; ++i) spark(b.sector, b.position - along * (0.08f * float(i)), 0.09f - 0.018f * float(i), {.4f, 1, .5f});
+    V3 at = b.position + b.drawnOff * std::max(0.0f, 1 - (world.time - b.born) * 5);
+    if (b.owner < 0 && world.time - b.born < 0.02f) continue;  // still inside the barrel
+    V3 color = b.owner < 0 ? V3{.35f, .95f, 1.2f} : V3{.4f, 1, .5f};
+    float size = b.owner < 0 ? 0.05f : 0.09f;
+    for (int i = 0; i < 5; ++i) spark(b.sector, at - along * (size * (b.owner < 0 ? 1.6f : 0.9f) * float(i)), size * (1 - 0.18f * float(i)), color * (1 - 0.15f * float(i)));
   }
   for (const Impact& h : world.impacts) {
     float age = (world.time - h.at) / 0.25f;
-    spark(h.sector, h.position + h.normal * (0.03f + 0.1f * age), 0.09f * (1 - age), h.flesh ? V3{1, .15f, .1f} : V3{1, .8f, .4f});
+    spark(h.sector, h.position + h.normal * (0.03f + 0.1f * age), 0.09f * (1 - age), h.flesh ? V3{1, .15f, .1f} : h.pulse ? V3{.5f, 1, 1.1f} : V3{1, .8f, .4f});
   }
 
   gun_ = {};
@@ -574,7 +604,29 @@ void Renderer::buildMovingParts(const World& world) {
     g.bob = p.walked;
     g.stride = p.grounded ? std::min(length(p.velocity) / 1.8f, 1.5f) : 0.0f;
     g.turned = kCylinder - p.rounds;
-    appendRevolver(moving_, light, g);
+    g.blaster = p.weapon == Player::kBlaster;
+    g.side = p.pulses % 2 ? 1.0f : -1.0f;
+    g.raised = (world.time - p.switchedAt) / kSwitchTime;
+    M4 place = gunPlace(g);
+    GunLight shine = gunLight(light, g);
+    Bones hold;
+    if (g.blaster) {
+      hold[kRoot] = place;
+      appendModel(moving_, blasterModel_, hold, {shine.glows, shine.soft, g.eye});
+      if (g.sinceShot < 0.05f) appendSpark(moving_, point(place, blasterModel_.at(g.side > 0 ? "muzzle_a" : "muzzle_b") + V3{.02f, 0, 0}), 0.03f * (1 - 0.6f * g.sinceShot / 0.05f), {.5f, 1.2f, 1.5f});
+    } else {
+      appendRevolver(moving_, g, place, shine);
+      M4 grip;  // the revolver's grip leans back
+      const float lean = .32f;
+      grip.at(0, 0) = grip.at(2, 2) = std::cos(lean);
+      grip.at(0, 2) = std::sin(lean);
+      grip.at(2, 0) = -std::sin(lean);
+      grip.at(0, 3) = -.068f;
+      grip.at(2, 3) = -.062f;
+      place = place * grip;
+    }
+    hold[kRoot] = place;
+    appendModel(moving_, handModel_, hold, {shine.glows, shine.soft, g.eye});
   });
 
   const Player& p = world.player;
@@ -586,14 +638,16 @@ void Renderer::buildMovingParts(const World& world) {
   }
   float stride = std::min(length(p.velocity) / 1.5f, 1.0f);
   auto body = [&](int sector, const M4& at) {
-    Figure f;
-    f.sector = sector;
-    f.place = at;
-    f.walked = p.walked;
-    f.stride = stride;
-    f.fallen = world.playerDead() ? std::min((world.time - world.diedTime) / 0.8f, 1.0f) : 0;
-    f.flash = std::max(0.0f, 1 - (world.time - world.hurtTime) * 5);
-    Range r = record([&] { appendFigure(moving_, light, f); });
+    Pose pose;
+    pose.armed = !world.playerDead();
+    pose.walked = p.walked;
+    pose.stride = stride;
+    pose.breath = world.time;
+    pose.ready = p.sprinting ? 0.2f : 1.0f;
+    pose.aimPitch = std::clamp(p.pitch, -1.0f, 1.0f);
+    pose.fallen = world.playerDead() ? std::min((world.time - world.diedTime) / 0.8f, 1.0f) : 0;
+    pose.hurt = std::max(0.0f, 1 - (world.time - world.hurtTime) * 3.5f) * .5f;
+    Range r = record([&] { person(playerModel_, sector, at, pose, std::max(0.0f, 1 - (world.time - world.hurtTime) * 5)); });
     bodies_.push_back({sector, point(at, {0, 0, kEyeHeight}), r});
   };
   body(p.sector, place);
@@ -689,7 +743,8 @@ void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const 
                       options.crosshair ? std::clamp(1 - (world.time - world.hurtTime) * 2.5f, 0.0f, 1.0f) : 0.0f,
                       options.crosshair && world.playerDead() ? std::clamp(world.time - world.diedTime, 0.0f, 1.0f) : 0.0f,
                       std::exp(-world.heart * 5) * (health > 0 ? 1.0f : 0.0f),
-                      world.reloading() ? std::clamp(1 - (p.readyAt - world.time) / kReloadTime, 0.0f, 1.0f) : 0.0f, 1.0f, world.time};
+                      world.reloading() ? std::clamp(1 - (p.readyAt - world.time) / kReloadTime, 0.0f, 1.0f) : 0.0f,
+                      p.weapon == Player::kBlaster ? p.battery : -1.0f, world.time};
   SDL_PushGPUFragmentUniformData(cmd, 0, params, sizeof params);
   SDL_DrawGPUPrimitives(pass_, 3, 1, 0, 0);
   SDL_EndGPURenderPass(pass_);

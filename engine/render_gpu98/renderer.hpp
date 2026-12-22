@@ -7,6 +7,7 @@
 #include <optional>
 #include <vector>
 
+#include "model.hpp"
 #include "scene.hpp"
 
 namespace prey {
@@ -76,6 +77,7 @@ class Renderer {
   SDL_GPUTexture *textures_{}, *lightMap_{}, *textures95_{}, *light95_{}, *colors95_{}, *color_{}, *depth_{};
   SDL_GPUBuffer *staticVertices_{}, *movingVertices_{};
   std::optional<SceneGeometry> scene_;
+  Model guardModel_, playerModel_, handModel_, blasterModel_;
   int sky95_{};
   int sector95_{-1};  // the room that is the 1995 map
   float fullSize95_{};  // depth to which its full-size textures are used

@@ -66,6 +66,7 @@ Our own decisions, since nothing documents how the two were to fit together:
 
 - **Scale.** 6,000 map units are a metre. The program's eye is 10,200 units above the ground, ours 1.7 m, so the player is exactly as tall in both.
 - **Holes.** Some floors and walls are drawn but compiled as open space, so in the 1995 program you fall through them. The newer game backs 41 such places with plates 10 cm thick. The exact 1995 mode leaves them alone.
+- **Doubled surfaces.** 24 pairs of polygons lie exactly on each other. Where the larger covers the smaller completely, only the larger is drawn. The exact 1995 mode draws both.
 - **Falling off.** The level floats in open sky. Reaching the bottom of it is death.
 - Where the guards and the portals are.
 

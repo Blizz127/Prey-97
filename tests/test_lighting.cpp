@@ -1,5 +1,6 @@
 #include <sstream>
 
+#include "../engine/render_gpu98/model.hpp"
 #include "../engine/render_gpu98/picture.hpp"
 #include "../engine/render_gpu98/scene.hpp"
 #include "check.hpp"
@@ -161,6 +162,51 @@ int main() {
       CHECK(threw);
     }
     CHECK(resizeTile(decodePicture(packed, "f"), 2) == want);
+  }
+  {  // Models: every shipped one loads, faces outwards, and people have sensible proportions.
+    for (const char* name : {"guard", "player", "hand", "blaster"}) {
+      Model model = loadModel(std::string(PREY_MODEL_DIR) + "/" + name + ".p98model");
+      Bones bones;
+      bool person = name[0] == 'g' || name[0] == 'p';
+      if (person) bones = poseBones({}, M4{});
+      Shine dark{{}, {1, 1, 1}, {5, 0, 1}};
+      float low = 1e9f, high = -1e9f;
+      for (size_t p = 0; p < model.parts.size(); ++p) {
+        Model one = model;
+        one.parts = {model.parts[p]};
+        std::vector<Vertex> v;
+        appendModel(v, one, bones, dark);
+        CHECK(!v.empty() && v.size() % 3 == 0);
+        float volume = 0;  // positive if all triangles are wound to face outwards
+        for (size_t i = 0; i < v.size(); i += 3) {
+          V3 o = v[0].position;
+          volume += dot(v[i].position - o, cross(v[i + 1].position - o, v[i + 2].position - o)) / 6;
+        }
+        CHECK(volume > 0);
+        for (const Vertex& q : v) { low = std::min(low, q.position.z); high = std::max(high, q.position.z); }
+      }
+      if (person) CHECK(std::abs(low) < 0.04f && high > 1.68f && high < 1.92f);
+    }
+    // Hands stay on the weapon and feet near the ground, whatever the pose.
+    for (float walked = 0; walked < 3; walked += 0.1f)
+      for (float ready : {0.0f, 0.5f, 1.0f}) {
+        Pose p;
+        p.armed = true;
+        p.walked = walked;
+        p.stride = 1;
+        p.ready = ready;
+        Bones b = poseBones(p, M4{});
+        CHECK(length(point(b[kHandR], {}) - point(b[kWeapon], {-.015f, -.005f, -.06f})) < 0.03f);
+        CHECK(length(point(b[kHandL], {}) - point(b[kWeapon], {.27f, .015f, -.02f})) < 0.12f);
+        for (int foot : {kFootR, kFootL}) CHECK(std::abs(point(b[size_t(foot)], {}).z - 0.13f) < 0.1f);
+      }
+    for (const char* bad : {"", "part nowhere armor 1 1 1\n", "part root cheese 1 1 1\n", "part root armor 1 1 1\nring 0 0 0 1 1\n", "ring 0 0 0 1 1\n",
+                            "part root armor 1 1 1\nring 0 0 0 1 -1\nring 0 0 1 1 1\n"}) {
+      bool threw = false;
+      std::istringstream in(bad);
+      try { parseModel(in, "t"); } catch (const std::runtime_error&) { threw = true; }
+      CHECK(threw);
+    }
   }
   return finish("lighting");
 }

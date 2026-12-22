@@ -114,6 +114,17 @@ void Mixer::mix(float* out, int frames) {
       out[i * 2 + 1] += v.held * v.right;
     }
   }
+  for (int i = 0; i < frames; ++i) {
+    duck_ += ((speaking() ? 0.55f : 1.0f) - duck_) * kGlide * 0.2f;
+    out[i * 2] *= duck_;
+    out[i * 2 + 1] *= duck_;
+    if (!speaking()) continue;
+    size_t k = size_t(lineAt_);
+    float next = k + 1 < line_.size() ? line_[k + 1] : 0, x = (line_[k] + (next - line_[k]) * float(lineAt_ - double(k))) * 0.85f;
+    out[i * 2] += x;
+    out[i * 2 + 1] += x;
+    lineAt_ += double(kSourceRate) / kOutputRate;
+  }
   for (int i = 0; i < frames * 2; ++i) out[i] = std::tanh(out[i] * volume);  // squeeze instead of clipping
   std::erase_if(voices_, [&](const Voice& v) {
     return v.loop < 0 ? v.at >= double(bank_[size_t(v.sound)].size()) : !v.alive && v.left + v.right < 1e-3f;

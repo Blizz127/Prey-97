@@ -14,7 +14,7 @@ These were read through a summarising tool, so check the original page before re
 
 - **[Textures]** 70 pictures of this version, which the same site took from the 2001 Duke Nukem Forever build. About half still carry dates from August 1997 to October 1998. They belong to others and are **not in this repository**; the game reads them from the player's disk if they are there. Most are for Chapter 1 (house, garage, gas station). About a dozen are the metal walls and floors seen in the E3 1998 portal room. https://duke4ever.altervista.org/prey/files.html
 - **[E3 reports]** Blue's News and others on the 1998 demo: https://www.bluesnews.com/articles/e3.html, http://www.matero.net/games/prey/about/news/98june.html
-- **[Audio]** 37 recorded lines of Talon (5 August 1998, actor unknown) and 41 of his great-grandfather (John William Galt, 21 April 1998) survive. Not listened to and not used. https://duke4ever.altervista.org/prey/audio.html
+- **[Audio]** 37 recorded lines of Talon (5 August 1998, actor unknown) and 41 of his great-grandfather (John William Galt, 21 April 1998) survive. Used if the player has them: `game/voices.cfg` says which line is spoken when. That choice is ours, made from file names and a rough automatic transcript. Nobody here has listened to them. Talon was to sound 26, heroic at heart, cynical and hard-edged (audition text of October 1997). The files are **not in this repository**. https://duke4ever.altervista.org/prey/audio.html
 
 Not used yet: photographs from an artist's backup CD of January 1998.
 
@@ -46,7 +46,7 @@ Not used yet: photographs from an artist's backup CD of January 1998.
 | Health | A meter, with the heartbeat's speed telling the condition. No numbers [Design 5] | Both, beating together. The rates and the 100 points are our choice |
 | Healing | Health stations and a droid instead of pickups [Design 5] | Missing |
 | First weapon | Colt Peacemaker: six shots, reloads itself after the sixth, hits after a slight delay, no visible projectile, a second faster mode [Design 5] | Six shots, automatic reload, no projectile, fast mode on F2. The gun on screen is modelled after the real revolver, not after 1997 art. Hits are immediate. Damage and timing are our choice |
-| First enemy | Humanoid Guard: a basic grunt that uses technology. No numbers [Design 5] | Guard with a blaster. Its health, speed and looks are our own |
+| First enemy | Humanoid Guard: a basic grunt that uses technology. No numbers and no looks [Design 5] | An armoured trooper with mask and visor (`game/models/guard.p98model`), carrying the two-barrelled gun. Its looks, health and speed are our own |
 | Enemy weapon | Multi-blaster pulse: normal damage and some kinetic punch [Design 5] | A slow glowing bolt that pushes the player. That it is slow enough to dodge is our choice |
 | Enemy behaviour | States include stasis, seek, ranged attack while zig-zagging closer, pain, dying, dead [Design 5] | All of these. A short alert before the first shot is our addition. **Hiding, fleeing, groups and melee missing**. Guards have no path-finding: they walk straight to where they last saw the player |
 | Being heard | Running footsteps are audible, walking is silent [Design 5, multiplayer] | Used for guards and for what the player hears. Guards notice running within 6 m, which is our choice |
@@ -59,7 +59,7 @@ Not used yet: photographs from an artist's backup CD of January 1998.
 | Sky | Streaked clouds, orange or red in most shots, blue in one [Shots] | Orange streaked clouds, drawn by our own formula, that also light the level |
 | Health meter | A green outline of a body at the bottom left, with a bright bar across it [Shots] | The same idea, drawn by us. That the bar moves and the body turns yellow and red is our choice |
 | Portal shape | The E3 portal is round, inside three rings in dull red, violet and brown, with an upside-down room behind it [Shots] | Round, with three rings, two of them turning. The room behind it is not upside down |
-| Weapon on screen | A dark two-barrelled gun in several shots [Shots] | Missing. We show the revolver that [Design 5] names first |
+| Second weapon | A dark two-barrelled gun in several shots [Shots]. The document has a "multi-blaster": pulses with some kinetic punch, a second laser mode, batteries, louder with stock and barrel fitted [Design 5]. Whether they are the same gun is not known | We treat them as one: key 2, two barrels taking turns, slow visible pulses that push. The battery, rate, damage and self-refilling are our choice, and so are its exact shapes. **Laser mode, parts, sight and battery pickups missing** |
 | Look | Dark rooms with strongly coloured pools of light, detailed worn textures with raised edges, polished floors that reflect partly [Shots]. The 1997 screenshots are dark, with separate pools of light [Footage] | The 1995 level is lit and textured to match; its 64x64 textures are enlarged to 256x256, so their fine detail is invented. | `combat_lab` and the `slate` and `rust` themes aim for that. The place itself is our own |
 
 ## Original content

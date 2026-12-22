@@ -1,0 +1,147 @@
+# The humanoid guard: a stocky trooper in worn plate over quilted cloth, with a breathing
+# mask and a lit visor. Our own design. The 1997 documents do not say what it looked like.
+# Limb bones run along +z from joint to joint; the chest's z runs up the spine, forward is +x.
+tiles 2
+
+part pelvis cloth .30 .28 .25 sides 10
+ring 0 0 -.14 .115 .10 2.4
+ring 0 0 -.05 .165 .125 2.6
+ring 0 0 .08 .15 .115 2.4
+ring 0 0 .17 .14 .105 2.2
+part pelvis leather .34 .22 .14 sides 10 hard     # belt
+ring 0 0 .045 .172 .135 2.8
+ring 0 0 .105 .168 .13 2.8
+part pelvis metal .55 .48 .36 sides 8 hard        # buckle
+ring .125 0 .04 .04 .02 5
+ring .125 0 .11 .04 .02 5
+both pelvis leather .30 .20 .13 hard              # pouches
+ring .07 -.15 -.03 .035 .05 5
+ring .07 -.155 .07 .04 .055 5
+both pelvis armor .42 .30 .26 hard                # hip plates
+ring -.01 -.185 -.15 .012 .06 4
+ring -.01 -.18 -.02 .02 .09 4
+ring -.01 -.165 .05 .018 .08 4
+
+part chest cloth .32 .29 .26 sides 10
+ring 0 0 -.02 .145 .105 2.3
+ring 0 0 .12 .165 .115 2.4
+ring 0 0 .28 .195 .12 2.4
+ring 0 0 .36 .16 .10 2.2
+ring 0 0 .41 .075 .07 2
+part chest armor .50 .33 .27 sides 12             # breastplate
+ring .02 0 .02 .13 .10 2.8
+ring .035 0 .10 .165 .125 2.8
+ring .045 0 .20 .19 .14 2.8
+ring .035 0 .30 .175 .125 2.6
+ring .015 0 .355 .115 .09 2.4
+part chest armor .30 .27 .26 hard                 # ridge down the middle
+ring .15 0 .05 .022 .015 3
+ring .185 0 .18 .03 .02 3
+ring .16 0 .30 .022 .015 3
+part chest metal .34 .34 .36 sides 8 hard         # pack on the back
+ring -.15 0 .02 .10 .055 5
+ring -.165 0 .10 .12 .07 5
+ring -.165 0 .28 .12 .07 5
+ring -.15 0 .33 .10 .05 5
+both chest metal .5 .42 .3 sides 8                # its two bottles
+ring -.245 -.055 .03 .01 .01
+ring -.245 -.055 .05 .036 .036
+ring -.245 -.055 .25 .036 .036
+ring -.245 -.055 .28 .015 .015
+part chest leather .22 .2 .2 sides 10             # collar
+ring .005 0 .33 .125 .105 2.2
+ring .01 0 .42 .095 .09 2
+ring .01 0 .455 .10 .095 2
+
+part head skin .62 .47 .40 sides 10
+ring .01 0 -.03 .055 .06
+ring .015 0 .05 .062 .075
+ring .02 0 .13 .075 .095
+ring .01 0 .22 .07 .09
+ring 0 0 .26 .03 .04
+part head armor .40 .30 .27 sides 12              # helmet
+ring -.02 0 .085 .088 .10 2.4
+ring -.015 0 .14 .10 .118 2.4
+ring -.005 0 .19 .104 .125 2.3
+ring -.005 0 .245 .088 .108 2.2
+ring -.01 0 .285 .05 .065 2
+ring -.01 0 .298 .008 .01 2
+part head armor .28 .26 .26 hard                  # crest
+ring -.03 0 .24 .014 .10 3
+ring -.03 0 .31 .010 .075 3
+part head metal .30 .30 .32 sides 10 hard         # brow
+ring .085 0 .172 .085 .045 3.5
+ring .10 0 .20 .08 .04 3.5
+part head glow .75 .42 .10 sides 8                # visor
+ring .098 0 .137 .062 .022 3.5
+ring .102 0 .168 .068 .022 3.5
+part head metal .36 .35 .34 sides 10              # breathing mask
+ring .07 0 .015 .038 .045 2.4
+ring .092 0 .05 .055 .055 2.6
+ring .098 0 .10 .06 .045 2.6
+ring .09 0 .135 .055 .03 2.6
+both head metal .5 .42 .3 sides 8 x               # its filters
+ring .10 -.05 .045 .022 .022
+ring .155 -.066 .035 .024 .024
+ring .16 -.067 .035 .012 .012
+
+both arm_r armor .52 .33 .27 sides 10             # shoulder plate
+ring 0 -.02 -.075 .03 .04 2.2
+ring 0 -.028 -.04 .085 .095 2.4
+ring 0 -.03 .03 .095 .105 2.4
+ring 0 -.03 .10 .088 .095 2.4
+both arm_r metal .32 .31 .32 sides 10 hard        # its rim
+ring 0 -.03 .095 .096 .104 2.4
+ring 0 -.03 .115 .093 .10 2.4
+both arm_r cloth .33 .30 .26 sides 8
+ring 0 0 .02 .058 .062
+ring 0 0 .14 .054 .056
+ring 0 0 .27 .042 .045
+ring 0 0 .31 .035 .04
+both forearm_r cloth .30 .27 .24 sides 8
+ring 0 0 -.02 .042 .045
+ring 0 0 .08 .047 .05
+ring 0 0 .22 .034 .036
+both forearm_r armor .44 .31 .26 sides 8          # bracer
+ring 0 0 .045 .054 .058 2.6
+ring 0 0 .10 .056 .06 2.6
+ring 0 0 .20 .044 .046 2.6
+both hand_r leather .20 .17 .15 sides 8           # glove
+ring 0 0 -.045 .036 .038
+ring .003 0 0 .042 .034 2.6
+ring .012 0 .045 .044 .03 2.8
+ring .03 0 .075 .038 .024 2.6
+ring .045 0 .085 .02 .012
+
+both thigh_r cloth .31 .29 .26 sides 8
+ring 0 0 -.06 .085 .09
+ring 0 0 .08 .088 .098
+ring 0 0 .25 .07 .078
+ring 0 0 .42 .055 .06
+both thigh_r armor .46 .32 .27 sides 8            # thigh plate
+ring .025 -.012 .09 .078 .085 2.8
+ring .028 -.012 .20 .076 .08 2.8
+ring .024 -.010 .30 .062 .068 2.8
+both shin_r cloth .28 .26 .24 sides 8
+ring 0 0 -.03 .056 .062
+ring -.012 0 .12 .06 .068
+ring 0 0 .30 .045 .05
+ring 0 0 .40 .042 .046
+both shin_r armor .30 .28 .28 hard                # knee
+ring .045 0 -.06 .035 .02 3
+ring .062 0 -.005 .055 .03 3
+ring .045 0 .06 .04 .02 3
+both shin_r armor .48 .32 .27 sides 8             # shin plate
+ring .018 0 .07 .062 .06 2.8
+ring .016 0 .18 .060 .058 2.8
+ring .012 0 .31 .05 .05 2.8
+both foot_r leather .22 .18 .16 sides 10          # boot
+ring .04 0 -.088 .054 .125 3
+ring .04 0 -.06 .055 .125 3
+ring .02 0 -.025 .05 .09 2.6
+ring 0 0 .03 .05 .058 2.3
+ring 0 0 .11 .054 .06 2.2
+both foot_r metal .34 .33 .34 sides 8             # toe cap
+ring .115 0 -.085 .05 .055 3
+ring .115 0 -.055 .049 .053 3
+ring .10 0 -.035 .035 .035 2.6

@@ -144,6 +144,7 @@ struct Map {
   std::vector<Strip> strips;
   std::vector<Reskin> reskins;
   std::string pictures;  // folder they are in; empty if there is none
+  std::string models;    // folder of the game's models
   Sky sky;
   bool exact95{};                                // nothing but the 1995 game, with its own movement
   int spawnSector{-1};

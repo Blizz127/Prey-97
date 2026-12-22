@@ -44,6 +44,8 @@ const char* kUsage = R"(usage: prey_gpu98 [options]
   --internal-height=N render at N lines and upscale, e.g. 480
   --no-dither16       full colour instead of 16-bit output with 4x4 Bayer dithering
   --sounds=FOLDER     WAV files to use (default: sounds/ next to the game)
+  --voices=DIR        recorded lines and sounds named in the game's voices.cfg (default:
+                      $PREY_AUDIO98, then voices/ in the game's folder)
   --volume=N          0-100 (default 70); 0 turns sound off
   --hud               show the crosshair and meters in captures
   --capture=FILE.bmp  render one frame offscreen and exit
@@ -52,18 +54,20 @@ const char* kUsage = R"(usage: prey_gpu98 [options]
     --push=X,Y,Z      then move the player that far, through any portal
     --wait=SECONDS    let time pass first, for things that move
     --mines=YAW,YAW   throw two mines from there in these directions, then wait 1 s
+    --weapon=N        hold weapon 1 (revolver) or 2 (energy gun)
     --shots=N         fire N times, one after another
     --walk=SECONDS    simulate holding forward before the capture
-controls: WASD run, shift sprint (no firing), alt walk, mouse look, space jump,
+controls: 1 and 2 or the mouse wheel change weapons,
+          WASD run, shift sprint (no firing), alt walk, mouse look, space jump,
           left mouse fire (or restart when dead),
           right mouse throw a portal mine,
           F1 dither, Esc quit
 )";
 
 struct Options {
-  std::string game, scene, map, prototypeRoot, assets95, textures, demo, capture, pose, push, mines, sounds;
+  std::string game, voices, scene, map, prototypeRoot, assets95, textures, demo, capture, pose, push, mines, sounds;
   bool check{}, dither{true}, hud{};
-  int demoFrame{0}, portalDepth{3}, bounces{3}, internalHeight{0}, width{1280}, height{720}, volume{70}, shots{};
+  int demoFrame{0}, portalDepth{3}, bounces{3}, internalHeight{0}, width{1280}, height{720}, volume{70}, shots{}, weapon{1};
   float walk{}, wait{};
 };
 
@@ -103,6 +107,8 @@ Options parseArgs(int argc, char** argv) {
     else if (a == "--push") o.push = value;
     else if (a == "--mines") o.mines = value;
     else if (a == "--wait") o.wait = float(integer(value, 0, 600, "--wait"));
+    else if (a == "--voices") o.voices = value;
+    else if (a == "--weapon") o.weapon = integer(value, 1, 2, "--weapon");
     else if (a == "--shots") o.shots = integer(value, 0, 60, "--shots");
     else if (a == "--walk") o.walk = float(integer(value, 0, 600, "--walk"));
     else if (a == "--portal-depth") o.portalDepth = integer(value, 0, 8, "--portal-depth");
@@ -254,6 +260,20 @@ std::string soundFolder(const Options& o, const Game& game) {
   return {};
 }
 
+prey::VoiceScript voiceScript(const Game& game) {
+  std::ifstream in(game.folder / "voices.cfg");
+  return in ? prey::parseVoices(in, (game.folder / "voices.cfg").string()) : prey::VoiceScript{};
+}
+// Where the recordings are, or empty.
+std::string voiceFolder(const Options& o, const Game& game) {
+  if (!o.voices.empty()) return o.voices;
+  std::error_code ignored;
+  const char* set = std::getenv("PREY_AUDIO98");
+  for (const std::filesystem::path& p : {std::filesystem::path(set ? set : ""), game.folder / "voices"})
+    if (!p.empty() && std::filesystem::is_directory(p, ignored)) return p.string();
+  return {};
+}
+
 int play(prey::World& world, const Options& o, const Game& game, prey::RenderOptions render, const std::vector<prey::CameraPose>& demo) {
   SdlSession sdl(false);
   struct Window {
@@ -268,11 +288,14 @@ int play(prey::World& world, const Options& o, const Game& game, prey::RenderOpt
   std::cout << "renderer: SDL_GPU/" << renderer.driver() << "\n";
   int recorded = 0;
   prey::SoundBank bank;
-  if (o.volume > 0 && !viewer) bank = prey::loadSounds(soundFolder(o, game), recorded);
-  prey::AudioPlayer audio(std::move(bank), float(o.volume) / 100);
+  if (o.volume > 0 && !viewer) bank = prey::loadSounds(soundFolder(o, game), recorded, voiceScript(game), voiceFolder(o, game));
+  prey::Voices voices;
+  if (o.volume > 0 && !viewer) voices = prey::loadVoices(voiceScript(game), voiceFolder(o, game));
+  const size_t spoken = voices.lines.size();
+  prey::AudioPlayer audio(std::move(bank), float(o.volume) / 100, std::move(voices));
   if (audio.working())
     std::cout << "sound: " << SDL_GetCurrentAudioDriver() << ", " << recorded << " recorded, "
-              << (o.volume ? prey::kSoundCount - recorded : 0) << " built in\n";
+              << (o.volume ? prey::kSoundCount - recorded : 0) << " built in, " << spoken << " spoken lines\n";
   else
     std::cout << "sound: off (" << SDL_GetError() << ")\n";
   SDL_SetWindowRelativeMouseMode(window.w, true);
@@ -290,6 +313,8 @@ int play(prey::World& world, const Options& o, const Game& game, prey::RenderOpt
         else if (world.time - world.diedTime > 1) world.restart();
       }
       if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_RIGHT) world.throwMine();
+      if (e.type == SDL_EVENT_MOUSE_WHEEL && !viewer && e.wheel.y != 0)
+        world.takeWeapon(world.player.weapon == prey::Player::kRevolver ? prey::Player::kBlaster : prey::Player::kRevolver);
       if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
         if (e.key.key == SDLK_ESCAPE) running = false;
         if (viewer) {
@@ -298,11 +323,15 @@ int play(prey::World& world, const Options& o, const Game& game, prey::RenderOpt
           if (e.key.key == SDLK_SPACE) world.jump95();
           continue;
         }
+        if (e.key.key == SDLK_1) world.takeWeapon(prey::Player::kRevolver);
+        if (e.key.key == SDLK_2) world.takeWeapon(prey::Player::kBlaster);
         if (e.key.key == SDLK_F1) render.dither16 = !render.dither16;
         if (e.key.key == SDLK_F2) { world.player.fastFire = !world.player.fastFire; world.events.push_back(world.player.fastFire ? "fast fire on" : "fast fire off"); }
       }
     }
     const bool* k = SDL_GetKeyboardState(nullptr);
+    // The energy gun keeps firing while the button is down.
+    if (!viewer && world.player.weapon == prey::Player::kBlaster && (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK)) world.pullTrigger();
     input.forward = float(k[SDL_SCANCODE_W]) - float(k[SDL_SCANCODE_S]);
     input.strafe = float(k[SDL_SCANCODE_D]) - float(k[SDL_SCANCODE_A]);
     input.jump = k[SDL_SCANCODE_SPACE];
@@ -341,6 +370,7 @@ int main(int argc, char** argv) {
       if (loaded.pictures.empty() && !o.textures.empty()) throw std::runtime_error("no " + loaded.reskins[0].file + " in " + o.textures);
       std::cout << "textures of 1998: " << (loaded.pictures.empty() ? "none, using those of 1995" : loaded.pictures) << "\n";
     }
+    loaded.models = (game.folder / "models").string();
     prey::World world(std::move(loaded));
     const prey::Map& m = world.map;
     std::cout << "map " << path << ": " << m.sectors.size() << " sectors, " << m.portals.size() << " portals, "
@@ -371,6 +401,10 @@ int main(int argc, char** argv) {
       char c1, c2;
       if (!(in >> d.x >> c1 >> d.y >> c2 >> d.z)) throw std::runtime_error("--push needs X,Y,Z");
       world.push(d);
+    }
+    if (o.weapon == 2) {
+      world.takeWeapon(prey::Player::kBlaster);
+      for (int i = 0; i < 40; ++i) world.step(1 / 60.f, {});
     }
     for (int i = 0; i < o.shots; ++i) {  // the capture catches the last one as it goes off
       while (i && world.time < world.player.readyAt) world.step(1 / 60.f, {});

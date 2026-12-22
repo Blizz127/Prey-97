@@ -240,6 +240,46 @@ void relitPolygon(SceneGeometry& g, const Map& map, size_t index, const std::vec
                           id < 0 ? Lighting::kFullyLit : g.lighting.uv(id, fan[i].position)});
 }
 
+// The 1995 map has a few polygons that lie exactly on others, which then flicker through each
+// other. Leaves out those that a larger one covers completely.
+std::vector<bool> coveredPolygons(const Prototype95& proto) {
+  struct Flat { std::vector<V3> corners; V3 normal; float d{}, area{}; };
+  std::vector<Flat> flats;
+  auto areaOf = [](const std::vector<V3>& c) {
+    V3 sum;
+    for (size_t k = 1; k + 1 < c.size(); ++k) sum = sum + cross(c[k] - c[0], c[k + 1] - c[0]);
+    return length(sum) / 2;
+  };
+  for (const auto& poly : proto.polygons) {
+    const Prototype95::Vertex* fan = &proto.vertices[size_t(poly.first)];
+    Flat f;
+    f.corners = {fan[0].position, fan[1].position};
+    V3 sum;
+    for (int i = 0; i < poly.count; i += 3) {
+      f.corners.push_back(fan[i + 2].position);
+      sum = sum + cross(fan[i + 1].position - fan[i].position, fan[i + 2].position - fan[i].position);
+    }
+    f.normal = normalize(sum);
+    f.d = dot(f.normal, f.corners[0]);
+    f.area = areaOf(f.corners);
+    flats.push_back(std::move(f));
+  }
+  std::vector<bool> covered(flats.size());
+  for (size_t i = 0; i < flats.size(); ++i)
+    for (size_t j = 0; j < flats.size() && !covered[i]; ++j) {
+      const Flat &small = flats[i], &large = flats[j];
+      if (i == j || covered[j] || small.area < 1e-4f || large.area < small.area - 1e-4f) continue;
+      if (dot(small.normal, large.normal) < 0.9999f || std::abs(small.d - large.d) > 0.004f) continue;
+      std::vector<V3> shared = small.corners;
+      for (size_t k = 0; k < large.corners.size() && !shared.empty(); ++k) {
+        V3 a = large.corners[k], outward = normalize(cross(large.corners[(k + 1) % large.corners.size()] - a, large.normal));
+        if (length(outward) > 0.5f) shared = clipPolygon(shared, outward, dot(outward, a));
+      }
+      covered[i] = shared.size() > 2 && areaOf(shared) > small.area * 0.995f;
+    }
+  return covered;
+}
+
 bool polishedBy(const Map& map, const MirrorFloor& m, const Prototype95::Polygon& poly) {
   const Prototype95::Vertex* fan = &map.prototype->vertices[size_t(poly.first)];
   V3 middle;
@@ -361,7 +401,7 @@ void appendRings(std::vector<Vertex>& out, const Lighting& lighting, int sector,
     }
     // A flat band, with a lit bead along both of its edges.
     float in = half * (1 + .16f * float(ring)) + .004f, wide = .11f, deep = .09f;
-    constexpr int kSides = 20;
+    constexpr int kSides = 24;  // as many as the opening has
     auto at = [&](int i, float r, float d, V3 n) {
       float angle = float(i) / kSides * 6.283185307f;
       V3 out98{std::cos(angle), std::sin(angle), 0}, p = out98 * r + V3{0, 0, d}, normal = out98 * n.x + V3{0, 0, n.z};
@@ -404,20 +444,17 @@ void appendSpark(std::vector<Vertex>& out, V3 c, float radius, V3 color) {
   }
 }
 
-// Modelled after the real single-action revolver that the design document names, not after
-// any 1997 artwork: none of the gun itself was found. Gun space: forward +x, left +y, up +z,
-// with the origin where the barrel meets the cylinder.
-void appendRevolver(std::vector<Vertex>& out, const Lighting& lighting, const HeldGun& g) {
+M4 gunPlace(const HeldGun& g) {
   V3 up = cross(g.right, g.forward);
   auto smooth = [](float t) { t = std::clamp(t, 0.0f, 1.0f); return t * t * (3 - 2 * t); };
-  float kick = g.sinceShot < 0.03f ? g.sinceShot / 0.03f : std::exp(-(g.sinceShot - 0.03f) * 9);
+  float kick = g.sinceShot < 0.03f ? g.sinceShot / 0.03f : std::exp(-(g.sinceShot - 0.03f) * (g.blaster ? 16 : 9));
   float down = g.reload < 0 ? 0 : smooth(g.reload * 5) * smooth((1 - g.reload) * 5);  // lowered and tipped to load
-  float swing = g.bob * 4.2f;
-  V3 at = g.eye + g.forward * (0.36f - 0.05f * kick - 0.04f * down) +
-          g.right * (0.115f - 0.05f * down + std::sin(swing) * 0.006f * g.stride) -
-          up * (0.105f + 0.03f * down - 0.012f * kick + std::abs(std::cos(swing)) * 0.007f * g.stride);
+  float away = 1 - smooth(g.raised), swing = g.bob * 4.2f;
+  V3 at = g.eye + g.forward * ((g.blaster ? 0.38f : 0.36f) - (g.blaster ? 0.035f : 0.05f) * kick - 0.04f * down) +
+          g.right * ((g.blaster ? 0.125f : 0.115f) - 0.05f * down + std::sin(swing) * 0.006f * g.stride) -
+          up * ((g.blaster ? 0.215f : 0.105f) + 0.03f * down - 0.012f * kick + std::abs(std::cos(swing)) * 0.007f * g.stride + 0.28f * away);
   // Barrel up when it kicks, turned a little towards the middle of the view.
-  float rise = 0.45f * kick + 0.75f * down, turn = 0.05f + 0.35f * down;
+  float rise = (g.blaster ? 0.07f : 0.45f) * kick + 0.75f * down - 0.7f * away, turn = 0.05f + 0.35f * down + (g.blaster ? 0.02f + 0.015f * kick * g.side : 0);
   V3 x = normalize(g.forward * std::cos(rise) + up * std::sin(rise) - g.right * turn), y = normalize(cross(up * std::cos(rise) - g.forward * std::sin(rise), x)), z = cross(x, y);
   M4 place;
   V3 axes[3] = {x, y, z};
@@ -425,13 +462,28 @@ void appendRevolver(std::vector<Vertex>& out, const Lighting& lighting, const He
     for (int k = 0; k < 3; ++k) place.at(i, k) = axes[k][i];
     place.at(i, 3) = at[i];
   }
-  Glows glows = lighting.probe(g.sector, g.eye);
-  V3 soft = lighting.ambient(g.sector) + lighting.bouncedBelow(g.sector, g.eye, direction(standingFrame(g.up), {0, 0, -1}));
-  soft = soft * 0.8f + V3{.12f, .12f, .12f};  // never quite lost in the dark
-  for (auto& l : glows) l.color = l.color * 0.6f;  // so close to the eye, full light would dazzle
-  if (g.sinceShot < 0.06f) soft = soft + V3{.3f, .24f, .13f} * (1 - g.sinceShot / 0.06f);
-  const V3 steel{.5f, .52f, .58f}, dark{.3f, .31f, .35f}, wood{.55f, .3f, .16f}, skin{.56f, .43f, .36f}, cloth{.32f, .27f, .22f};
-  auto part = [&](std::vector<Bone> bones, V3 tint, Layer layer = kSkin) { tube(out, glows, soft, place, bones, tint, layer); };
+  return place;
+}
+
+GunLight gunLight(const Lighting& lighting, const HeldGun& g) {
+  GunLight l{lighting.probe(g.sector, g.eye), lighting.ambient(g.sector) + lighting.bouncedBelow(g.sector, g.eye, direction(standingFrame(g.up), {0, 0, -1}))};
+  l.soft = l.soft * 0.8f + V3{.15f, .15f, .15f};  // never quite lost in the dark
+  for (auto& glow : l.glows) glow.color = glow.color * 0.6f;  // so close to the eye, full light would dazzle
+  // One faint light of its own over the left shoulder, so that its shape always shows.
+  l.glows.push_back({g.eye + g.up * 0.7f - g.right * 0.6f - g.forward * 0.1f, V3{.5f, .49f, .48f} + l.soft * 0.4f, 4});
+  if (g.sinceShot < 0.06f) l.soft = l.soft + (g.blaster ? V3{.08f, .22f, .26f} : V3{.3f, .24f, .13f}) * (1 - g.sinceShot / 0.06f);
+  return l;
+}
+
+// Modelled after the real single-action revolver that the design document names, not after
+// any 1997 artwork: none of the gun itself was found. The origin is where the barrel meets
+// the cylinder.
+void appendRevolver(std::vector<Vertex>& out, const HeldGun& g, const M4& place, const GunLight& light) {
+  auto smooth = [](float t) { t = std::clamp(t, 0.0f, 1.0f); return t * t * (3 - 2 * t); };
+  const Glows& glows = light.glows;
+  const V3 soft = light.soft;
+  const V3 steel{.5f, .52f, .58f}, dark{.3f, .31f, .35f}, wood{.42f, .24f, .14f};
+  auto part = [&](std::vector<Bone> bones, V3 tint, Layer layer = kMetal) { tube(out, glows, soft, place, bones, tint, layer); };
 
   part({{{0, 0, 0}, .0095f}, {{.135f, 0, 0}, .0085f}, {{.1351f, 0, 0}, .0045f}, {{.12f, 0, 0}, .0045f}}, steel);  // barrel and muzzle
   part({{{.128f, 0, .009f}, .001f}, {{.129f, 0, .016f}, .0022f}, {{.118f, 0, .009f}, .001f}}, steel);              // front sight
@@ -457,59 +509,8 @@ void appendRevolver(std::vector<Vertex>& out, const Lighting& lighting, const He
   part({{{-.032f, 0, -.038f}, .0018f}, {{-.031f, 0, -.05f}, .0016f}, {{-.026f, 0, -.056f}, .001f}}, steel);
   part({{{-.012f, 0, -.038f}, .0022f}, {{-.014f, 0, -.056f}, .0022f}, {{-.026f, 0, -.064f}, .0022f}, {{-.04f, 0, -.058f}, .0022f}, {{-.046f, 0, -.042f}, .0022f}}, steel);
   // Grip.
-  part({{{-.054f, 0, -.02f}, .009f}, {{-.062f, 0, -.04f}, .0125f}, {{-.071f, 0, -.066f}, .013f}, {{-.085f, 0, -.09f}, .0155f}, {{-.09f, 0, -.1f}, .012f}, {{-.092f, 0, -.103f}, .001f}}, wood, kCrate);
-  // A hand around it: palm, three fingers, trigger finger, thumb, and the sleeve.
-  part({{{-.078f, -.012f, -.036f}, .012f}, {{-.088f, -.014f, -.06f}, .019f}, {{-.1f, -.012f, -.082f}, .02f}, {{-.135f, -.016f, -.1f}, .023f}, {{-.17f, -.022f, -.115f}, .024f}}, skin);
-  for (int i = 0; i < 3; ++i) {
-    float low = -.056f - .017f * float(i), back = -.006f * float(i);
-    part({{{-.082f + back, -.022f, low}, .008f}, {{-.058f + back, -.021f, low}, .0085f}, {{-.047f + back, -.004f, low}, .0085f}, {{-.052f + back, .013f, low}, .0082f}, {{-.068f + back, .019f, low}, .0065f}}, skin);
-  }
-  part({{{-.078f, -.02f, -.04f}, .0085f}, {{-.052f, -.017f, -.044f}, .0078f}, {{-.034f, -.007f, -.05f}, .007f}, {{-.028f, .002f, -.051f}, .005f}}, skin);
-  part({{{-.08f, .002f, -.03f}, .009f}, {{-.068f, .015f, -.022f}, .0085f}, {{-.05f, .017f, -.018f}, .0065f}}, skin);
-  part({{{-.158f, -.02f, -.109f}, .026f}, {{-.165f, -.021f, -.112f}, .033f}, {{-.25f, -.035f, -.15f}, .042f}, {{-.42f, -.06f, -.23f}, .05f}}, cloth, kOrganic);
-
+  part({{{-.054f, 0, -.02f}, .009f}, {{-.062f, 0, -.04f}, .0125f}, {{-.071f, 0, -.066f}, .013f}, {{-.085f, 0, -.09f}, .0155f}, {{-.09f, 0, -.1f}, .012f}, {{-.092f, 0, -.103f}, .001f}}, wood, kLeather);
   if (g.sinceShot < 0.05f) appendSpark(out, point(place, {.165f, 0, 0}), 0.022f * (1 - 0.6f * g.sinceShot / 0.05f), {1.6f, 1.1f, .5f});
-}
-
-// Original stand-in figures, not the 1997 characters.
-void appendFigure(std::vector<Vertex>& out, const Lighting& lighting, const Figure& f) {
-  M4 place = f.place;
-  V3 up = direction(place, {0, 0, 1});
-  if (f.fallen > 0) {  // topples backwards around the heels
-    float a = f.fallen * f.fallen * 1.5f;
-    M4 tilt;
-    tilt.at(0, 0) = tilt.at(2, 2) = std::cos(a);
-    tilt.at(0, 2) = -std::sin(a);
-    tilt.at(2, 0) = std::sin(a);
-    tilt.at(2, 3) = 0.12f * f.fallen;
-    place = place * tilt;
-  }
-  const Glows glows = lighting.probe(f.sector, point(f.place, {0, 0, 1.2f}));
-  V3 soft = lighting.ambient(f.sector) + lighting.bouncedBelow(f.sector, point(f.place, {0, 0, 1}), -up);
-  soft = soft + V3{.9f, .25f, .15f} * f.flash;
-  const V3 coat = f.guard ? V3{.62f, .3f, .22f} : V3{.55f, .6f, .75f}, skin = f.guard ? V3{.75f, .8f, .6f} : V3{.95f, .7f, .55f};
-  const V3 cloth = f.guard ? V3{.3f, .32f, .3f} : V3{.35f, .33f, .4f}, metal{.45f, .47f, .5f};
-  auto limb = [&](std::vector<Bone> bones, V3 tint, Layer layer = kSkin) { tube(out, glows, soft, place, bones, tint, layer); };
-  limb({{{0, 0, .86f}, .03f}, {{0, 0, .9f}, .15f}, {{0, 0, 1.12f}, .15f}, {{0, 0, 1.36f}, .19f}, {{0, 0, 1.47f}, .1f}, {{0, 0, 1.5f}, .05f}}, coat);
-  limb({{{0, 0, 1.48f}, .05f}, {{.01f, 0, 1.56f}, .07f}, {{.02f, 0, 1.65f}, .1f}, {{.01f, 0, 1.74f}, .085f}, {{0, 0, 1.79f}, .02f}}, skin);
-  if (f.guard) {
-    limb({{{0, 0, 1.64f}, .115f}, {{0, 0, 1.7f}, .125f}, {{0, 0, 1.78f}, .09f}, {{0, 0, 1.83f}, .01f}}, metal, kPanel);
-    for (float side : {-1.0f, 1.0f}) limb({{{0, side * .14f, 1.42f}, .03f}, {{0, side * .22f, 1.45f}, .1f}, {{0, side * .3f, 1.4f}, .03f}}, metal, kPanel);
-    limb({{{.3f, -.13f, 1.25f}, .02f}, {{.34f, -.13f, 1.25f}, .05f}, {{.62f, -.13f, 1.27f}, .035f}, {{.66f, -.13f, 1.27f}, .01f}}, metal, kPanel);
-  }
-  float phase = f.walked * 4.2f;
-  for (float side : {-1.0f, 1.0f}) {
-    float swing = std::sin(phase) * side * 0.26f * f.stride, lift = std::max(0.0f, std::cos(phase) * side) * 0.1f * f.stride;
-    V3 hip{0, side * .09f, .9f}, foot{swing, side * .1f, .05f + lift};
-    V3 knee = (hip + foot) * 0.5f + V3{.05f + lift, 0, 0};
-    limb({{hip, .095f}, {knee, .065f}, {foot, .05f}, {foot + V3{.05f, 0, -.02f}, .045f}, {foot + V3{.16f, 0, -.03f}, .02f}}, cloth);
-    // The right arm holds something up in front, the left one swings.
-    V3 shoulder{0, side * .2f, 1.42f};
-    V3 hand = side < 0 ? V3{.42f, -.12f, 1.22f} : V3{.05f + swing * .7f, .27f, .88f};
-    V3 elbow = side < 0 ? V3{.12f, -.27f, 1.12f} : V3{-.04f + swing * .3f, .27f, 1.14f};
-    limb({{shoulder, .07f}, {elbow, .05f}, {hand, .038f}, {hand + (hand - elbow) * .2f, .015f}}, coat);
-  }
-  if (f.charge >= 0) appendSpark(out, point(place, {.72f, -.13f, 1.27f}), 0.04f + 0.1f * f.charge, V3{.4f, 1, .5f} * (0.5f + f.charge));
 }
 
 SceneGeometry buildScene(const Map& map, LightOptions options) {
@@ -540,6 +541,7 @@ SceneGeometry buildScene(const Map& map, LightOptions options) {
       skins.push_back(skin);
       g.textures.push_back(std::move(picture));
     }
+  const std::vector<bool> covered = map.relit ? coveredPolygons(*map.prototype) : std::vector<bool>{};
   auto record = [&](auto&& emit) {
     Range r{uint32_t(g.vertices.size()), 0};
     emit();
@@ -565,7 +567,7 @@ SceneGeometry buildScene(const Map& map, LightOptions options) {
         if (lamp.sector == s) strip(g, lamp);
       if (s == map.prototypeSector && map.relit) {
         for (size_t i = 0; i < map.prototype->polygons.size(); ++i)
-          if (std::none_of(map.mirrors.begin(), map.mirrors.end(), [&](auto& m) { return !m.whole && polishedBy(map, m, map.prototype->polygons[i]); }))
+          if (!covered[i] && std::none_of(map.mirrors.begin(), map.mirrors.end(), [&](auto& m) { return !m.whole && polishedBy(map, m, map.prototype->polygons[i]); }))
             relitPolygon(g, map, i, skins, kLayerCount);
         return;
       }
@@ -588,7 +590,7 @@ SceneGeometry buildScene(const Map& map, LightOptions options) {
   for (const MirrorFloor& m : map.mirrors) g.mirrorFloors.push_back(record([&] {
       if (m.whole) return floorOf(m.sector);
       for (size_t i = 0; map.relit && i < map.prototype->polygons.size(); ++i)
-        if (polishedBy(map, m, map.prototype->polygons[i])) relitPolygon(g, map, i, skins, kLayerCount);
+        if (!covered[i] && polishedBy(map, m, map.prototype->polygons[i])) relitPolygon(g, map, i, skins, kLayerCount);
     }));
   for (const DestructibleWall& w : map.walls)
     g.walls.push_back(record([&] {
@@ -734,6 +736,17 @@ std::vector<uint8_t> buildTexture(int layer) {
           break;
         }
         case kGlow: v = 1 - .55f * std::pow(std::abs(fy - 31.5f) / 31.5f, 3.0f); break;  // a tube, brightest along the middle
+        case kArmor: {  // worn plate: scuffed edges, a few rivets, scratches
+          int edge = std::min({x, y, 63 - x, 63 - y});
+          bool rivet = (x % 32 - 6) * (x % 32 - 6) + (y % 32 - 6) * (y % 32 - 6) < 5;
+          float scratch = noise(fx + fy * .3f, fy * .15f, 32, 61) > .80f ? .16f : 0;
+          v = .46f + noise(fx, fy, 4, 62) * .16f + (noise(fx, fy, 16, 63) - .5f) * .22f + grain + (rivet ? .22f : 0) + scratch + (edge == 0 ? -.2f : edge < 3 ? .1f : 0);
+          break;
+        }
+        case kCloth: v = .46f + (noise(fx, fy * .3f, 8, 64) - .5f) * .34f + ((x + y) % 2 ? .05f : -.05f) + (y % 16 == 0 ? -.1f : 0) + grain; break;
+        case kLeather: v = .46f + (noise(fx, fy, 8, 65) - .5f) * .3f - (std::abs(noise(fx, fy, 16, 66) - .5f) < .05f ? .13f : 0) + grain; break;
+        case kMetal: v = .52f + (noise(fx * .12f, fy, 32, 67) - .5f) * .22f + (noise(fx, fy, 8, 68) - .5f) * .2f + grain; break;
+        case kFlesh: v = .54f + (noise(fx, fy, 8, 69) - .5f) * .14f + (noise(fx, fy, 32, 70) - .5f) * .08f + grain * .6f; break;
         case kTrim: v = .8f + ((x + y) % 16 < 8 ? .15f : 0); break;
         case kSkin: v = .45f + noise(fx, fy, 8, 51) * .35f + (noise(fx, fy, 16, 52) > .62f ? -.18f : 0) + grain; break;
       }

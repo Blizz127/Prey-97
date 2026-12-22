@@ -1,0 +1,43 @@
+# A gloved right fist around a grip that runs along z, and the forearm behind it.
+# Knuckles face +x. Origin: the middle of the grip.
+tiles 7
+part root leather .25 .18 .14 sides 10 x          # back of the hand
+ring -.105 -.012 -.012 .026 .030 2.4
+ring -.070 -.014 -.006 .032 .040 2.6
+ring -.030 -.017 0 .026 .043 3
+ring .000 -.021 0 .015 .040 3
+part root leather .27 .20 .15 x                   # fingers, top to bottom
+ring -.004 -.024 .010 .011 .0098 2.4
+ring .022 -.019 .010 .0115 .0102 2.4
+ring .033 -.004 .010 .010 .0098 2.4
+part root leather .27 .20 .15 x
+ring -.004 -.024 -.0115 .011 .0098 2.4
+ring .021 -.019 -.0115 .0115 .0102 2.4
+ring .032 -.004 -.0115 .010 .0098 2.4
+part root leather .27 .20 .15 x
+ring -.006 -.023 -.032 .010 .0092 2.4
+ring .017 -.018 -.032 .0105 .0094 2.4
+ring .027 -.004 -.032 .009 .0088 2.4
+part root leather .24 .17 .13                     # finger ends, coming round the far side
+ring .024 .012 -.040 .013 .008 2.2
+ring .028 .012 -.012 .015 .0095 2.4
+ring .027 .012 .019 .013 .008 2.2
+part root leather .26 .19 .15 x                   # trigger finger
+ring -.010 -.023 .032 .010 .009
+ring .024 -.021 .033 .0085 .0085
+ring .048 -.012 .032 .007 .007
+part root leather .26 .19 .15 x                   # thumb
+ring -.070 .004 .020 .013 .014
+ring -.030 .019 .034 .011 .011
+ring .010 .021 .038 .008 .008
+part root leather .16 .12 .10 sides 12 x hard     # cuff
+ring -.135 -.013 -.018 .038 .041 2.2
+ring -.095 -.013 -.012 .035 .038 2.2
+part root metal .5 .45 .36 x hard                 # its strap
+ring -.122 -.013 -.016 .0400 .0430 2.2
+ring -.110 -.013 -.014 .0395 .0425 2.2
+part root leather .30 .20 .13 sides 12 x          # sleeve
+ring -.420 -.050 -.105 .062 .066
+ring -.300 -.034 -.066 .054 .058
+ring -.170 -.016 -.027 .042 .046
+ring -.125 -.013 -.017 .040 .044

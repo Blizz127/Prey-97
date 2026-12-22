@@ -1,0 +1,41 @@
+// Who says what, and when. Lines come from a game's voices.cfg; the recordings themselves may
+// be missing, in which case nobody speaks. No SDL, so it can be tested.
+#pragma once
+#include <cstdint>
+#include <istream>
+#include <map>
+#include <string>
+#include <vector>
+
+#include "../core/sound.hpp"
+
+namespace prey {
+
+struct VoiceScript {
+  struct Line { Cue cue; std::string file; };
+  std::vector<Line> lines;
+  std::map<std::string, std::string> sounds;  // built-in sound name -> file that replaces it
+};
+// Lines of "<cue> <file>" and "sound <name> <file>". Throws std::runtime_error with the line.
+VoiceScript parseVoices(std::istream& in, const std::string& source);
+
+class Narrator {
+ public:
+  explicit Narrator(std::vector<Cue> lines = {}) : lines_(std::move(lines)), said_(lines_.size()) {}
+  // What happened since the last call, and `elapsed` seconds. `speaking`: a line is still being
+  // said. Returns the line to say now, or -1.
+  int next(const std::vector<Cue>& cues, float elapsed, bool speaking);
+
+ private:
+  float random();
+  std::vector<Cue> lines_;
+  std::vector<int> said_;  // how often each line was used
+  float quiet_{100};       // seconds since the last line ended
+  int last_{-1};
+  bool pending_{};
+  Cue wanted_{};
+  float waited_{};
+  uint32_t seed_{7};
+};
+
+}  // namespace prey

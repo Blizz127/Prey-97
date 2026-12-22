@@ -703,5 +703,45 @@ int main() {
   testShooting();
   testGuards();
   testInteraction();
+  {  // The energy gun: slow pulses that push, hurt through portals, and drain a battery.
+    std::istringstream in("version 1\nsector a slate 0 0 0 20 6 4\nspawn a 2 3 1.7 0\nguard a 9 3 0 0\n");
+    World w(parseMap(in, "test"));
+    CHECK(w.cues.size() == 1 && w.cues[0] == Cue::kStart);
+    for (int i = 0; i < 30; ++i) w.step(1 / 60.f, {});
+    w.takeWeapon(Player::kBlaster);
+    w.pullTrigger();
+    CHECK(w.bolts.empty());  // not while it is being drawn
+    for (int i = 0; i < 30; ++i) w.step(1 / 60.f, {});
+    w.player.pitch = -0.05f;
+    w.pullTrigger();
+    CHECK(w.bolts.size() == 1 && w.bolts[0].owner == -1 && w.player.battery < 1);
+    CHECK(w.guards[0].health == kGuardHealth);  // it has not arrived yet
+    for (int i = 0; i < 30; ++i) w.step(1 / 60.f, {});
+    CHECK(w.guards[0].health < kGuardHealth);
+    for (int i = 0; i < 600 && w.guards[0].alive(); ++i) {
+      V3 to = normalize(w.guards[0].feet + V3{0, 0, 1.1f} - w.player.eye);
+      w.player.yaw = std::atan2(to.y, to.x);
+      w.player.pitch = std::asin(to.z);
+      w.pullTrigger();
+      w.step(1 / 60.f, {});
+    }
+    CHECK(!w.guards[0].alive() && w.cues.back() == Cue::kClear);
+    w.player.battery = 0;
+    size_t flying = w.bolts.size();
+    w.pullTrigger();
+    CHECK(w.bolts.size() == flying);
+    for (int i = 0; i < 60 * 16; ++i) w.step(1 / 60.f, {});
+    CHECK(w.player.battery == 1);
+    // An empty revolver is still empty after a change, and is loaded then.
+    w.takeWeapon(Player::kRevolver);
+    w.player.rounds = 0;
+    w.takeWeapon(Player::kBlaster);
+    for (int i = 0; i < 300; ++i) w.step(1 / 60.f, {});
+    CHECK(w.player.rounds == 0 && !w.reloading());
+    w.takeWeapon(Player::kRevolver);
+    CHECK(w.reloading());
+    for (int i = 0; i < 120; ++i) w.step(1 / 60.f, {});
+    CHECK(w.player.rounds == kCylinder);
+  }
   return finish("world");
 }

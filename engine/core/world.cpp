@@ -43,6 +43,7 @@ World::World(Map m) : map(std::move(m)) {
     g.yaw = p.yaw;
     guards.push_back(g);
   }
+  if (!map.exact95) cues.push_back(Cue::kStart);
   updateRips();
 }
 
@@ -101,6 +102,7 @@ bool World::enterRip(const Rip& rip) {
     player = q;
     ++portalCrossings;
     emitOwn(Sound::kCross, 0.8f);
+    if (rip.link < int(map.rips.size())) cues.push_back(Cue::kRip);
     events.push_back(rip.link < int(map.rips.size()) ? "rip " + map.rips[size_t(exit.link)].name : "rip mine");
     return true;
   }
@@ -175,6 +177,7 @@ void World::moveMine(Mine& m, float dt) {
     if (mines.size() == 2) {
       minesOpened_ = time;
       events.push_back("mines opened");
+      cues.push_back(Cue::kMines);
       for (const Mine& o : mines) emit(Sound::kRipOpen, o.sector, o.position + map.sectors[size_t(o.sector)].up);
     }
   } else {
@@ -410,7 +413,8 @@ void World::substep(float dt, const Input& input) {
       guardBoxes_.push_back(guardBody(g));
       guardSectors_.push_back(g.sector);
     }
-  if (player.rounds == 0 && time >= player.readyAt) player.rounds = kCylinder;
+  if (reloading() && time >= player.readyAt) player.rounds = kCylinder;
+  if (time - shotTime > 1 || player.weapon != Player::kBlaster) player.battery = std::min(1.0f, player.battery + kBatteryRefill * dt);
   V3 up = player.up();
   V3 wish = player.heading() * input.forward + player.right() * input.strafe;
   if (length(wish) > 1) wish = normalize(wish);

@@ -28,6 +28,13 @@ constexpr float kBoltDamage = 12;
 constexpr int kCylinder = 6;             // documented: six shots, then it reloads by itself
 constexpr float kShotInterval = 0.4f;
 constexpr float kReloadTime = 1.8f;
+// The energy gun. That it fires slow pulses with a kinetic punch, and runs on batteries, is
+// documented. The numbers, and that its battery refills by itself, are ours.
+constexpr float kPulseDamage = 16;
+constexpr float kPulseInterval = 0.17f;
+constexpr float kPulseCost = 1 / 30.0f;      // of the battery
+constexpr float kBatteryRefill = 1 / 14.0f;  // per second, after a second's rest
+constexpr float kSwitchTime = 0.45f;
 constexpr float kStride = 0.748f;        // metres per footstep, matching the leg animation
 // The document lets the heartbeat's speed tell the player's health. Beats per second.
 constexpr float heartRate(float health) { return 1.1f + 1.6f * (1 - health / kPlayerHealth); }
@@ -58,8 +65,12 @@ struct Player {
   float yaw{}, pitch{};
   bool grounded{}, sprinting{}, fastFire{};
   float health{kPlayerHealth};
+  enum Weapon { kRevolver, kBlaster } weapon{kRevolver};
   int rounds{kCylinder};
-  float readyAt{};  // when the revolver can fire next
+  float battery{1};
+  int pulses{};     // fired so far; the barrels take turns
+  float readyAt{};  // when the weapon in hand can fire next
+  float switchedAt{-100};
   float walked{};  // distance covered on foot, drives the leg animation
   float stepLag{};  // how far the drawn eye trails behind after a stair; fades out
 
@@ -116,17 +127,18 @@ struct Guard {
 };
 
 struct Bolt {
-  int sector{}, owner{};
+  int sector{}, owner{};  // which guard fired it, or -1: the player
   V3 position, velocity;
   float born{};
   int portalsCrossed{};
+  V3 drawnOff{};  // drawn this far off its path at first, so that it seems to leave the barrel
 };
 
 struct Impact {
   int sector{};
   V3 position, normal;
   float at{};
-  bool flesh{};
+  bool flesh{}, pulse{};
 };
 
 // A free-standing portal as it is right now.
@@ -163,10 +175,11 @@ class World {
   RayHit fire();
   // The trigger: fire() limited by the revolver's six rounds and rate of fire.
   void pullTrigger();
+  void takeWeapon(Player::Weapon w);
   // Starts the level over, after a death.
   void restart();
   bool playerDead() const { return player.health <= 0; }
-  bool reloading() const { return player.rounds == 0; }
+  bool reloading() const { return player.weapon == Player::kRevolver && player.rounds == 0; }
   void hurtPlayer(float amount, V3 push, bool viaPortal);
   void hurtGuard(int guard, float amount, V3 from);
   Box guardBody(const Guard& g) const;
@@ -191,6 +204,7 @@ class World {
   std::vector<bool> triggerFired;
   Heard hear(int sector, V3 position) const;
   std::vector<SoundEvent> sounds;  // like events: the host drains it
+  std::vector<Cue> cues;           // the same, for voices
   float heart{};                   // position in the current heartbeat, 0..1
   std::vector<std::string> events;  // appended to; the host drains it
   float time{};

@@ -8,7 +8,7 @@
 namespace prey {
 
 enum class Sound {
-  kShot, kReload, kHitWall, kHitFlesh, kCharge, kBolt, kBoltHit,
+  kShot, kPulse, kSwitch, kReload, kHitWall, kHitFlesh, kCharge, kBolt, kBoltHit,
   kGuardAlert, kGuardPain, kGuardDeath, kHurt, kDeath, kHeartbeat,
   kStep, kJump, kLand, kCross, kMineThrow, kMineLand, kRipOpen, kRipClose, kBreak,
   kRipHum, kAmbience,  // these two loop
@@ -16,11 +16,15 @@ enum class Sound {
 };
 constexpr int kSoundCount = int(Sound::kCount);
 constexpr std::array<const char*, kSoundCount> kSoundNames = {
-    "shot", "reload", "hit_wall", "hit_flesh", "charge", "bolt", "bolt_hit",
+    "shot", "pulse", "switch", "reload", "hit_wall", "hit_flesh", "charge", "bolt", "bolt_hit",
     "guard_alert", "guard_pain", "guard_death", "hurt", "death", "heartbeat",
     "step", "jump", "land", "cross", "mine_throw", "mine_land", "rip_open", "rip_close", "break",
     "rip_hum", "ambience"};
 constexpr bool loops(Sound s) { return s == Sound::kRipHum || s == Sound::kAmbience; }
+
+// Moments at which somebody may say something. What is said is up to the game's voices.cfg.
+enum class Cue { kStart, kSpotted, kKill, kMines, kRip, kBadlyHurt, kDeath, kReturn, kClear, kCount };
+constexpr std::array<const char*, int(Cue::kCount)> kCueNames = {"start", "spotted", "kill", "mines", "rip", "badly_hurt", "death", "return", "clear"};
 
 struct SoundEvent {
   Sound sound{};
