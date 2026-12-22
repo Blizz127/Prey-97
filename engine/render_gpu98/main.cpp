@@ -545,6 +545,8 @@ int main(int argc, char** argv) {
       if (!(in >> d.x >> c1 >> d.y >> c2 >> d.z)) throw std::runtime_error("--push needs X,Y,Z");
       world.push(d);
     }
+    if (o.weapon != 1 || o.nuke >= 0 || o.shots) world.player.has[0] = world.player.has[1] = world.player.has[2] = true;  // to look at them
+    if (o.shots && o.weapon == 1) world.takeWeapon(prey::Player::kRevolver);
     if (o.weapon != 1) {
       world.takeWeapon(o.weapon == 2 ? prey::Player::kBlaster : prey::Player::kWrench);
       for (int i = 0; i < 40; ++i) world.step(1 / 60.f, {});

@@ -828,7 +828,7 @@ void World::updateEvents(float) {
   Box body = player.body();
   for (size_t i = 0; i < map.items.size(); ++i) {
     const Item& t = map.items[i];
-    if (!itemTaken[i] && t.sector == player.sector && overlaps(body, {t.foot - V3{.5f, .5f, .9f}, t.foot + V3{.5f, .5f, .5f}})) take(int(i));
+    if (!itemTaken[i] && t.sector == player.sector && overlaps(body, {t.foot - V3{.65f, .65f, .9f}, t.foot + V3{.65f, .65f, .5f}})) take(int(i));
   }
   for (const Fire& f : map.fires) {
     V3 up = map.sectors[size_t(f.sector)].up, to = player.feet() - f.foot;

@@ -902,6 +902,17 @@ struct Walk : World {
     if (leaveFor.empty()) std::cerr << "  stuck at " << player.eye.x << " " << player.eye.y << " on the way to " << x << " " << y << "\n";
     return !leaveFor.empty();
   }
+  // Straight ahead until the player is in that room.
+  bool into(const char* room, float degrees) {
+    face(degrees);
+    for (int i = 0; i < 60 * 8; ++i) {
+      if (map.sectors[size_t(player.sector)].name == room) return true;
+      player.health = kPlayerHealth;
+      step(1 / 60.f, {1, 0, false});
+    }
+    std::cerr << "  no way into " << room << " from " << player.eye.x << " " << player.eye.y << "\n";
+    return false;
+  }
   void face(float degrees, float pitch = 0) {
     player.yaw = degrees * 0.0174533f;
     player.pitch = pitch;
@@ -983,6 +994,63 @@ static void testGasStation() {
   CHECK(w.leaveFor == "canyon");
 }
 
+static void testMissileBase() {
+  Walk w("missile_base");
+  w.player.has[Player::kRevolver] = true;
+  CHECK(w.map.sectors.size() == 8 && w.map.guards.size() == 12);
+  CHECK(w.to(22, 11.8f) && w.to(27, 16) && w.to(27, 22) && saw(w, "beast alerted"));
+  w.go(8);
+  CHECK(saw(w, "bitten"));
+  w.killAll();
+  CHECK(w.to(28, 30) && w.into("stairs", 90));
+  CHECK(w.to(101.5f, 12.5f) && w.player.feet().z < -4.3f && w.into("control", 90));
+  // The silo stays shut until the power is on.
+  CHECK(w.to(203, 9.6f));
+  w.face(90);
+  w.use();
+  CHECK(w.message == "It is locked." && w.to(205.2f, 9.6f));
+  w.face(90, -0.3f);
+  w.use();
+  w.go(3);
+  CHECK(saw(w, "used power") && w.doors[0].open > 0.9f && saw(w, "beast alerted"));
+  w.killAll();
+  CHECK(w.to(203, 9.4f) && w.into("silo", 90) && w.player.feet().z > 11.9f);
+  w.go(1);
+  // All the way down along the walls.
+  CHECK(w.to(313.5f, 1.2f) && w.to(316.0f, 2.8f) && w.to(318.8f, 4.0f) && w.to(318.8f, 15.5f));
+  CHECK(std::abs(w.player.feet().z - 8) < 0.05f);
+  w.killAll();
+  CHECK(w.to(317.0f, 16.6f) && w.to(314.4f, 18.2f) && w.to(304.4f, 18.4f) && w.to(302.8f, 16.8f) && std::abs(w.player.feet().z - 4) < 0.05f);
+  CHECK(w.to(301.4f, 15.2f) && w.to(301.3f, 10.0f) && w.to(301.3f, 5.4f) && w.player.feet().z < 0.5f && w.to(303.2f, 5.2f) && w.player.feet().z < 0.05f);
+  CHECK(w.to(304.5f, 10) && w.to(307.5f, 15.5f) && w.into("tunnel", 90));
+  // The wall does not give way to one shot, but to the drums in front of it.
+  CHECK(w.to(402, 17.5f));
+  w.go(1);
+  w.takeWeapon(Player::kRevolver);
+  w.go(1);
+  w.face(90, -0.2f);
+  for (int i = 0; i < 6; ++i) { w.pullTrigger(); w.go(0.6f); }
+  CHECK(saw(w, "explosion") && saw(w, "destroyed weak10") && saw(w, "destroyed weak20"));
+  CHECK(w.to(402, 22.0f) && w.into("old_alien", 90));
+  w.go(1);
+  w.killAll();
+  CHECK(w.to(505.5f, 6.2f) && w.to(508.2f, 8.4f) && w.to(509.2f, 8.9f) && w.player.has[Player::kBlaster]);
+  w.go(4);
+  CHECK(w.doors[1].open > 0.9f);
+  w.killAll();
+  CHECK(w.to(509.0f, 7.4f) && w.to(512.5f, 8) && w.to(517.2f, 9) && w.into("new_alien", 0) && w.to(609, 4) && w.alive() == 3);
+  w.killAll();
+  CHECK(w.to(626, 4) && w.into("way_out", 0) && w.to(709.5f, 2.5f) && w.leaveFor == "canyon");
+
+  Walk c("canyon");
+  CHECK(c.to(23.2f, 15) && c.alive() == 4);
+  c.go(6);
+  c.killAll();
+  CHECK(c.to(24.0f, 21) && c.to(23, 31.5f) && c.to(23, 36));
+  c.killAll();
+  CHECK(c.to(23, 40.5f) && c.player.feet().z > 2.3f && c.to(23, 43) && c.message.find("Chapter 1") != std::string::npos);
+}
+
 static void testInteraction() {
   QuickWorld w(loadMap(maps + "/ch01_earth_opening.p98map"));
   // Shoot the holding-chamber bulkhead from the opening room, through the portal.
@@ -1016,6 +1084,7 @@ int main() {
   testCampaignParts();
   testHouse();
   testGasStation();
+  testMissileBase();
   testInteraction();
   {  // The energy gun: slow pulses that push, hurt through portals, and drain a battery.
     std::istringstream in("version 1\nsector a slate 0 0 0 20 6 4\nspawn a 2 3 1.7 0\nguard a 9 3 0 0\n");

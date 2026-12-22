@@ -35,7 +35,8 @@ def box(x0, y0, z0, x1, y1, z1, mat, **sides):
 
 
 def brush(planes):
-    say(f'brush {R} ' + '  '.join(f'{f(*n)} {f(round(d, 4))} {m}' for n, d, m in planes))
+    fine = lambda v: f'{v:.6f}'.rstrip('0').rstrip('.')  # a small error in a normal is a large one far away
+    say(f'brush {R} ' + '  '.join(f"{' '.join(map(fine, n))} {fine(d)} {m}" for n, d, m in planes))
 
 
 def wall_x(y0, y1, x0, x1, top, south, north, holes=()):
@@ -274,3 +275,60 @@ def drum(name, x, y, z=0.0, blast=0):
     extra = {'blast': blast} if blast else {}
     breakable(name, x - .29, y - .29, z, x + .29, y + .29, z + .88, 'none', 2, 'drum_paint', **extra)
     prop('oil_drum', x, y, z, (x * 37 + y * 53) % 360, name)
+
+
+def room(name, theme, x0, y0, z0, x1, y1, z1, walls='auto', floor='auto', ceiling='auto'):
+    say(f'sector {name} {theme} {f(x0, y0, z0, x1, y1, z1)}')
+    ROOMS[name] = (x0, y0, z0, x1, y1, z1)
+    say(f'look {name} {walls} {floor} {ceiling}')
+
+
+ROOMS = {}
+
+
+def join(a, side_a, at_a, z_a, b, side_b, at_b, z_b, size=2.4, glowing=False):
+    """A square opening between two rooms, by portals. side: n s e w; at: the middle along the
+    wall; z: its lower edge. The rooms may lie anywhere."""
+    def place(name, side, at, z):
+        x0, y0, z0, x1, y1, z1 = ROOMS[name]
+        x, y = {'n': (at, y1), 's': (at, y0), 'e': (x1, at), 'w': (x0, at)}[side]
+        right = {'n': (-1, 0, 0), 's': (1, 0, 0), 'e': (0, 1, 0), 'w': (0, -1, 0)}[side]
+        return f(x, y, z + size / 2, *right, 0, 0, 1, 0 if glowing else 1, size)
+
+    say(f'portal {a}_{b} {a} {b} {place(a, side_a, at_a, z_a)}')
+    say(f'portal {b}_{a} {b} {a} {place(b, side_b, at_b, z_b)}')
+
+
+def pillar(x, y, z0, z1, r, mat, sides=8, lean=(0.0, 0.0), taper=0.0):
+    """An upright prism; lean: metres it moves in x and y over its height; taper: how much thinner on top."""
+    planes, h = [], z1 - z0
+    for i in range(sides):
+        a = 2 * math.pi * (i + .5) / sides
+        nx, ny = math.cos(a), math.sin(a)
+        nz = -(nx * lean[0] + ny * lean[1] - taper) / h
+        n = math.sqrt(1 + nz * nz)
+        n = (round(nx / n, 6), round(ny / n, 6), round(nz / n, 6))
+        planes.append((n, n[0] * (x + r * math.cos(a)) + n[1] * (y + r * math.sin(a)) + n[2] * z0, mat))
+    planes += [((0, 0, 1), z1, mat), ((0, 0, -1), -z0, mat)]
+    brush(planes)
+
+
+def pipe(axis, a0, a1, u, z, r, mat, sides=8):
+    """A pipe along x or y. u: its other coordinate."""
+    planes = []
+    for i in range(sides):
+        a = 2 * math.pi * (i + .5) / sides
+        c, s = round(math.cos(a), 6), round(math.sin(a), 6)
+        planes.append(((0, c, s) if axis == 'x' else (c, 0, s), c * u + s * z + r, mat))
+    e = (1, 0, 0) if axis == 'x' else (0, 1, 0)
+    planes += [(e, a1, mat), (tuple(-v for v in e), -a0, mat)]
+    brush(planes)
+
+
+def flight(x, y, z, way, steps, rise, run, wide, mat, thick=.18):
+    """Stairs that go down from z. way: 'n' 's' 'e' 'w'; x, y: the middle of their upper edge."""
+    for i in range(steps):
+        top, a, b = z - rise * (i + 1), run * i, run * (i + 1)
+        x0, y0, x1, y1 = {'n': (x - wide / 2, y + a, x + wide / 2, y + b), 's': (x - wide / 2, y - b, x + wide / 2, y - a),
+                          'e': (x + a, y - wide / 2, x + b, y + wide / 2), 'w': (x - b, y - wide / 2, x - a, y + wide / 2)}[way]
+        box(x0, y0, top - thick, x1, y1, top, mat)

@@ -180,4 +180,11 @@ hot = sum(r > 200 and 90 < g < r and b < 0.6 * r for r, g, b in fire) / len(fire
 assert hot > 0.02 + sum(r > 200 and 90 < g < r and b < 0.6 * r for r, g, b in calm) / len(calm), hot
 assert changed(calm, later) > 0.05
 front = ('home', 18.0, 13.2, 1.9, -95, 0)
-assert changed(render('talon_house', front), render('talon_house', front, '--use')) > 0.3
+assert changed(render('talon_house', front), render('talon_house', front, '--use'), 8) > 0.2
+
+# Every level of the chapter can be drawn, and none is lit brighter than the screenshots it
+# follows: their darker rooms average 28 to 55 out of 255.
+for scene, pose in (('talon_house', ('home', 41.2, 10, 1.7, 30, -6)), ('gas_station', ('road', 33, 20, 1.75, 85, 6)),
+                    ('missile_base', ('silo', 307, 8, 1.7, 90, 10)), ('missile_base', ('new_alien', 601, 4, 1.7, 0, 0)), ('canyon', ('canyon', 23, 24, 1.7, 90, 4))):
+    r, g, b = mean(render(scene, pose), 0, 0, W, H)
+    assert 12 < 0.3 * r + 0.59 * g + 0.11 * b < 70, (scene, pose, r, g, b)

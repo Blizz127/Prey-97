@@ -83,7 +83,9 @@ Portal readPortal(LineReader& r, const Map& map, int from, int to, std::string n
   p.frame.center = r.vec("portal center");
   p.frame.right = r.vec("portal right");
   p.frame.up = r.vec("portal up");
-  if (r.number("portal flags") != 0) r.fail("portal flags are reserved and must be 0");
+  float flags = r.number("portal flags");
+  if (flags != 0 && flags != 1) r.fail("portal flags must be 0, or 1 for no rim");
+  p.plain = flags == 1;
   p.half = r.number("portal size") * 0.5f;
   if (p.half <= 0) r.fail("portal size must be positive");
   r.done();

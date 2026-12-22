@@ -9,3 +9,4 @@ game/textures/
 *.tga
 *.TGA
 voices/
+__pycache__/

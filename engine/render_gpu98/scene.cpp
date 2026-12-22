@@ -128,7 +128,7 @@ void face(SceneGeometry& g, bool shell, int sector, const Box& b, int axis, bool
       for (const Portal* p : holes) {
         float d = std::max(std::abs(cu - p->frame.center[ua]), std::abs(cv - p->frame.center[va]));
         open |= d < p->half;
-        rim |= d < p->half + kTrimWidth;
+        rim |= !p->plain && d < p->half + kTrimWidth;
       }
       if (open) continue;
       auto make = [&](float u, float v) {

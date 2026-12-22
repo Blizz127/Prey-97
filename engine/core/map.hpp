@@ -26,6 +26,7 @@ struct Portal {
   float half{1};
   int axis{};        // world axis of the normal: 0=x, 1=y, 2=z
   bool maxSide{};    // on the sector's max face for that axis
+  bool plain{};      // without a glowing rim, for ordinary doorways
   M4 through;        // this room -> linked room
 };
 struct MirrorFloor {

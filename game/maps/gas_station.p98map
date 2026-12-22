@@ -112,12 +112,12 @@ box road 18.3 19.7 0.45 18.45 21.9 0.68 bus_dark
 box road 7.38 19.7 0.45 7.5 21.9 0.68 bus_dark
 box road 18.3 20.05 0.95 18.34 20.31 1.21 head_lamp
 box road 7.47 19.73 1.05 7.5 19.97 1.25 tail_lamp
-brush road 0.924 0 0.383 9.468 tyre  0.383 0 0.924 4.597 tyre  -0.383 0 0.924 -2.674 tyre  -0.924 0 0.383 -8.085 tyre  -0.924 0 -0.383 -8.468 tyre  -0.383 0 -0.924 -3.597 tyre  0.383 0 -0.924 3.674 tyre  0.924 0 -0.383 9.085 tyre  0 1 0 19.95 tyre  0 -1 0 -19.61 tyre
-brush road 0.924 0 0.383 16.305 tyre  0.383 0 0.924 7.429 tyre  -0.383 0 0.924 -5.505 tyre  -0.924 0 0.383 -14.922 tyre  -0.924 0 -0.383 -15.305 tyre  -0.383 0 -0.924 -6.429 tyre  0.383 0 -0.924 6.505 tyre  0.924 0 -0.383 15.922 tyre  0 1 0 19.95 tyre  0 -1 0 -19.61 tyre
+brush road 0.92388 0 0.382683 9.468202 tyre  0.382683 0 0.92388 4.597429 tyre  -0.382683 0 0.92388 -2.673548 tyre  -0.92388 0 0.382683 -8.085519 tyre  -0.92388 0 -0.382683 -8.468202 tyre  -0.382683 0 -0.92388 -3.597429 tyre  0.382683 0 -0.92388 3.673548 tyre  0.92388 0 -0.382683 9.085519 tyre  0 1 0 19.95 tyre  0 -1 0 -19.61 tyre
+brush road 0.92388 0 0.382683 16.304913 tyre  0.382683 0 0.92388 7.429283 tyre  -0.382683 0 0.92388 -5.505403 tyre  -0.92388 0 0.382683 -14.92223 tyre  -0.92388 0 -0.382683 -15.304913 tyre  -0.382683 0 -0.92388 -6.429283 tyre  0.382683 0 -0.92388 6.505403 tyre  0.92388 0 -0.382683 15.92223 tyre  0 1 0 19.95 tyre  0 -1 0 -19.61 tyre
 box road 18.3 21.29 0.95 18.34 21.55 1.21 head_lamp
 box road 7.47 21.63 1.05 7.5 21.87 1.25 tail_lamp
-brush road 0.924 0 0.383 9.468 tyre  0.383 0 0.924 4.597 tyre  -0.383 0 0.924 -2.674 tyre  -0.924 0 0.383 -8.085 tyre  -0.924 0 -0.383 -8.468 tyre  -0.383 0 -0.924 -3.597 tyre  0.383 0 -0.924 3.674 tyre  0.924 0 -0.383 9.085 tyre  0 1 0 21.99 tyre  0 -1 0 -21.65 tyre
-brush road 0.924 0 0.383 16.305 tyre  0.383 0 0.924 7.429 tyre  -0.383 0 0.924 -5.505 tyre  -0.924 0 0.383 -14.922 tyre  -0.924 0 -0.383 -15.305 tyre  -0.383 0 -0.924 -6.429 tyre  0.383 0 -0.924 6.505 tyre  0.924 0 -0.383 15.922 tyre  0 1 0 21.99 tyre  0 -1 0 -21.65 tyre
+brush road 0.92388 0 0.382683 9.468202 tyre  0.382683 0 0.92388 4.597429 tyre  -0.382683 0 0.92388 -2.673548 tyre  -0.92388 0 0.382683 -8.085519 tyre  -0.92388 0 -0.382683 -8.468202 tyre  -0.382683 0 -0.92388 -3.597429 tyre  0.382683 0 -0.92388 3.673548 tyre  0.92388 0 -0.382683 9.085519 tyre  0 1 0 21.99 tyre  0 -1 0 -21.65 tyre
+brush road 0.92388 0 0.382683 16.304913 tyre  0.382683 0 0.92388 7.429283 tyre  -0.382683 0 0.92388 -5.505403 tyre  -0.92388 0 0.382683 -14.92223 tyre  -0.92388 0 -0.382683 -15.304913 tyre  -0.382683 0 -0.92388 -6.429283 tyre  0.382683 0 -0.92388 6.505403 tyre  0.92388 0 -0.382683 15.92223 tyre  0 1 0 21.99 tyre  0 -1 0 -21.65 tyre
 box road 8.5 19.8 0.3 17.1 21.8 0.5 bus_dark
 box road 18.4 19.4 0 19.3 22.6 1 cliff
 box road 18.9 21.2 0 20.2 23.4 0.7 cliff
@@ -409,71 +409,71 @@ box road 67.9 30.08 0.5 68.06 31.92 0.68 chrome
 box road 62.9 30.08 0.5 63 31.92 0.66 chrome
 box road 67.9 30.23 0.78 67.94 30.45 0.98 head_lamp
 box road 62.97 30.14 0.8 63 30.26 1.02 tail_lamp
-brush road 0.924 0 0.383 59.58 tyre  0.383 0 0.924 25.165 tyre  -0.383 0 0.924 -23.78 tyre  -0.924 0 0.383 -58.584 tyre  -0.924 0 -0.383 -58.86 tyre  -0.383 0 -0.924 -24.445 tyre  0.383 0 -0.924 24.5 tyre  0.924 0 -0.383 59.304 tyre  0 1 0 30.3 tyre  0 -1 0 -30.06 tyre
-brush road 0.924 0 0.383 62.49 tyre  0.383 0 0.924 26.371 tyre  -0.383 0 0.924 -24.985 tyre  -0.924 0 0.383 -61.495 tyre  -0.924 0 -0.383 -61.77 tyre  -0.383 0 -0.924 -25.651 tyre  0.383 0 -0.924 25.705 tyre  0.924 0 -0.383 62.215 tyre  0 1 0 30.3 tyre  0 -1 0 -30.06 tyre
+brush road 0.92388 0 0.382683 59.579892 tyre  0.382683 0 0.92388 25.165175 tyre  -0.382683 0 0.92388 -23.779981 tyre  -0.92388 0 0.382683 -58.58436 tyre  -0.92388 0 -0.382683 -58.859892 tyre  -0.382683 0 -0.92388 -24.445175 tyre  0.382683 0 -0.92388 24.499981 tyre  0.92388 0 -0.382683 59.30436 tyre  0 1 0 30.3 tyre  0 -1 0 -30.06 tyre
+brush road 0.92388 0 0.382683 62.490114 tyre  0.382683 0 0.92388 26.370626 tyre  -0.382683 0 0.92388 -24.985432 tyre  -0.92388 0 0.382683 -61.494582 tyre  -0.92388 0 -0.382683 -61.770114 tyre  -0.382683 0 -0.92388 -25.650626 tyre  0.382683 0 -0.92388 25.705432 tyre  0.92388 0 -0.382683 62.214582 tyre  0 1 0 30.3 tyre  0 -1 0 -30.06 tyre
 box road 67.9 31.55 0.78 67.94 31.77 0.98 head_lamp
 box road 62.97 31.74 0.8 63 31.86 1.02 tail_lamp
-brush road 0.924 0 0.383 59.58 tyre  0.383 0 0.924 25.165 tyre  -0.383 0 0.924 -23.78 tyre  -0.924 0 0.383 -58.584 tyre  -0.924 0 -0.383 -58.86 tyre  -0.383 0 -0.924 -24.445 tyre  0.383 0 -0.924 24.5 tyre  0.924 0 -0.383 59.304 tyre  0 1 0 31.94 tyre  0 -1 0 -31.7 tyre
-brush road 0.924 0 0.383 62.49 tyre  0.383 0 0.924 26.371 tyre  -0.383 0 0.924 -24.985 tyre  -0.924 0 0.383 -61.495 tyre  -0.924 0 -0.383 -61.77 tyre  -0.383 0 -0.924 -25.651 tyre  0.383 0 -0.924 25.705 tyre  0.924 0 -0.383 62.215 tyre  0 1 0 31.94 tyre  0 -1 0 -31.7 tyre
+brush road 0.92388 0 0.382683 59.579892 tyre  0.382683 0 0.92388 25.165175 tyre  -0.382683 0 0.92388 -23.779981 tyre  -0.92388 0 0.382683 -58.58436 tyre  -0.92388 0 -0.382683 -58.859892 tyre  -0.382683 0 -0.92388 -24.445175 tyre  0.382683 0 -0.92388 24.499981 tyre  0.92388 0 -0.382683 59.30436 tyre  0 1 0 31.94 tyre  0 -1 0 -31.7 tyre
+brush road 0.92388 0 0.382683 62.490114 tyre  0.382683 0 0.92388 26.370626 tyre  -0.382683 0 0.92388 -24.985432 tyre  -0.92388 0 0.382683 -61.494582 tyre  -0.92388 0 -0.382683 -61.770114 tyre  -0.382683 0 -0.92388 -25.650626 tyre  0.382683 0 -0.92388 25.705432 tyre  0.92388 0 -0.382683 62.214582 tyre  0 1 0 31.94 tyre  0 -1 0 -31.7 tyre
 switch road truck 64.6 29.6 0 66.6 30.2 2 needs truck_keys
 switch road truck_other_side 64.6 31.8 0 66.6 32.4 2 needs truck_keys
 
 # --- rock
-brush road 1 0 0 5.974 cliff  -1 0 0 0.001 cliff  0 0.987 0.162 3.284 cliff  0 -1 0 -0 cliff  0 0 1 9.355 cliff  0 0 -1 0 cliff
-brush road 1 0 0 10.951 cliff  -1 0 0 -5.975 cliff  0 0.985 0.175 2.553 cliff  0 -1 0 -0.001 cliff  0 0 1 7.181 cliff  0 0 -1 0 cliff
-brush road 1 0 0 14.727 cliff  -1 0 0 -10.951 cliff  0 0.965 0.264 2.529 cliff  0 -1 0 -0 cliff  0 0 1 5.326 cliff  0 0 -1 0 cliff
-brush road 1 0 0 18.001 cliff  -1 0 0 -14.727 cliff  0 0.977 0.213 2.071 cliff  0 -1 0 -0 cliff  0 0 1 8.26 cliff  0 0 -1 0 cliff
-brush road 1 0 0 22.739 cliff  -1 0 0 -18.001 cliff  0 0.988 0.155 2.991 cliff  0 -1 0 -0 cliff  0 0 1 6.154 cliff  0 0 -1 0 cliff
-brush road 1 0 0 28.288 cliff  -1 0 0 -22.739 cliff  0 0.957 0.289 2.704 cliff  0 -1 0 0.001 cliff  0 0 1 7.947 cliff  0 0 -1 0 cliff
-brush road 1 0 0 34.4 cliff  -1 0 0 -28.288 cliff  0 0.971 0.24 2.435 cliff  0 -1 0 -0 cliff  0 0 1 8.559 cliff  0 0 -1 0 cliff
-brush road 1 0 0 39.316 cliff  -1 0 0 -34.4 cliff  0 0.987 0.163 2.885 cliff  0 -1 0 0.001 cliff  0 0 1 5.886 cliff  0 0 -1 0 cliff
-brush road 1 0 0 43.939 cliff  -1 0 0 -39.317 cliff  0 0.965 0.262 2.901 cliff  0 -1 0 -0.001 cliff  0 0 1 7.544 cliff  0 0 -1 0 cliff
-brush road 1 0 0 49.066 cliff  -1 0 0 -43.938 cliff  0 0.974 0.228 2.195 cliff  0 -1 0 0.001 cliff  0 0 1 5.071 cliff  0 0 -1 0 cliff
-brush road 1 0 0 54.714 cliff  -1 0 0 -49.066 cliff  0 0.986 0.166 2.242 cliff  0 -1 0 -0 cliff  0 0 1 4.686 cliff  0 0 -1 0 cliff
-brush road 1 0 0 58.031 cliff  -1 0 0 -54.714 cliff  0 0.965 0.263 2.302 cliff  0 -1 0 -0 cliff  0 0 1 7.437 cliff  0 0 -1 0 cliff
-brush road 1 0 0 62.222 cliff  -1 0 0 -58.03 cliff  0 0.975 0.223 2.455 cliff  0 -1 0 -0 cliff  0 0 1 5.731 cliff  0 0 -1 0 cliff
-brush road 1 0 0 67.755 cliff  -1 0 0 -62.222 cliff  0 0.986 0.169 2.729 cliff  0 -1 0 0.001 cliff  0 0 1 5.551 cliff  0 0 -1 0 cliff
-brush road 1 0 0 73.306 cliff  -1 0 0 -67.755 cliff  0 0.979 0.205 2.927 cliff  0 -1 0 -0 cliff  0 0 1 8.971 cliff  0 0 -1 0 cliff
-brush road 1 0 0 77.999 cliff  -1 0 0 -73.306 cliff  0 0.938 0.347 3.082 cliff  0 -1 0 -0 cliff  0 0 1 7.556 cliff  0 0 -1 0 cliff
-brush road 1 0 0 3.702 cliff  -1 0 0 -0 cliff  0 1 0 57.999 cliff  0 -0.967 0.253 -52.856 cliff  0 0 1 4.336 cliff  0 0 -1 0 cliff
-brush road 1 0 0 6.972 cliff  -1 0 0 -3.702 cliff  0 1 0 57.999 cliff  0 -0.95 0.312 -52.136 cliff  0 0 1 8.123 cliff  0 0 -1 0 cliff
-brush road 1 0 0 12.586 cliff  -1 0 0 -6.971 cliff  0 1 0 58 cliff  0 -0.931 0.364 -50.916 cliff  0 0 1 7.232 cliff  0 0 -1 0 cliff
-brush road 1 0 0 18.034 cliff  -1 0 0 -12.586 cliff  0 1 0 58.001 cliff  0 -0.978 0.21 -54.281 cliff  0 0 1 9.846 cliff  0 0 -1 0 cliff
-brush road 1 0 0 21.814 cliff  -1 0 0 -18.034 cliff  0 1 0 58 cliff  0 -0.981 0.193 -54.84 cliff  0 0 1 6.796 cliff  0 0 -1 0 cliff
-brush road 1 0 0 27.814 cliff  -1 0 0 -21.814 cliff  0 1 0 58.001 cliff  0 -0.986 0.168 -53.895 cliff  0 0 1 5.296 cliff  0 0 -1 0 cliff
-brush road 1 0 0 32.602 cliff  -1 0 0 -27.814 cliff  0 1 0 58 cliff  0 -0.967 0.253 -53.942 cliff  0 0 1 7.262 cliff  0 0 -1 0 cliff
-brush road 1 0 0 36.56 cliff  -1 0 0 -32.602 cliff  0 1 0 58 cliff  0 -0.974 0.228 -53.952 cliff  0 0 1 9.405 cliff  0 0 -1 0 cliff
-brush road 1 0 0 40.789 cliff  -1 0 0 -36.561 cliff  0 1 0 57.999 cliff  0 -0.955 0.297 -52.282 cliff  0 0 1 8.883 cliff  0 0 -1 0 cliff
-brush road 1 0 0 46.053 cliff  -1 0 0 -40.789 cliff  0 1 0 58 cliff  0 -0.966 0.259 -53.525 cliff  0 0 1 8.158 cliff  0 0 -1 0 cliff
-brush road 1 0 0 51.17 cliff  -1 0 0 -46.051 cliff  0 1 0 58 cliff  0 -0.968 0.251 -53.88 cliff  0 0 1 5.772 cliff  0 0 -1 0 cliff
-brush road 1 0 0 56.685 cliff  -1 0 0 -51.17 cliff  0 1 0 58 cliff  0 -0.951 0.308 -52.536 cliff  0 0 1 7.3 cliff  0 0 -1 0 cliff
-brush road 1 0 0 60.211 cliff  -1 0 0 -56.685 cliff  0 1 0 58 cliff  0 -0.957 0.292 -52.722 cliff  0 0 1 5.995 cliff  0 0 -1 0 cliff
-brush road 1 0 0 65.917 cliff  -1 0 0 -60.211 cliff  0 1 0 58 cliff  0 -0.987 0.161 -54.927 cliff  0 0 1 9.709 cliff  0 0 -1 0 cliff
-brush road 1 0 0 70.803 cliff  -1 0 0 -65.917 cliff  0 1 0 58.001 cliff  0 -0.956 0.292 -52.835 cliff  0 0 1 5.41 cliff  0 0 -1 0 cliff
-brush road 1 0 0 75.415 cliff  -1 0 0 -70.803 cliff  0 1 0 57.999 cliff  0 -0.99 0.14 -54.823 cliff  0 0 1 8.31 cliff  0 0 -1 0 cliff
-brush road 1 0 0 78.001 cliff  -1 0 0 -75.415 cliff  0 1 0 58 cliff  0 -0.928 0.373 -50.946 cliff  0 0 1 4.851 cliff  0 0 -1 0 cliff
-brush road 0.965 0 0.262 2.851 cliff  -1 0 0 -0 cliff  0 1 0 3.811 cliff  0 -1 0 0.001 cliff  0 0 1 5.039 cliff  0 0 -1 0 cliff
-brush road 0.977 0 0.214 2.065 cliff  -1 0 0 0.001 cliff  0 1 0 8.279 cliff  0 -1 0 -3.811 cliff  0 0 1 8.198 cliff  0 0 -1 0 cliff
-brush road 0.959 0 0.283 2.642 cliff  -1 0 0 0.001 cliff  0 1 0 13.546 cliff  0 -1 0 -8.278 cliff  0 0 1 7.335 cliff  0 0 -1 0 cliff
-brush road 0.972 0 0.235 2.341 cliff  -1 0 0 -0 cliff  0 1 0 28.445 cliff  0 -1 0 -23.43 cliff  0 0 1 5.918 cliff  0 0 -1 0 cliff
-brush road 0.969 0 0.245 3.242 cliff  -1 0 0 -0 cliff  0 1 0 32.551 cliff  0 -1 0 -28.445 cliff  0 0 1 6.048 cliff  0 0 -1 0 cliff
-brush road 0.957 0 0.29 3.008 cliff  -1 0 0 -0.001 cliff  0 1 0 37.01 cliff  0 -1 0 -32.55 cliff  0 0 1 6.867 cliff  0 0 -1 0 cliff
-brush road 0.98 0 0.199 2.342 cliff  -1 0 0 -0.001 cliff  0 1 0 40.976 cliff  0 -1 0 -37.01 cliff  0 0 1 4.535 cliff  0 0 -1 0 cliff
-brush road 0.986 0 0.17 3.147 cliff  -1 0 0 -0.001 cliff  0 1 0 44.968 cliff  0 -1 0 -40.976 cliff  0 0 1 7.015 cliff  0 0 -1 0 cliff
-brush road 0.97 0 0.242 2.105 cliff  -1 0 0 -0.001 cliff  0 1 0 49.556 cliff  0 -1 0 -44.968 cliff  0 0 1 7.396 cliff  0 0 -1 0 cliff
-brush road 0.978 0 0.207 2.311 cliff  -1 0 0 0.001 cliff  0 1 0 55.331 cliff  0 -1 0 -49.556 cliff  0 0 1 9.105 cliff  0 0 -1 0 cliff
-brush road 0.934 0 0.357 2.698 cliff  -1 0 0 -0 cliff  0 1 0 57.999 cliff  0 -1 0 -55.331 cliff  0 0 1 4.256 cliff  0 0 -1 0 cliff
-brush road 1 0 0 77.999 cliff  -0.931 0 0.365 -70.288 cliff  0 1 0 4.027 cliff  0 -1 0 0.001 cliff  0 0 1 4.88 cliff  0 0 -1 0 cliff
-brush road 1 0 0 78 cliff  -0.946 0 0.323 -70.936 cliff  0 1 0 7.498 cliff  0 -1 0 -4.027 cliff  0 0 1 6.374 cliff  0 0 -1 0 cliff
-brush road 1 0 0 78 cliff  -0.983 0 0.186 -74.57 cliff  0 1 0 11.578 cliff  0 -1 0 -7.498 cliff  0 0 1 9.491 cliff  0 0 -1 0 cliff
-brush road 1 0 0 78.001 cliff  -0.982 0 0.189 -73.282 cliff  0 1 0 15.287 cliff  0 -1 0 -11.578 cliff  0 0 1 9.471 cliff  0 0 -1 0 cliff
-brush road 1 0 0 78 cliff  -0.973 0 0.229 -73.161 cliff  0 1 0 28.816 cliff  0 -1 0 -23.151 cliff  0 0 1 7.548 cliff  0 0 -1 0 cliff
-brush road 1 0 0 77.999 cliff  -0.981 0 0.194 -74.426 cliff  0 1 0 32.417 cliff  0 -1 0 -28.815 cliff  0 0 1 9.142 cliff  0 0 -1 0 cliff
-brush road 1 0 0 77.999 cliff  -0.966 0 0.26 -72.962 cliff  0 1 0 36.897 cliff  0 -1 0 -32.417 cliff  0 0 1 7.718 cliff  0 0 -1 0 cliff
-brush road 1 0 0 78 cliff  -0.949 0 0.316 -71.528 cliff  0 1 0 42.675 cliff  0 -1 0 -36.898 cliff  0 0 1 6.171 cliff  0 0 -1 0 cliff
-brush road 1 0 0 78 cliff  -0.926 0 0.378 -69.174 cliff  0 1 0 48.108 cliff  0 -1 0 -42.674 cliff  0 0 1 5.871 cliff  0 0 -1 0 cliff
-brush road 1 0 0 77.999 cliff  -0.97 0 0.243 -72.382 cliff  0 1 0 54.253 cliff  0 -1 0 -48.109 cliff  0 0 1 4.775 cliff  0 0 -1 0 cliff
-brush road 1 0 0 77.999 cliff  -0.969 0 0.247 -72.511 cliff  0 1 0 57.999 cliff  0 -1 0 -54.252 cliff  0 0 1 4.237 cliff  0 0 -1 0 cliff
+brush road 1 0 0 5.9745 cliff  -1 0 0 0.0005 cliff  0 0.986752 0.162238 3.283911 cliff  0 -1 0 -0 cliff  0 0 1 9.355 cliff  0 0 -1 0 cliff
+brush road 1 0 0 10.951 cliff  -1 0 0 -5.975 cliff  0 0.98455 0.175106 2.55343 cliff  0 -1 0 -0.0005 cliff  0 0 1 7.181 cliff  0 0 -1 0 cliff
+brush road 1 0 0 14.727 cliff  -1 0 0 -10.951 cliff  0 0.964647 0.263545 2.529304 cliff  0 -1 0 -0 cliff  0 0 1 5.326 cliff  0 0 -1 0 cliff
+brush road 1 0 0 18.001 cliff  -1 0 0 -14.727 cliff  0 0.97702 0.213147 2.071282 cliff  0 -1 0 -0 cliff  0 0 1 8.26 cliff  0 0 -1 0 cliff
+brush road 1 0 0 22.739 cliff  -1 0 0 -18.001 cliff  0 0.987903 0.15507 2.99137 cliff  0 -1 0 -0 cliff  0 0 1 6.154 cliff  0 0 -1 0 cliff
+brush road 1 0 0 28.2885 cliff  -1 0 0 -22.7395 cliff  0 0.957256 0.289243 2.70377 cliff  0 -1 0 0.0005 cliff  0 0 1 7.947 cliff  0 0 -1 0 cliff
+brush road 1 0 0 34.4 cliff  -1 0 0 -28.288 cliff  0 0.970721 0.24021 2.434568 cliff  0 -1 0 -0 cliff  0 0 1 8.559 cliff  0 0 -1 0 cliff
+brush road 1 0 0 39.316 cliff  -1 0 0 -34.4 cliff  0 0.986652 0.16284 2.885464 cliff  0 -1 0 0.0005 cliff  0 0 1 5.886 cliff  0 0 -1 0 cliff
+brush road 1 0 0 43.939 cliff  -1 0 0 -39.317 cliff  0 0.965203 0.261502 2.900918 cliff  0 -1 0 -0.0005 cliff  0 0 1 7.544 cliff  0 0 -1 0 cliff
+brush road 1 0 0 49.0655 cliff  -1 0 0 -43.9385 cliff  0 0.97368 0.227919 2.195162 cliff  0 -1 0 0.0005 cliff  0 0 1 5.071 cliff  0 0 -1 0 cliff
+brush road 1 0 0 54.714 cliff  -1 0 0 -49.066 cliff  0 0.986061 0.166384 2.242303 cliff  0 -1 0 -0 cliff  0 0 1 4.686 cliff  0 0 -1 0 cliff
+brush road 1 0 0 58.0305 cliff  -1 0 0 -54.7135 cliff  0 0.96477 0.263097 2.301941 cliff  0 -1 0 -0 cliff  0 0 1 7.437 cliff  0 0 -1 0 cliff
+brush road 1 0 0 62.222 cliff  -1 0 0 -58.03 cliff  0 0.974852 0.222852 2.454677 cliff  0 -1 0 -0 cliff  0 0 1 5.731 cliff  0 0 -1 0 cliff
+brush road 1 0 0 67.7555 cliff  -1 0 0 -62.2225 cliff  0 0.985662 0.168731 2.728805 cliff  0 -1 0 0.0005 cliff  0 0 1 5.551 cliff  0 0 -1 0 cliff
+brush road 1 0 0 73.3065 cliff  -1 0 0 -67.7555 cliff  0 0.978837 0.20464 2.926723 cliff  0 -1 0 -0 cliff  0 0 1 8.971 cliff  0 0 -1 0 cliff
+brush road 1 0 0 77.9995 cliff  -1 0 0 -73.3065 cliff  0 0.937968 0.346723 3.082163 cliff  0 -1 0 -0 cliff  0 0 1 7.556 cliff  0 0 -1 0 cliff
+brush road 1 0 0 3.702 cliff  -1 0 0 -0 cliff  0 1 0 57.9995 cliff  0 -0.967447 0.253075 -52.855983 cliff  0 0 1 4.336 cliff  0 0 -1 0 cliff
+brush road 1 0 0 6.972 cliff  -1 0 0 -3.702 cliff  0 1 0 57.9995 cliff  0 -0.950237 0.311527 -52.136178 cliff  0 0 1 8.123 cliff  0 0 -1 0 cliff
+brush road 1 0 0 12.5865 cliff  -1 0 0 -6.9715 cliff  0 1 0 58 cliff  0 -0.931291 0.364275 -50.915542 cliff  0 0 1 7.232 cliff  0 0 -1 0 cliff
+brush road 1 0 0 18.0335 cliff  -1 0 0 -12.5865 cliff  0 1 0 58.0005 cliff  0 -0.977754 0.209756 -54.280502 cliff  0 0 1 9.846 cliff  0 0 -1 0 cliff
+brush road 1 0 0 21.814 cliff  -1 0 0 -18.034 cliff  0 1 0 58 cliff  0 -0.981137 0.193315 -54.839671 cliff  0 0 1 6.796 cliff  0 0 -1 0 cliff
+brush road 1 0 0 27.8145 cliff  -1 0 0 -21.8135 cliff  0 1 0 58.0005 cliff  0 -0.985832 0.167733 -53.894943 cliff  0 0 1 5.296 cliff  0 0 -1 0 cliff
+brush road 1 0 0 32.6015 cliff  -1 0 0 -27.8145 cliff  0 1 0 58 cliff  0 -0.967361 0.253403 -53.941984 cliff  0 0 1 7.262 cliff  0 0 -1 0 cliff
+brush road 1 0 0 36.5605 cliff  -1 0 0 -32.6015 cliff  0 1 0 58 cliff  0 -0.973681 0.227917 -53.951664 cliff  0 0 1 9.405 cliff  0 0 -1 0 cliff
+brush road 1 0 0 40.789 cliff  -1 0 0 -36.561 cliff  0 1 0 57.9995 cliff  0 -0.954916 0.296875 -52.282128 cliff  0 0 1 8.883 cliff  0 0 -1 0 cliff
+brush road 1 0 0 46.0525 cliff  -1 0 0 -40.7895 cliff  0 1 0 58 cliff  0 -0.965767 0.259412 -53.524739 cliff  0 0 1 8.158 cliff  0 0 -1 0 cliff
+brush road 1 0 0 51.1705 cliff  -1 0 0 -46.0515 cliff  0 1 0 58 cliff  0 -0.967912 0.25129 -53.879789 cliff  0 0 1 5.772 cliff  0 0 -1 0 cliff
+brush road 1 0 0 56.6855 cliff  -1 0 0 -51.1705 cliff  0 1 0 58 cliff  0 -0.951397 0.307966 -52.536142 cliff  0 0 1 7.3 cliff  0 0 -1 0 cliff
+brush road 1 0 0 60.2105 cliff  -1 0 0 -56.6855 cliff  0 1 0 58 cliff  0 -0.956561 0.291532 -52.721816 cliff  0 0 1 5.995 cliff  0 0 -1 0 cliff
+brush road 1 0 0 65.917 cliff  -1 0 0 -60.211 cliff  0 1 0 58 cliff  0 -0.986976 0.160867 -54.927188 cliff  0 0 1 9.709 cliff  0 0 -1 0 cliff
+brush road 1 0 0 70.803 cliff  -1 0 0 -65.917 cliff  0 1 0 58.0005 cliff  0 -0.95644 0.291931 -52.83518 cliff  0 0 1 5.41 cliff  0 0 -1 0 cliff
+brush road 1 0 0 75.415 cliff  -1 0 0 -70.803 cliff  0 1 0 57.9995 cliff  0 -0.990114 0.140263 -54.823107 cliff  0 0 1 8.31 cliff  0 0 -1 0 cliff
+brush road 1 0 0 78.0005 cliff  -1 0 0 -75.4155 cliff  0 1 0 58 cliff  0 -0.927978 0.372636 -50.945992 cliff  0 0 1 4.851 cliff  0 0 -1 0 cliff
+brush road 0.965066 0 0.262007 2.850805 cliff  -1 0 0 -0 cliff  0 1 0 3.8105 cliff  0 -1 0 0.0005 cliff  0 0 1 5.039 cliff  0 0 -1 0 cliff
+brush road 0.97679 0 0.214201 2.065422 cliff  -1 0 0 0.0005 cliff  0 1 0 8.279 cliff  0 -1 0 -3.811 cliff  0 0 1 8.198 cliff  0 0 -1 0 cliff
+brush road 0.959225 0 0.282643 2.642185 cliff  -1 0 0 0.0005 cliff  0 1 0 13.5455 cliff  0 -1 0 -8.2785 cliff  0 0 1 7.335 cliff  0 0 -1 0 cliff
+brush road 0.972002 0 0.234974 2.340581 cliff  -1 0 0 -0 cliff  0 1 0 28.4445 cliff  0 -1 0 -23.4295 cliff  0 0 1 5.918 cliff  0 0 -1 0 cliff
+brush road 0.969442 0 0.245321 3.241814 cliff  -1 0 0 -0 cliff  0 1 0 32.5515 cliff  0 -1 0 -28.4445 cliff  0 0 1 6.048 cliff  0 0 -1 0 cliff
+brush road 0.957016 0 0.290035 3.00838 cliff  -1 0 0 -0.0005 cliff  0 1 0 37.0095 cliff  0 -1 0 -32.5505 cliff  0 0 1 6.867 cliff  0 0 -1 0 cliff
+brush road 0.980008 0 0.19896 2.341729 cliff  -1 0 0 -0.0005 cliff  0 1 0 40.976 cliff  0 -1 0 -37.01 cliff  0 0 1 4.535 cliff  0 0 -1 0 cliff
+brush road 0.985508 0 0.169629 3.14722 cliff  -1 0 0 -0.0005 cliff  0 1 0 44.968 cliff  0 -1 0 -40.976 cliff  0 0 1 7.015 cliff  0 0 -1 0 cliff
+brush road 0.970307 0 0.241875 2.105081 cliff  -1 0 0 -0.0005 cliff  0 1 0 49.556 cliff  0 -1 0 -44.968 cliff  0 0 1 7.396 cliff  0 0 -1 0 cliff
+brush road 0.978287 0 0.207257 2.311203 cliff  -1 0 0 0.0005 cliff  0 1 0 55.3305 cliff  0 -1 0 -49.5555 cliff  0 0 1 9.105 cliff  0 0 -1 0 cliff
+brush road 0.934112 0 0.356979 2.697715 cliff  -1 0 0 -0 cliff  0 1 0 57.9995 cliff  0 -1 0 -55.3305 cliff  0 0 1 4.256 cliff  0 0 -1 0 cliff
+brush road 1 0 0 77.9995 cliff  -0.931063 0 0.36486 -70.288274 cliff  0 1 0 4.0265 cliff  0 -1 0 0.0005 cliff  0 0 1 4.88 cliff  0 0 -1 0 cliff
+brush road 1 0 0 78 cliff  -0.946249 0 0.32344 -70.936503 cliff  0 1 0 7.4985 cliff  0 -1 0 -4.0275 cliff  0 0 1 6.374 cliff  0 0 -1 0 cliff
+brush road 1 0 0 78 cliff  -0.98261 0 0.185682 -74.570273 cliff  0 1 0 11.5775 cliff  0 -1 0 -7.4985 cliff  0 0 1 9.491 cliff  0 0 -1 0 cliff
+brush road 1 0 0 78.0005 cliff  -0.981887 0 0.189466 -73.281663 cliff  0 1 0 15.2865 cliff  0 -1 0 -11.5775 cliff  0 0 1 9.471 cliff  0 0 -1 0 cliff
+brush road 1 0 0 78 cliff  -0.97346 0 0.228856 -73.16136 cliff  0 1 0 28.8155 cliff  0 -1 0 -23.1505 cliff  0 0 1 7.548 cliff  0 0 -1 0 cliff
+brush road 1 0 0 77.9995 cliff  -0.980966 0 0.194181 -74.426381 cliff  0 1 0 32.417 cliff  0 -1 0 -28.815 cliff  0 0 1 9.142 cliff  0 0 -1 0 cliff
+brush road 1 0 0 77.9995 cliff  -0.965659 0 0.259813 -72.961814 cliff  0 1 0 36.897 cliff  0 -1 0 -32.417 cliff  0 0 1 7.718 cliff  0 0 -1 0 cliff
+brush road 1 0 0 78 cliff  -0.948769 0 0.315972 -71.527695 cliff  0 1 0 42.6745 cliff  0 -1 0 -36.8975 cliff  0 0 1 6.171 cliff  0 0 -1 0 cliff
+brush road 1 0 0 78 cliff  -0.925979 0 0.377576 -69.174335 cliff  0 1 0 48.108 cliff  0 -1 0 -42.674 cliff  0 0 1 5.871 cliff  0 0 -1 0 cliff
+brush road 1 0 0 77.9995 cliff  -0.969949 0 0.243307 -72.381959 cliff  0 1 0 54.253 cliff  0 -1 0 -48.109 cliff  0 0 1 4.775 cliff  0 0 -1 0 cliff
+brush road 1 0 0 77.9995 cliff  -0.968925 0 0.247355 -72.510956 cliff  0 1 0 57.9995 cliff  0 -1 0 -54.2525 cliff  0 0 1 4.237 cliff  0 0 -1 0 cliff
 
 # --- what happens
 group pumps waits
