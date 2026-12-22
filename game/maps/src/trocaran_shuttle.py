@@ -352,73 +352,69 @@ say('trigger upper_in upper 703 0 0 706 7 3')
 say('trigger halfway upper 711.5 0 0 714.5 7 3')
 say('trigger at_bridge upper 727 0 0 732 7 3')
 say('trigger bridge_in bridge 802.8 4 0 806 10 3')
-say("""on start text The ramp is shut. The only way now is through the ship.
-on start say return
+say("""on start speak ship_start talon rec=TBSameShit01 The ramp's shut. Only way now is through the ship.
 on dead load_pack bring load_beast
-on dead load_beast text That panel must work the door.
+on dead load_beast speak ship_panel talon That panel has to work the door.
 on load_panel open load_door
-on load_panel text It is open.
+on load_panel speak ship_open talon There we go.
 on hall_in bring hall_beasts
-on hall_in say spotted
-on dead hall_guards text Both doors work from here, one after the other.
-on behind_grating text Pipes and cables. Somebody has to repair this thing, too.
-on energy_gun text Full again. The plan on the wall shows two doors, a port, and cells behind.
+on dead hall_guards speak ship_doors talon Two doors, one after the other. I don't like it.
+on behind_grating speak ship_pipes talon Pipes and cables. I guess even these things need a mechanic.
+on energy_gun speak ship_plan talon Full charge. And a floor plan. Two doors, a window, and cells behind it.
 on door_panel open first_door
-on door_panel text The first door is open.
+on door_panel speak ship_first talon First door's open.
 on lock_in shut first_door
 on lock_in lock first_door
 on lock_in after 1.2 gas_comes
 on gas_comes gas lock fills
-on gas_comes text Gas! The port. Shoot out the port!
+on gas_comes speak ship_gas talon Gas! The window. Shoot out the window!
 on broken port0 port_gone
 on broken port1 port_gone""".replace('on broken port0 port_gone\non broken port1 port_gone', '\n'.join(
     f"""on broken port{i} gas lock clears
 on broken port{i} open shield
-on broken port{i} text The air is clearing, and that shutter has let go. The switch behind it holds the door.""" for i in range(2))))
+on broken port{i} speak ship_air talon Air's clearing. And that shutter let go. Whatever's behind it holds the door.""" for i in range(2))))
 say("""on broken override open second_door
-on broken override text The second door. They know that I am here.
+on broken override speak ship_second talon Second door. And now they know I'm here.
 on cells_in bring alarm
-on cells_in say spotted
-on dead alarm text There are people in here.
-on by_mary text Mary: Talon! They bend the bars, but nobody gets through. Get the others out. Go!
-on by_mary after 6 answer
-on answer text I will come back for you.
+on dead alarm speak ship_people talon There are people in here.
+on by_mary speak ship_mary mary Talon! The bars are bent, but I can't get through. Get the others out. Go!
+on by_mary after 7.5 answer
+on answer speak ship_answer talon I'm coming back for you.
 on broken controls open cell_a
-on broken controls text The cell is open.
-on broken controls after 1.2 men_leave
+on broken controls speak ship_controls talon rec=TBInterface01 Let's see what this one opens.
+on broken controls after 2.4 men_leave
 on men_leave run man_a 506.2 2.2 0
 on men_leave run man_b 506.6 1.2 0
+on men_leave speak ship_run talon rec=TBGoNowShort01 Go! Run!
 on men_leave after 1.4 step
 on step run man_a 506.2 4.6 0
 on step run man_b 506.3 3.7 0
 on men_leave after 5 hint
-on hint text Behind the wall of the last cell, where the bars are gone. There is a way out.
+on hint speak ship_hint talon The last cell, where the bars are gone. There's something behind that wall.
 on hint after 1 follow
 on follow run man_a 518.4 4.4 0
 on follow run man_b 516.8 4.0 0
-on broken hidden_panel text Stairs. The bridge must be up there.
+on broken hidden_panel speak ship_stairs talon Stairs. The bridge has to be up there.
 on broken hidden_panel after 6 ahead
 on ahead gone man_a
 on ahead gone man_b
 on upper_in bring near_bridge
-on upper_in say spotted
 on halfway bring last_pack
-on dead last_pack text The bridge is behind that door.
+on dead last_pack speak ship_bridge talon The bridge. Right behind that door.
 on at_bridge open bridge_door
 on bridge_in run friend_a 813.6 5.4 0
 on bridge_in run friend_b 813.6 10.2 0
-on bridge_in text The bridge. That panel by the door must shut it.
+on bridge_in speak ship_shut talon This is it. That panel by the door has to shut it.
 on seal shut bridge_door
 on seal lock bridge_door
-on seal text That will hold them. Now, how does one steer this?
+on seal speak ship_steer talon That'll hold them. Okay. How do you drive this thing?
 on seal after 8 noise
-on noise text Something is at the door.
+on noise speak ship_noise talon Something's at the door.
 on noise after 3 burst
 on burst blast bridge 801.0 7 1.2 3
 on burst open bridge_door
 on burst after 0.3 swarm_in
 on swarm_in bring swarm
-on swarm_in say badly_hurt
 on swarm_in after 1.6 hit_a
 on hit_a fall friend_a
 on swarm_in after 2.4 hit_b
@@ -426,9 +422,11 @@ on hit_b fall friend_b
 on swarm_in spare
 on swarm_in after 16 taken_alive
 on beaten dark
-on beaten text There were too many of them. Talon is a prisoner. Chapter 3 is still to be built.
+on beaten speak ship_end grandfather rec=GrandF_Naago01 My brave son. Do not let them make you their prey.
+on beaten after 9 the_end
 on taken_alive dark
-on taken_alive after 1 the_end
-on the_end text There were too many of them. Talon is a prisoner. Chapter 3 is still to be built.""")
+on taken_alive speak ship_end grandfather rec=GrandF_Naago01 My brave son. Do not let them make you their prey.
+on taken_alive after 9 the_end
+on the_end text Talon is a prisoner. Chapter 3 is still to be built.""")
 say(f'spawn loading {f(9.0, 1.6, 1.7, 90)}')
 write('trocaran_shuttle')

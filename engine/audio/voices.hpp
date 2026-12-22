@@ -19,12 +19,17 @@ struct VoiceScript {
 // Lines of "<cue> <file>", "sound <name> <file>" and "set <name>" for the lines that follow. Throws std::runtime_error with the line.
 VoiceScript parseVoices(std::istream& in, const std::string& source);
 
+// What is said in each recording: lines of "<file without .wav> <words>", beside the recordings.
+std::map<std::string, std::string> parseCaptions(std::istream& in);
+
 class Narrator {
  public:
   explicit Narrator(std::vector<Cue> lines = {}) : lines_(std::move(lines)), said_(lines_.size()) {}
   // What happened since the last call, and `elapsed` seconds. `speaking`: a line is still being
   // said. Returns the line to say now, or -1.
   int next(const std::vector<Cue>& cues, float elapsed, bool speaking);
+  // Somebody tells the story now: whatever was about to be remarked is not worth saying any more.
+  void hush() { pending_ = false; quiet_ = 0; }
 
  private:
   float random();

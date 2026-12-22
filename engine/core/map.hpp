@@ -170,6 +170,7 @@ struct Fire {
 // timers, "start", "broken X" and "dead GROUP".
 struct Script {
   std::string event, action, a, b;  // what a and b mean depends on the action
+  std::string who, recording;  // of a spoken line
   int sector{};
   V3 position;
   float number{};

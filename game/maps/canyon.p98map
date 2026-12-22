@@ -105,6 +105,13 @@ light canyon 23 42 4.7 0.85 0.95 0.7 9
 light canyon 23 49 4.5 0.7 0.26 0.12 7
 strip canyon 21.25 37.78 2.7 21.25 37.78 4.9  0 -1 0  .14  .20 1.05 .55  9
 strip canyon 24.75 37.78 2.7 24.75 37.78 4.9  0 -1 0  .14  .20 1.05 .55  9
+strip canyon 22.5 37.76 5.7 21 37.76 5.7  0 -1 0  .10  .20 1.05 .60  9
+strip canyon 21.4 40.16 6.5 22.5 40.16 6.5  0 -1 0  .08  1.05 .22 .10  6
+light canyon 18.4 37 1.2 0.1 0.42 0.34 8
+strip canyon 23.5 37.76 5.7 25 37.76 5.7  0 -1 0  .10  .20 1.05 .60  9
+strip canyon 24.6 40.16 6.5 23.5 40.16 6.5  0 -1 0  .08  1.05 .22 .10  6
+light canyon 27.6 37 1.2 0.1 0.42 0.34 8
+light canyon 23 33.5 9.9 0.3 0.62 0.56 15
 breakable canyon board1 19.4 51 2.4 20.8 52.4 3.6 wall_brace 6 wall_brace
 breakable canyon board2 25 50.6 2.4 26.4 52 3.6 wall_brace 6 wall_brace
 breakable canyon fuel0 17.31 34.11 0 17.89 34.69 0.88 none 2 drum_paint blast 5
@@ -128,15 +135,13 @@ guard canyon 23 45 2.4 -90 late
 trigger narrow canyon 15 14 0 31 17 4
 trigger ramp canyon 21.4 32.5 0 24.6 35 4
 trigger aboard canyon 20.6 41.4 1.9 25.4 45 5.1
-on start text There. That is how they came, and that is how they took her.
+on start speak canyon_start talon There. That's how they came. And that's how they took her.
 on narrow bring path
 on dead path after 1.5 out
 on out bring guards
-on out say spotted
-on dead guards say kill
+on out speak canyon_out talon rec=TBCompete01 One of me. A whole ship of them. Fair enough.
 on ramp bring late
 on aboard text The end of Chapter 1.
-on aboard say clear
 on aboard after 3.5 away
 on away leave trocaran_shuttle
 health canyon 24.4 4 1.4 -1 0 0

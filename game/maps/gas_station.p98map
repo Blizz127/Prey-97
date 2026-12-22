@@ -10,7 +10,7 @@ material truck_paint - 1.4 1.4 1 plaster .55 .12 .10
 material chrome - .8 .8 1 metal .95 .95 1.0
 material head_lamp - 0 0 1 plaster 1.5 1.45 1.2
 material tail_lamp - 0 0 1 plaster .9 .08 .06
-material asphalt - 4 4 1 dirt .27 .27 .30
+material asphalt - 2.4 2.4 1 dirt .30 .275 .245
 material road_line - 2 1 1 plaster .75 .66 .28
 material concrete - 3 3 1 plaster .50 .50 .47
 material desert - 3 3 1 dirt .72 .48 .32
@@ -492,25 +492,21 @@ trigger near_pumps road 22.5 14 0 31 30 3
 trigger in_shop road 26.3 35.4 0 30.5 43.6 3
 trigger in_park road 53.2 24 0 60 44 3
 lock shop_door
-on start text That was the last of the bus. There is a gas station up the road.
-on start say return
+on start speak gas_start talon So much for the bus. There's a gas station up the road. Rico's place.
 on near_pumps bring pumps
-on near_pumps say spotted
-on dead pumps text Rico should be in there. The front is locked; try the workshop.
-on in_shop text Rico. Too late for him.
-on truck_keys text Rico's keys. His truck is over at the trailer park.
+on dead pumps speak gas_front talon Rico should be in there. Front's locked. I'll try the workshop.
+on in_shop speak gas_rico talon rec=TBAvenge01 Rico. I'm sorry, man. They're going to pay for this.
+on truck_keys speak gas_keys talon Rico's keys. His truck is over at the trailer park.
 on truck_keys open shop_door
 on truck_keys after 1.5 crash
 on crash break shop_glass0 0 3 .5
 on crash break shop_glass2 0 3 .5
 on crash bring shop
 on in_park bring park
-on in_park say spotted
-on dead park text That was the last of them. The truck.
-on truck text East, then. The old missile base, and the canyon behind it.
-on truck say kill
+on dead park speak gas_clear talon That's the last of them. Now, the truck.
+on truck speak gas_truck talon East, then. The old missile base, and the canyon behind it.
 on truck after 3 gone
-on truck_other_side text East, then. The old missile base, and the canyon behind it.
+on truck_other_side speak gas_truck talon East, then. The old missile base, and the canyon behind it.
 on truck_other_side after 3 gone
 on gone leave missile_base
 spawn road 21.8 18.6 1.75 35

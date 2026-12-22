@@ -25,8 +25,8 @@ constexpr std::array<const char*, kSoundCount> kSoundNames = {
 constexpr bool loops(Sound s) { return s == Sound::kRipHum || s == Sound::kAmbience; }
 
 // Moments at which somebody may say something. What is said is up to the game's voices.cfg.
-enum class Cue { kStart, kSpotted, kKill, kMines, kRip, kBadlyHurt, kDeath, kReturn, kClear, kCount };
-constexpr std::array<const char*, int(Cue::kCount)> kCueNames = {"start", "spotted", "kill", "mines", "rip", "badly_hurt", "death", "return", "clear"};
+enum class Cue { kStart, kSpotted, kKill, kMines, kRip, kBadlyHurt, kDeath, kReturn, kClear, kSpottedBeast, kKillBeast, kCount };
+constexpr std::array<const char*, int(Cue::kCount)> kCueNames = {"start", "spotted", "kill", "mines", "rip", "badly_hurt", "death", "return", "clear", "spotted_beast", "kill_beast"};
 
 struct SoundEvent {
   Sound sound{};

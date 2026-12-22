@@ -18,6 +18,8 @@ struct RenderOptions {
   int internalHeight{0};  // 0 = same as output; otherwise nearest-neighbour upscaled
   bool dither16{};
   bool crosshair{true};
+  bool rich{true};          // detail textures, shine, shadows, coronas: what 1998 and 1999 added
+  float bob{1};             // how much the view and the gun move with the steps
   std::optional<CameraPose> camera;  // look from here instead of from the player
 };
 
@@ -45,7 +47,7 @@ class Renderer {
     bool flipped{};
     Rect bounds;
   };
-  enum Pass { kOpaque, kMaskPush, kDepthReset, kMaskPop, kMirrorBlend, kFireBlend, kPassCount };
+  enum Pass { kOpaque, kMaskPush, kDepthReset, kMaskPop, kMirrorBlend, kFireBlend, kShadow, kPassCount };
 
   void release();
   void createResources(const World& world, LightOptions light);
@@ -78,7 +80,7 @@ class Renderer {
   SDL_GPUGraphicsPipeline *pipelines_[kPassCount][2]{}, *pipelines95_[2]{}, *sky98_{};
   SDL_GPUGraphicsPipeline *windowPost_{}, *capturePost_{};
   SDL_GPUSampler *textureSampler_{}, *texelSampler_{}, *sceneSampler_{}, *lightSampler_{};
-  SDL_GPUTexture *textures_{}, *lightMap_{}, *textures95_{}, *light95_{}, *colors95_{}, *color_{}, *depth_{};
+  SDL_GPUTexture *textures_{}, *lightMap_{}, *textures95_{}, *light95_{}, *colors95_{}, *color_{}, *depth_{}, *smooth_{};  // smooth_: several samples a pixel, or none
   SDL_GPUBuffer *staticVertices_{}, *movingVertices_{};
   std::optional<SceneGeometry> scene_;
   Model guardModel_, playerModel_, handModel_, blasterModel_, beastModel_, wrenchModel_, crowbarModel_;
@@ -94,13 +96,23 @@ class Renderer {
   };
   std::vector<Vertex> moving_;
   std::vector<Range> creatures_, rims_, mines_, guards_;
-  std::vector<Body> sparks_, chunks_, fires_;
+  std::vector<Body> sparks_, chunks_, fires_, glows_;
   std::vector<Range> doors_, decals_, items_, stations_;
-  Range text_, textBack_;
+  Range text_, textBack_, gunFire_;
+  struct Shadow { int sector{}; Range range; float strength{}; };
+  std::vector<Shadow> shadows_;
+  struct Glint { int sector{}; V3 at; float radius{}; V3 color; };  // a moving light
+  std::vector<Glint> glints_;
+  bool rich_{true}, plainLight_{};
+  SDL_GPUSampleCount samples_{SDL_GPU_SAMPLECOUNT_1};
   std::unordered_map<uint32_t, Lit> lit_;
   uint64_t frame_{};
   std::vector<float> gas_;  // per room, as in the World
-  float dark_{};
+  std::vector<V3> ups_;     // per room
+  float dark_{}, bob_{1};
+  V3 seen(const Player& p) const { return p.viewEye() + p.up() * (p.bob() * bob_); }
+  int skySector_{-1};
+  V3 haze_;                 // what the distance fades to outdoors
   bool flat_{};             // drawing text rather than the room
   struct Flash { int sector{-1}; V3 at; float radius{1}; V3 color; } flash_;
   V3 watcher_;

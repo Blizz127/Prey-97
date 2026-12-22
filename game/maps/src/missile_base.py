@@ -21,7 +21,7 @@ say('version 1')
 materials(VEHICLES)
 materials('''desert - 3 3 1 dirt .72 .48 .32
 cliff - 3.5 3.5 1 rock .86 .50 .34
-asphalt - 4 4 1 dirt .27 .27 .30
+asphalt - 2.4 2.4 1 dirt .30 .275 .245
 rock_near - 1.9 1.9 1 rock .60 .40 .30
 concrete - 3 3 1 plaster .50 .50 .47
 block_wall - 2.4 2.4 1 stone .60 .60 .56
@@ -364,26 +364,25 @@ say('trigger silo_top silo 307 .3 12 314 3 14')
 say('trigger tunnel_end tunnel 400 17 0 404 20 3')
 say('trigger old_in old_alien 500.4 .4 0 507 3 3')
 say('trigger hall_in new_alien 608 0 0 612 8 4')
-say("""on start text The old Nike base. The canyon is on the other side of it.
+say("""on start speak base_start talon The old Nike base. The canyon's on the other side. Only way is through.
 on gate bring yard
-on gate say spotted
-on dead yard text Nobody is left at the gate. The bunker is open.
-on power text Power is back. The silo door is open.
+on dead yard speak base_gate talon Nobody left at the gate. And the bunker's wide open. Great.
+on power speak base_power talon Power's back. That opens the silo.
 on power open silo_door
 on power after 1.0 surprise
 on surprise bring control_pack
-on silo_top text Down there. Take the stairs.
+on silo_top speak base_silo talon That's a long way down. Stairs it is.
 on silo_top after 6 stairs_noise
 on stairs_noise bring silo_pack
-on tunnel_end text Somebody walled this up. Those drums look full.
-on old_in text This was not built by the army.
-on old_in say rip
-on energy_gun text An energy gun. Press F, or the middle mouse button, for its big shot.
+on tunnel_end speak base_drums talon Somebody walled this up. And those drums look full.
+on old_in speak base_alien talon The army sure as hell didn't build this.
+on energy_gun speak base_gun talon rec=TBMyWay01 Now that is a gun.
+on energy_gun after 3.5 big_shot
+on big_shot text F or the middle mouse button fires its big shot.
 on energy_gun after 2.5 answer
 on answer open seal
 on answer bring keepers
-on answer say spotted
 on hall_in bring hall
-on dead hall text Cold air. The canyon.""")
+on dead hall speak base_air talon Cold air. The canyon's close.""")
 say(f'spawn outside {f(9.6, 10.4, 1.7, 20)}')
 write('missile_base')

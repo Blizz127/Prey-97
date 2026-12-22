@@ -86,10 +86,13 @@ struct Player {
   float readyAt{};  // when the weapon in hand can fire next
   float switchedAt{-100};
   float walked{};  // distance covered on foot, drives the leg animation
+  float bounce{};   // 0 standing, 1 running: how much the view bobs
   float stepLag{};  // how far the drawn eye trails behind after a stair; fades out
 
   V3 up() const { return direction(frame, {0, 0, 1}); }
   V3 viewEye() const { return eye - up() * stepLag; }
+  // Up and down with the steps, lowest when a foot lands.
+  float bob() const { return bounce * 0.034f * (std::abs(std::sin(walked / kStride * 3.14159265f)) - 0.64f); }
   V3 feet() const { return eye - up() * kEyeHeight; }
   V3 forward() const { return direction(frame, forwardFrom(yaw, pitch)); }
   V3 heading() const { return direction(frame, forwardFrom(yaw, 0)); }  // forward without pitch
@@ -308,7 +311,12 @@ class World {
   std::vector<float> stationCharge;
   std::vector<std::string> carried;  // names of items, also of those from earlier levels
   std::string message;               // on screen
-  float messageAt{-100};
+  float messageAt{-100}, messageFor{5};
+  struct Spoken { std::string line, who, recording; };
+  std::vector<Spoken> spoken;  // since the last look; whoever plays sounds takes them
+  void speak(const Script& line);
+  // A level with lines of its own says what there is to say about its beginning and end.
+  bool tellsStory() const;
   void say(const std::string& text);
   std::string leaveFor;  // the next map, once the player has walked into an exit
   // For the crosshair and screen: when the last shot landed, and when it hurt.

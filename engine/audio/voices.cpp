@@ -7,7 +7,7 @@
 namespace prey {
 namespace {
 // Moments of the story are always spoken about. In a fight, only now and then.
-bool matters(Cue c) { return c != Cue::kSpotted && c != Cue::kKill && c != Cue::kRip; }
+bool matters(Cue c) { return c != Cue::kSpotted && c != Cue::kKill && c != Cue::kSpottedBeast && c != Cue::kKillBeast && c != Cue::kRip; }
 constexpr float kPause = 9;     // seconds of silence before the next remark in a fight
 constexpr float kPatience = 6;  // a remark about something longer ago is dropped
 }  // namespace
@@ -40,6 +40,20 @@ VoiceScript parseVoices(std::istream& in, const std::string& source) {
     script.lines.push_back({Cue(cue - kCueNames.begin()), a, set});
   }
   return script;
+}
+
+std::map<std::string, std::string> parseCaptions(std::istream& in) {
+  std::map<std::string, std::string> out;
+  std::string line, name;
+  while (std::getline(in, line)) {
+    std::istringstream words(line);
+    if (!(words >> name) || name[0] == '#') continue;
+    std::string rest;
+    std::getline(words >> std::ws, rest);
+    if (!rest.empty() && rest.back() == '\r') rest.pop_back();
+    if (!rest.empty()) out[name] = rest;
+  }
+  return out;
 }
 
 float Narrator::random() {

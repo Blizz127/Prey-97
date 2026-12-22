@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <optional>
 
 namespace prey {
 
@@ -49,15 +51,29 @@ SoundBank loadSounds(const std::string& folder, int& loaded, const VoiceScript& 
   return bank;
 }
 
+std::string storyFile(const Voices& v, const World::Spoken& line, bool& recording) {
+  const std::string made = findFile(v.folders, "line_" + line.line + ".wav");
+  const std::string old = line.recording.empty() ? "" : findFile(v.folders, line.recording + ".wav");
+  recording = !old.empty() && (made.empty() || v.recordingsFirst);
+  return recording ? old : made;
+}
+
 Voices loadVoices(const VoiceScript& script, const std::vector<std::string>& folders, std::string set) {
   auto has = [&](const std::string& wanted) {
     return std::any_of(script.lines.begin(), script.lines.end(), [&](const auto& l) { return l.set == wanted && !findFile(folders, l.file).empty(); });
   };
+  Voices v;
+  v.recordingsFirst = set == "1998";
+  if (set.empty()) set = has("new") ? "new" : "1998";
   if (!has(set))
     for (const auto& line : script.lines)
       if (has(line.set)) { set = line.set; break; }
-  Voices v;
   v.set = set;
+  v.folders = folders;
+  if (std::string file = findFile(folders, "captions.txt"); !file.empty()) {
+    std::ifstream in(file);
+    v.captions = parseCaptions(in);
+  }
   for (const auto& line : script.lines) {
     std::string file = line.set == set ? findFile(folders, line.file) : "";
     if (file.empty()) continue;
@@ -70,7 +86,7 @@ Voices loadVoices(const VoiceScript& script, const std::vector<std::string>& fol
 }
 
 AudioPlayer::AudioPlayer(SoundBank bank, float volume, Voices voices)
-    : mixer_(std::move(bank)), lines_(std::move(voices.lines)), narrator_(std::move(voices.cues)) {
+    : mixer_(std::move(bank)), voices_(std::move(voices)), narrator_(voices_.cues) {
   mixer_.volume = volume;
   if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) return;
   SDL_AudioSpec spec{SDL_AUDIO_F32, 2, kOutputRate};
@@ -84,6 +100,21 @@ AudioPlayer::~AudioPlayer() {
 }
 
 void AudioPlayer::update(World& world) {
+  // The newest line of the story takes the place of anything that is still being said.
+  std::optional<Samples> story;
+  for (const World::Spoken& line : world.spoken) {
+    bool recording = false;
+    const std::string file = storyFile(voices_, line, recording);
+    if (file.empty()) continue;
+    if (stream_) story = loadWav(file);
+    if (auto words = recording ? voices_.captions.find(line.recording) : voices_.captions.end(); words != voices_.captions.end()) {
+      const float since = world.messageAt;
+      world.say(words->second);
+      world.messageAt = since;
+    }
+    if (story) world.messageFor = std::max(world.messageFor, float(story->size()) / kSourceRate + 0.8f);
+  }
+  world.spoken.clear();
   if (!stream_) {
     world.sounds.clear();
     world.cues.clear();
@@ -91,10 +122,14 @@ void AudioPlayer::update(World& world) {
   }
   SDL_LockAudioStream(stream_);  // keeps feed() out meanwhile
   mixer_.update(world);
+  if (story && !story->empty()) {
+    mixer_.speak(std::move(*story));
+    narrator_.hush();
+  }
   Uint64 now = SDL_GetTicks();
   int line = narrator_.next(world.cues, last_ ? float(now - last_) / 1000 : 0, mixer_.speaking());
   last_ = now;
-  if (line >= 0) mixer_.speak(lines_[size_t(line)]);
+  if (line >= 0) mixer_.speak(voices_.lines[size_t(line)]);
   SDL_UnlockAudioStream(stream_);
   world.cues.clear();
 }

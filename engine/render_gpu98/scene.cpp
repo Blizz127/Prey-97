@@ -495,7 +495,7 @@ M4 gunPlace(const HeldGun& g) {
   if (g.melee) {  // drawn back, then across from the right, then back to rest
     float t = g.sinceShot / .42f, hit = t < 1 ? std::sin(std::min(t * 1.9f, 1.0f) * 3.14159f) * (t < .53f ? 1 : 0) : 0;
     float across = t < 1 ? smooth(t * 2.4f) * smooth((1 - t) * 1.8f) : 0;
-    V3 at = g.eye + g.forward * (.40f + .12f * hit) + g.right * (.20f - .30f * across + std::sin(swing) * .008f * g.stride) - up * (.24f - .08f * across + std::abs(std::cos(swing)) * .009f * g.stride + .35f * away);
+    V3 at = g.eye + g.forward * (.40f + .12f * hit) + g.right * (.20f - .30f * across + std::sin(swing) * .020f * g.stride) - up * (.24f - .08f * across + std::abs(std::cos(swing)) * .014f * g.stride + .35f * away);
     V3 z = normalize(up * (1 - .75f * across) + g.forward * (.25f + 1.1f * across) - g.right * (.12f + .55f * across)), y = normalize(cross(z, g.forward + g.right * .3f)), x = cross(y, z);
     M4 tool;
     V3 frame[3] = {x, y, z};
@@ -506,8 +506,8 @@ M4 gunPlace(const HeldGun& g) {
     return tool;
   }
   V3 at = g.eye + g.forward * ((g.blaster ? 0.38f : 0.36f) - (g.blaster ? 0.035f : 0.05f) * kick - 0.04f * down) +
-          g.right * ((g.blaster ? 0.125f : 0.115f) - 0.05f * down + std::sin(swing) * 0.006f * g.stride) -
-          up * ((g.blaster ? 0.215f : 0.105f) + 0.03f * down - 0.012f * kick + std::abs(std::cos(swing)) * 0.007f * g.stride + 0.28f * away);
+          g.right * ((g.blaster ? 0.125f : 0.115f) - 0.05f * down + std::sin(swing) * 0.015f * g.stride) -
+          up * ((g.blaster ? 0.215f : 0.105f) + 0.03f * down - 0.012f * kick + std::abs(std::cos(swing)) * 0.010f * g.stride + 0.28f * away);
   // Barrel up when it kicks, turned a little towards the middle of the view.
   float rise = (g.blaster ? 0.07f : 0.45f) * kick + 0.75f * down - 0.7f * away, turn = 0.05f + 0.35f * down + (g.blaster ? 0.02f + 0.015f * kick * g.side : 0);
   V3 x = normalize(g.forward * std::cos(rise) + up * std::sin(rise) - g.right * turn), y = normalize(cross(up * std::cos(rise) - g.forward * std::sin(rise), x)), z = cross(x, y);
@@ -565,7 +565,7 @@ void appendRevolver(std::vector<Vertex>& out, const HeldGun& g, const M4& place,
   part({{{-.012f, 0, -.038f}, .0022f}, {{-.014f, 0, -.056f}, .0022f}, {{-.026f, 0, -.064f}, .0022f}, {{-.04f, 0, -.058f}, .0022f}, {{-.046f, 0, -.042f}, .0022f}}, steel);
   // Grip.
   part({{{-.054f, 0, -.02f}, .009f}, {{-.062f, 0, -.04f}, .0125f}, {{-.071f, 0, -.066f}, .013f}, {{-.085f, 0, -.09f}, .0155f}, {{-.09f, 0, -.1f}, .012f}, {{-.092f, 0, -.103f}, .001f}}, wood, kLeather);
-  if (g.sinceShot < 0.05f) appendSpark(out, point(place, {.165f, 0, 0}), 0.022f * (1 - 0.6f * g.sinceShot / 0.05f), {1.6f, 1.1f, .5f});
+  if (g.sinceShot < 0.05f && !g.softFlash) appendSpark(out, point(place, {.165f, 0, 0}), 0.022f * (1 - 0.6f * g.sinceShot / 0.05f), {1.6f, 1.1f, .5f});
 }
 
 SceneGeometry buildScene(const Map& map, LightOptions options) {
@@ -573,7 +573,10 @@ SceneGeometry buildScene(const Map& map, LightOptions options) {
   for (const Sector& s : map.sectors) ambient.push_back(themeOf(s.theme).ambient * kAmbient);
   if (map.prototype) ambient[size_t(map.prototypeSector)] = {.02f, .02f, .02f};
   SceneGeometry g{Lighting(map, ambient, options), {}, {}, {}, {}, {}, {}, {}, {}, {}, {}};
-  for (int i = 0; i < kLayerCount; ++i) g.textures.push_back(buildTexture(i));
+  for (int i = 0; i < kLayerCount; ++i) {
+    g.textures.push_back(buildTexture(i));
+    setGloss(g.textures.back(), glossOf(i));
+  }
   std::vector<Skin> skins;  // of the 1995 textures
   if (map.relit)
     for (size_t i = 0; i < map.prototype->textures.size(); ++i) {
@@ -593,6 +596,7 @@ SceneGeometry buildScene(const Map& map, LightOptions options) {
       }
       for (size_t k = 0; k < picture.size(); ++k)
         if (k % 4 < 3) skin.average[int(k % 4)] += float(picture[k]) / 255 / float(kTextureSize * kTextureSize);
+      setGloss(picture, .3f);
       skins.push_back(skin);
       g.textures.push_back(std::move(picture));
     }
@@ -606,6 +610,7 @@ SceneGeometry buildScene(const Map& map, LightOptions options) {
     Look look = plainLook(stockLayer(m.standIn), m.tint);
     if (m.file != "-" && !map.pictures.empty()) {
       std::vector<uint8_t> picture = resizeTile(loadPicture(map.pictures + "/" + m.file), kTextureSize, m.gain);
+      setGloss(picture, glossOf(stockLayer(m.standIn)));
       look = {int(g.textures.size()), {1, 1, 1}, average(picture), 0, 0};
       g.textures.push_back(std::move(picture));
     }
@@ -755,6 +760,49 @@ void appendGlow(std::vector<Vertex>& out, V3 center, float radius, V3 color, V3 
   V3 u = x * c + y * s, v = y * c - x * s;
   auto at = [&](float a, float b) { return Vertex{center + u * a + v * b, {a * .5f + .5f, b * .5f + .5f, float(kFire)}, color * .5f, Lighting::kFullyLit}; };
   quad(out, at(-1, -1), at(1, -1), at(1, 1), at(-1, 1));
+}
+
+void appendCorona(std::vector<Vertex>& out, V3 at, float radius, V3 color, V3 eye) {
+  V3 to = eye - at;
+  float far = length(to);
+  if (far < .3f) return;
+  // Moved towards the eye, and made smaller by as much, so that it looks the same.
+  float nearer = std::min(radius * 1.2f, far * .5f);
+  appendGlow(out, at + to * (nearer / far), radius * (1 - nearer / far), color, eye, .6f);
+}
+
+float glossOf(int layer) {
+  switch (layer) {
+    case kMetal: return 1;
+    case kArmor: return .9f;
+    case kCorrugated: case kTiles: return .8f;
+    case kPanel: case kTrim: case kChecker: case kHazard: return .65f;
+    case kFloor: case kCeiling: return .5f;
+    case kWood: case kLeather: case kFlesh: return .3f;
+    case kPlanks: case kOrganic: return .18f;
+    default: return 0;
+  }
+}
+
+void setGloss(std::vector<uint8_t>& rgba, float gloss) {
+  for (size_t k = 3; k < rgba.size(); k += 4) rgba[k] = uint8_t(std::clamp(gloss, 0.0f, 1.0f) * 255);
+}
+
+void appendShadow(std::vector<Vertex>& out, Range of, V3 foot, V3 up, V3 from) {
+  V3 d = foot + up * .9f - from;  // the way the light goes
+  float fall = -dot(d, up);
+  V3 flat = d + up * fall;
+  float slant = length(flat) / std::max(fall, .05f);
+  if (slant > 1.3f) flat = flat * (1.3f / slant);  // never longer than that
+  const V3 slide = flat * (1 / std::max(fall, .05f));
+  for (uint32_t i = 0; i < of.count; ++i) {
+    Vertex v = out[of.first + i];
+    float high = std::max(dot(v.position - foot, up), 0.0f);
+    v.position = v.position + slide * high - up * (dot(v.position - foot, up) - .014f);
+    v.color = {0, 0, 0};
+    v.light = Lighting::kFullyLit;
+    out.push_back(v);
+  }
 }
 
 void appendFlames(std::vector<Vertex>& out, V3 foot, V3 up, float size, V3 eye, float t) {
@@ -978,7 +1026,64 @@ std::vector<uint8_t> paintLarge(int layer) {
   return px;
 }
 
+// Ground and rock are seen from close by and far away, so they are worked out at full size: a relief,
+// lit from one side.
+static std::vector<uint8_t> naturalTexture(int layer) {
+  constexpr int n = kTextureSize;
+  std::vector<float> high(size_t(n * n)), tone(high.size());
+  auto small = [](int i) { return (float(i) + .5f) * float(kDrawn) / n; };
+  for (int y = 0; y < n; ++y)
+    for (int x = 0; x < n; ++x) {
+      float fx = small(x), fy = small(y), h = 0, t = 0;
+      if (layer == kDirt) {
+        for (int k = 0, cells = 4; k < 5; ++k, cells *= 2) h += (noise(fx, fy, cells, 200 + k) - .5f) * .55f / std::pow(float(cells), .8f);
+        t = (noise(fx, fy, 3, 210) - .5f) * .16f + (noise(fx, fy, 24, 211) - .5f) * .10f;
+        for (int grid : {14, 34}) {  // stones, few and small ones, of two sizes
+          float gx = fx / kDrawn * float(grid), gy = fy / kDrawn * float(grid);
+          for (int j = -1; j <= 1; ++j)
+            for (int i = -1; i <= 1; ++i) {
+              int cx = int(std::floor(gx)) + i, cy = int(std::floor(gy)) + j, wx = (cx + grid) % grid, wy = (cy + grid) % grid;
+              if (hash(wx, wy, 220 + grid) > .30f) continue;
+              float dx = gx - (float(cx) + .2f + .6f * hash(wx, wy, 221)), dy = (gy - (float(cy) + .2f + .6f * hash(wx, wy, 222))) * (1 + .6f * hash(wx, wy, 223));
+              float r = .14f + .22f * hash(wx, wy, 224), d = std::sqrt(dx * dx + dy * dy) / r;
+              if (d < 1) {
+                h += std::sqrt(1 - d * d) * r / float(grid) * 2.2f;
+                t += (hash(wx, wy, 225) - .35f) * .22f;
+              } else if (d < 1.35f) t -= .07f;
+            }
+        }
+      } else {
+        float warp = (noise(fx, fy, 4, 230) - .5f) * 9;
+        for (int k = 0, cells = 3; k < 5; ++k, cells *= 2) {  // layers of stone, broken across
+          float ridge = 1 - std::abs(noise(fx + warp, fy, cells, 231 + k) * 2 - 1);
+          h += ridge * ridge * 1.3f / float(cells * 2);
+        }
+        float bed = fy + warp * .55f, strata = noise(3, bed, 13, 240);
+        h += strata * .075f;
+        t = (strata - .5f) * .20f + (noise(fx, fy, 5, 241) - .5f) * .16f + (noise(fx, fy, 48, 242) - .5f) * .08f;
+        float crack = std::abs(noise(fx + warp * .4f, fy * .8f, 5, 243) - .5f);
+        if (crack < .022f) h -= .05f, t -= .13f * (1 - crack / .022f);
+      }
+      high[size_t(y * n + x)] = h;
+      tone[size_t(y * n + x)] = t;
+    }
+  auto at = [&](int x, int y) { return high[size_t((y & (n - 1)) * n + (x & (n - 1)))]; };
+  std::vector<uint8_t> out(size_t(n * n * 4), 255);
+  const float steep = layer == kDirt ? 17.0f : 20.0f;
+  for (int y = 0; y < n; ++y)
+    for (int x = 0; x < n; ++x) {
+      float lit = std::clamp((at(x - 1, y) - at(x + 1, y)) * steep * .5f + (at(x, y + 1) - at(x, y - 1)) * steep * .8f, -.30f, .34f);
+      float v = .45f + lit + tone[size_t(y * n + x)] + (hash(x, y, 250) - .5f) * .05f, warm = tone[size_t(y * n + x)] * .25f;
+      size_t i = size_t(y * n + x) * 4;
+      out[i] = uint8_t(std::clamp(v + warm, .04f, 1.0f) * 255);
+      out[i + 1] = uint8_t(std::clamp(v, .04f, 1.0f) * 255);
+      out[i + 2] = uint8_t(std::clamp(v - warm, .04f, 1.0f) * 255);
+    }
+  return out;
+}
+
 std::vector<uint8_t> buildTexture(int layer) {
+  if (layer == kDirt || layer == kRock) return naturalTexture(layer);
   if (layer == kFire || layer == kShock || layer == kRug || layer == kFont || layer == kHazard) return paintLarge(layer);
   std::vector<uint8_t> px(size_t(kDrawn * kDrawn * 4));
   for (int y = 0; y < kDrawn; ++y)

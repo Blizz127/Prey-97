@@ -22,7 +22,7 @@ say('# [reconstructed] Chapter 1: the gas station. Events after the 1998 gameflo
 say('version 1')
 say(f'sector {R} slate 0 0 0 {W} {H} 16')
 materials(VEHICLES)
-materials('''asphalt - 4 4 1 dirt .27 .27 .30
+materials('''asphalt - 2.4 2.4 1 dirt .30 .275 .245
 road_line - 2 1 1 plaster .75 .66 .28
 concrete - 3 3 1 plaster .50 .50 .47
 desert - 3 3 1 dirt .72 .48 .32
@@ -270,25 +270,21 @@ say(f'trigger near_pumps {R} {f(22.5, 14, 0, 31, 30, 3)}')
 say(f'trigger in_shop {R} {f(26.3, 35.4, 0, 30.5, 43.6, 3)}')
 say(f'trigger in_park {R} {f(53.2, 24, 0, 60, 44, 3)}')
 say(f'lock shop_door')
-say("""on start text That was the last of the bus. There is a gas station up the road.
-on start say return
+say("""on start speak gas_start talon So much for the bus. There's a gas station up the road. Rico's place.
 on near_pumps bring pumps
-on near_pumps say spotted
-on dead pumps text Rico should be in there. The front is locked; try the workshop.
-on in_shop text Rico. Too late for him.
-on truck_keys text Rico's keys. His truck is over at the trailer park.
+on dead pumps speak gas_front talon Rico should be in there. Front's locked. I'll try the workshop.
+on in_shop speak gas_rico talon rec=TBAvenge01 Rico. I'm sorry, man. They're going to pay for this.
+on truck_keys speak gas_keys talon Rico's keys. His truck is over at the trailer park.
 on truck_keys open shop_door
 on truck_keys after 1.5 crash
 on crash break shop_glass0 0 3 .5
 on crash break shop_glass2 0 3 .5
 on crash bring shop
 on in_park bring park
-on in_park say spotted
-on dead park text That was the last of them. The truck.
-on truck text East, then. The old missile base, and the canyon behind it.
-on truck say kill
+on dead park speak gas_clear talon That's the last of them. Now, the truck.
+on truck speak gas_truck talon East, then. The old missile base, and the canyon behind it.
 on truck after 3 gone
-on truck_other_side text East, then. The old missile base, and the canyon behind it.
+on truck_other_side speak gas_truck talon East, then. The old missile base, and the canyon behind it.
 on truck_other_side after 3 gone
 on gone leave missile_base""")
 say(f'spawn {R} {f(21.8, 18.6, 1.75, 35)}')

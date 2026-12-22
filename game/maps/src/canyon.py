@@ -115,6 +115,12 @@ light(SX, SY - 4, Z + 2.8, .85, .95, .70, 9)
 light(SX, SY + 3, Z + 2.6, .70, .26, .12, 7)
 for s in (-1, 1):
     say(f'strip {R} {f(SX + s * 1.75, SY - 8.22, Z + .8, SX + s * 1.75, SY - 8.22, Z + 3.0)}  0 -1 0  .14  .20 1.05 .55  9')
+# running lights, so that it is a ship from far away
+for s in (-1, 1):
+    say(f'strip {R} {f(SX + s * .5, SY - 8.24, Z + 3.8, SX + s * 2.0, SY - 8.24, Z + 3.8)}  0 -1 0  .10  .20 1.05 .60  9')
+    say(f'strip {R} {f(SX + s * 1.6, SY - 5.84, Z + 4.6, SX + s * .5, SY - 5.84, Z + 4.6)}  0 -1 0  .08  1.05 .22 .10  6')
+    light(SX + s * 4.6, SY - 9.0, 1.2, .10, .42, .34, 8)
+light(SX, SY - 12.5, Z + 8.0, .30, .62, .56, 15)
 breakable('board1', SX - 3.6, SY + 5.0, Z + .5, SX - 2.2, SY + 6.4, Z + 1.7, 'wall_brace', 6, 'wall_brace')
 breakable('board2', SX + 2.0, SY + 4.6, Z + .5, SX + 3.4, SY + 6.0, Z + 1.7, 'wall_brace', 6, 'wall_brace')
 for i, (x, y) in enumerate(((17.6, 34.4), (18.3, 34.9), (28.8, 36.0))):
@@ -133,15 +139,13 @@ say(f'guard {R} {f(23.0, 45.0, Z + .5, -90)} late')
 say(f'trigger narrow {R} {f(15, 14, 0, 31, 17, 4)}')
 say(f'trigger ramp {R} {f(SX - 1.6, SY - 13.5, 0, SX + 1.6, SY - 11.0, 4)}')
 say(f'trigger aboard {R} {f(SX - 2.4, SY - 4.6, Z, SX + 2.4, SY - 1.0, Z + 3.2)}')
-say("""on start text There. That is how they came, and that is how they took her.
+say("""on start speak canyon_start talon There. That's how they came. And that's how they took her.
 on narrow bring path
 on dead path after 1.5 out
 on out bring guards
-on out say spotted
-on dead guards say kill
+on out speak canyon_out talon rec=TBCompete01 One of me. A whole ship of them. Fair enough.
 on ramp bring late
 on aboard text The end of Chapter 1.
-on aboard say clear
 on aboard after 3.5 away
 on away leave trocaran_shuttle""")
 say(f'health {R} {f(24.4, 4.0, 1.4)} -1 0 0')

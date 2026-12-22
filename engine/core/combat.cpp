@@ -193,7 +193,8 @@ void World::hurtGuard(int index, float amount, V3 from) {
   if (g.health <= 0) {
     setState(g, Guard::kDying);
     events.push_back(g.beast ? "beast killed" : "guard killed");
-    cues.push_back(std::none_of(guards.begin(), guards.end(), [](const Guard& o) { return o.alive(); }) ? Cue::kClear : Cue::kKill);
+    bool last = std::none_of(guards.begin(), guards.end(), [](const Guard& o) { return o.alive(); });
+    cues.push_back(last && !tellsStory() ? Cue::kClear : g.beast ? Cue::kKillBeast : Cue::kKill);
     V3 up = map.sectors[size_t(g.sector)].up;
     emit(g.beast ? Sound::kBeastDeath : Sound::kGuardDeath, g.sector, g.feet + up * kChest);
     if (g.group >= 0 && std::none_of(guards.begin(), guards.end(), [&](const Guard& o) { return o.group == g.group && o.alive(); })) happenLater("dead " + map.groups[size_t(g.group)].name);
@@ -257,7 +258,7 @@ M4 World::guardPlace(const Guard& g) const {
 void World::setState(Guard& g, Guard::State s) {
   if (g.state == Guard::kStasis && s != Guard::kStasis && s != Guard::kDying) {
     events.push_back(g.beast ? "beast alerted" : "guard alerted");
-    cues.push_back(Cue::kSpotted);
+    cues.push_back(g.beast ? Cue::kSpottedBeast : Cue::kSpotted);
     emit(g.beast ? Sound::kBeastRoar : Sound::kGuardAlert, g.sector, g.feet + map.sectors[size_t(g.sector)].up * kChest);
   }
   g.state = s;
@@ -822,7 +823,19 @@ float World::doorAngle(int index) const {
 void World::say(const std::string& text) {
   message = text;
   messageAt = time;
+  messageFor = std::clamp(1.8f + 0.065f * float(text.size()), 3.0f, 12.0f);  // time to read it
   events.push_back("text: " + text);
+}
+
+bool World::tellsStory() const {
+  return std::any_of(map.scripts.begin(), map.scripts.end(), [](const Script& s) { return s.action == "speak"; });
+}
+
+void World::speak(const Script& line) {
+  std::string name = line.who;
+  if (!name.empty()) name[0] = char(std::toupper(static_cast<unsigned char>(name[0])));
+  say(line.who == "talon" ? line.b : name + ": " + line.b);  // the player's own words need no name
+  spoken.push_back({line.a, line.who, line.recording});
 }
 
 bool World::carries(const std::string& item) const { return std::find(carried.begin(), carried.end(), item) != carried.end(); }
@@ -901,7 +914,8 @@ void World::take(int index) {
   if (t.kind == Item::kRevolver) { player.has[Player::kRevolver] = true; takeWeapon(Player::kRevolver); }
   if (t.kind == Item::kBlaster) { player.has[Player::kBlaster] = true; takeWeapon(Player::kBlaster); }
   if (t.kind == Item::kCrowbar) player.crowbar = true;
-  say("You have the " + plain(t.name) + ".");
+  // Unless somebody has something better to say about it.
+  if (std::none_of(map.scripts.begin(), map.scripts.end(), [&](const Script& s) { return s.event == t.name && s.action == "speak"; })) say("You have the " + plain(t.name) + ".");
   happen(t.name);
 }
 
@@ -989,6 +1003,7 @@ void World::happen(const std::string& event) {
         if (map.walls[i].name == s.a) hitWall(int(i), 1000, (map.walls[i].box.min + map.walls[i].box.max) * 0.5f, s.position);
     } else if (s.action == "blast") pending_.push_back({s.sector, s.position, s.number});
     else if (s.action == "text") say(s.b);
+    else if (s.action == "speak") speak(s);
     else if (s.action == "after") timers_.push_back({time + s.number, s.a});
     else if (s.action == "leave" && leaveFor.empty()) {
       leaveFor = s.a;

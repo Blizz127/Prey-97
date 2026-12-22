@@ -49,8 +49,12 @@ const char* kUsage = R"(usage: prey_gpu98 [options]
   --sounds=FOLDER     WAV files to use (default: sounds/ next to the game)
   --voices=DIR        recorded lines and sounds named in the game's voices.cfg (default:
                       $PREY_AUDIO98, $PREY_VOICES, voices/ in the game's folder)
-  --voice-set=NAME    whose lines to use, by the sets in voices.cfg: 1998 (default) or
-                      new, which tools/generate_voices.py makes
+  --voice-set=NAME    whose voice Talon has: new, which tools/generate_voices.py makes, or
+                      1998 for the recordings of 1998, with new ones only where there is
+                      none (default: new, if those lines are there)
+  --graphics=YEAR     1997 for plain light maps; 1999 (default) adds detail textures, shine,
+                      shadows, coronas and moving lights. F3 switches
+  --bob=N             how much the view and the gun move with the steps: 0 to 2 (default: 1)
   --volume=N          0-100 (default 70); 0 turns sound off
   --hud               show the crosshair and meters in captures
   --capture=FILE.bmp  render one frame offscreen and exit
@@ -75,8 +79,10 @@ controls: 1, 2, 3 or the mouse wheel change weapons, F5 saves, F9 loads,
 )";
 
 struct Options {
+  float bob{1};
+  std::string graphics{"1999"};
   std::string event;  // of the level, made to happen before --wait
-  std::string game, voices, voiceSet{"1998"}, scene, map, prototypeRoot, assets95, textures, demo, capture, pose, push, mines, sounds;
+  std::string game, voices, voiceSet, scene, map, prototypeRoot, assets95, textures, demo, capture, pose, push, mines, sounds;
   bool check{}, dither{true}, hud{};
   int demoFrame{0}, portalDepth{3}, bounces{3}, internalHeight{0}, width{1280}, height{720}, volume{70}, shots{}, weapon{1}, nuke{-1};
   bool use{}, resume{};
@@ -123,6 +129,10 @@ Options parseArgs(int argc, char** argv) {
     else if (a == "--wait") o.wait = float(integer(value, 0, 600, "--wait"));
     else if (a == "--voices") o.voices = value;
     else if (a == "--voice-set") o.voiceSet = value;
+    else if (a == "--graphics") {
+      if (value != "1997" && value != "1999") throw std::runtime_error("--graphics is 1997 or 1999");
+      o.graphics = value;
+    } else if (a == "--bob") o.bob = std::clamp(std::stof(value), 0.0f, 2.0f);
     else if (a == "--weapon") o.weapon = integer(value, 1, 3, "--weapon");
     else if (a == "--nuke") o.nuke = integer(value, 0, 20000, "--nuke");
     else if (a == "--use") o.use = true;
@@ -350,6 +360,7 @@ int play(Level level, const Options& o, const Game& game, prey::RenderOptions re
   } window{SDL_CreateWindow(game.title.c_str(), 1280, 720, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY)};
   if (!window.w) throw std::runtime_error(std::string("create window: ") + SDL_GetError());
   const bool viewer = level->map.exact95;  // no weapon, meters or sound
+  render.bob = viewer ? 0 : o.bob;
   if (viewer) render.crosshair = false;
   std::optional<prey::Renderer> renderer;
   renderer.emplace(window.w, *level, lightOptions(o));
@@ -424,6 +435,10 @@ int play(Level level, const Options& o, const Game& game, prey::RenderOptions re
           world.say(ok ? "Saved." : "The game could not be saved.");
         }
         if (e.key.key == SDLK_F9) wanted = kQuick;
+        if (e.key.key == SDLK_F3) {
+          render.rich = !render.rich;
+          world.say(render.rich ? "Graphics of 1999." : "Graphics of 1997.");
+        }
         if (e.key.key == SDLK_F1) render.dither16 = !render.dither16;
         if (e.key.key == SDLK_F2) { world.player.fastFire = !world.player.fastFire; world.events.push_back(world.player.fastFire ? "fast fire on" : "fast fire off"); }
       }
@@ -465,9 +480,11 @@ int play(Level level, const Options& o, const Game& game, prey::RenderOptions re
         try {
           next->load(saved);
         } catch (const std::exception& e) {
+          // The levels have changed since. Losing the place in one is better than losing the game.
           std::cout << "load: " << e.what() << "\n";
-          world.say("That game was saved by another version.");
-          continue;
+          next = open(to);
+          saved.clear();
+          next->say("The game has been updated since that was saved. This is the start of the same place.");
         }
       }
       renderer.reset();  // before the level that it refers to
@@ -573,6 +590,7 @@ int main(int argc, char** argv) {
     prey::RenderOptions render;
     render.portalDepth = o.portalDepth;
     render.internalHeight = o.internalHeight;
+    render.rich = o.graphics == "1999";
     render.dither16 = o.dither;
     if (world.map.exact95) render.dither16 = false;  // it already has only 256 colours
     std::vector<prey::CameraPose> demo;

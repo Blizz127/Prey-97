@@ -63,6 +63,7 @@ void appendBeam(std::vector<Vertex>& out, V3 foot, V3 up, float t, float whole, 
 void appendSpark(std::vector<Vertex>& out, V3 center, float radius, V3 color);
 // The player's revolver, held in front of the camera.
 struct HeldGun {
+  bool softFlash{};  // the fire at the muzzle is drawn separately
   int sector{};
   V3 eye, forward, right, up{0, 0, 1};  // up: against gravity
   float sinceShot{100};  // seconds
@@ -90,6 +91,13 @@ constexpr int kTextureSize = 256;
 enum Layer { kPanel, kFloor, kCeiling, kOrganic, kCrate, kTrim, kSkin, kGlow, kArmor, kCloth, kLeather, kMetal, kFlesh,
              kPlaster, kPlanks, kTiles, kDirt, kRug, kRock, kStone, kWood, kChecker, kCorrugated, kHazard, kFire, kShock, kFont, kLayerCount };
 std::vector<uint8_t> buildTexture(int layer);  // RGBA8, kTextureSize squared
+// How much a surface of this kind shines, kept in the alpha of its picture.
+float glossOf(int layer);
+void setGloss(std::vector<uint8_t>& rgba, float gloss);
+// The shadow that some vertices throw on a floor, as light from `from` would make it.
+void appendShadow(std::vector<Vertex>& out, Range of, V3 foot, V3 up, V3 from);
+// The glow around a lamp: it always faces the eye and never sinks into the wall behind.
+void appendCorona(std::vector<Vertex>& out, V3 at, float radius, V3 color, V3 eye);
 // A 64x64 picture made four times as large: smooth, crisp again, with relief and grain.
 std::vector<uint8_t> enlarge(const std::vector<uint8_t>& rgba, float relief, int seed);
 

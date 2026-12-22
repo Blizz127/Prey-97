@@ -25,7 +25,7 @@ void need(bool ok, const char* what) {
 }
 
 struct CameraUniform { M4 viewProj, view; };
-struct SurfaceUniform { float fog[4], params[4], flash[4], flashColor[4]; };
+struct SurfaceUniform { float fog[4], params[4], rich[4], lightAt[4][4], lightColor[4][4]; };
 
 }  // namespace
 
@@ -52,7 +52,7 @@ void Renderer::release() {
   SDL_ReleaseGPUSampler(device_, texelSampler_);
   SDL_ReleaseGPUSampler(device_, sceneSampler_);
   SDL_ReleaseGPUSampler(device_, lightSampler_);
-  for (auto* t : {textures_, lightMap_, textures95_, light95_, colors95_, color_, depth_}) SDL_ReleaseGPUTexture(device_, t);
+  for (auto* t : {textures_, lightMap_, textures95_, light95_, colors95_, color_, depth_, smooth_}) SDL_ReleaseGPUTexture(device_, t);
   for (auto* b : {staticVertices_, movingVertices_}) SDL_ReleaseGPUBuffer(device_, b);
   if (window_) SDL_ReleaseWindowFromGPUDevice(device_, window_);
   SDL_DestroyGPUDevice(device_);
@@ -99,7 +99,7 @@ SDL_GPUGraphicsPipeline* Renderer::worldPipeline(Pass pass, bool flipped, Surfac
   attributes[3] = {3, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, 36};
   info.vertex_input_state = {&buffer, 1, attributes, 4};
   info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
-  info.rasterizer_state.cull_mode = pass == kDepthReset || pass == kFireBlend ? SDL_GPU_CULLMODE_NONE : SDL_GPU_CULLMODE_BACK;
+  info.rasterizer_state.cull_mode = pass == kDepthReset || pass == kFireBlend || pass == kShadow ? SDL_GPU_CULLMODE_NONE : SDL_GPU_CULLMODE_BACK;
   // A mirrored view reverses screen-space winding.
   info.rasterizer_state.front_face = flipped ? SDL_GPU_FRONTFACE_CLOCKWISE : SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE;
   info.rasterizer_state.enable_depth_clip = true;
@@ -107,8 +107,10 @@ SDL_GPUGraphicsPipeline* Renderer::worldPipeline(Pass pass, bool flipped, Surfac
   bool rewriteDepth = pass == kDepthReset || pass == kMaskPop;
   auto& ds = info.depth_stencil_state;
   ds.enable_depth_test = true;
-  ds.enable_depth_write = pass == kOpaque || rewriteDepth;
-  ds.compare_op = rewriteDepth ? SDL_GPU_COMPAREOP_ALWAYS : SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
+  ds.enable_depth_write = pass == kOpaque || pass == kShadow || rewriteDepth;
+  ds.compare_op = rewriteDepth ? SDL_GPU_COMPAREOP_ALWAYS
+                  : pass == kShadow ? SDL_GPU_COMPAREOP_LESS  // so that no spot is darkened twice
+                                    : SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
   ds.enable_stencil_test = true;
   ds.compare_mask = ds.write_mask = 0xff;
   SDL_GPUStencilOp op = pass == kMaskPush  ? SDL_GPU_STENCILOP_INCREMENT_AND_CLAMP
@@ -120,8 +122,8 @@ SDL_GPUGraphicsPipeline* Renderer::worldPipeline(Pass pass, bool flipped, Surfac
   SDL_GPUColorTargetDescription color{};
   color.format = kColorFormat;
   color.blend_state.enable_color_write_mask = true;  // mask 0 = depth/stencil only
-  if (pass == kOpaque || pass == kMirrorBlend || pass == kFireBlend) color.blend_state.color_write_mask = 0xf;
-  if (pass == kMirrorBlend || pass == kFireBlend) {
+  if (pass == kOpaque || pass == kMirrorBlend || pass == kFireBlend || pass == kShadow) color.blend_state.color_write_mask = 0xf;
+  if (pass == kMirrorBlend || pass == kFireBlend || pass == kShadow) {
     color.blend_state.enable_blend = true;
     color.blend_state.src_color_blendfactor = pass == kFireBlend ? SDL_GPU_BLENDFACTOR_ONE : SDL_GPU_BLENDFACTOR_SRC_ALPHA;
     color.blend_state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
@@ -134,6 +136,7 @@ SDL_GPUGraphicsPipeline* Renderer::worldPipeline(Pass pass, bool flipped, Surfac
   info.target_info.num_color_targets = 1;
   info.target_info.depth_stencil_format = depthFormat_;
   info.target_info.has_depth_stencil_target = true;
+  info.multisample_state.sample_count = samples_;
   auto* p = SDL_CreateGPUGraphicsPipeline(device_, &info);
   SDL_ReleaseGPUShader(device_, info.vertex_shader);
   SDL_ReleaseGPUShader(device_, info.fragment_shader);
@@ -177,6 +180,10 @@ void Renderer::createResources(const World& world, LightOptions light) {
                                     SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET))
     depthFormat_ = SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT;
 
+  // Smooth edges, except in the exact copy of the 1995 game.
+  if (!world.map.exact95 && SDL_GPUTextureSupportsSampleCount(device_, kColorFormat, SDL_GPU_SAMPLECOUNT_4) &&
+      SDL_GPUTextureSupportsSampleCount(device_, depthFormat_, SDL_GPU_SAMPLECOUNT_4))
+    samples_ = SDL_GPU_SAMPLECOUNT_4;
   for (int p = 0; p < kPassCount; ++p)
     for (int f = 0; f < 2; ++f) pipelines_[p][f] = worldPipeline(Pass(p), f, kNew);
   if (proto)
@@ -190,7 +197,13 @@ void Renderer::createResources(const World& world, LightOptions light) {
   texelSampler_ = need(SDL_CreateGPUSampler(device_, &sampler), "create sampler");  // palette indices cannot be blended
   sampler.min_filter = sampler.mag_filter = SDL_GPU_FILTER_LINEAR;
   sampler.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_LINEAR;
+  if (!world.map.exact95) {
+    sampler.enable_anisotropy = true;  // floors stay sharp into the distance
+    sampler.max_anisotropy = 8;
+  }
   textureSampler_ = need(SDL_CreateGPUSampler(device_, &sampler), "create sampler");
+  sampler.enable_anisotropy = false;
+  sampler.max_anisotropy = 0;
   sampler.min_filter = sampler.mag_filter = SDL_GPU_FILTER_LINEAR;
   sampler.max_lod = 0;
   sampler.address_mode_u = sampler.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
@@ -199,6 +212,7 @@ void Renderer::createResources(const World& world, LightOptions light) {
   sceneSampler_ = need(SDL_CreateGPUSampler(device_, &sampler), "create sampler");
 
   scene_.emplace(buildScene(world.map, light));
+  for (const Sector& s : world.map.sectors) ups_.push_back(s.up);
   if (!world.map.exact95) {
     const std::string folder = world.map.models + "/";
     guardModel_ = loadModel(folder + "guard.p98model");
@@ -315,7 +329,8 @@ void Renderer::ensureTargets(int width, int height) {
   if (color_ && width == targetWidth_ && height == targetHeight_) return;
   SDL_ReleaseGPUTexture(device_, color_);
   SDL_ReleaseGPUTexture(device_, depth_);
-  color_ = depth_ = nullptr;
+  SDL_ReleaseGPUTexture(device_, smooth_);
+  color_ = depth_ = smooth_ = nullptr;
   SDL_GPUTextureCreateInfo info{};
   info.type = SDL_GPU_TEXTURETYPE_2D;
   info.format = kColorFormat;
@@ -324,6 +339,11 @@ void Renderer::ensureTargets(int width, int height) {
   info.height = Uint32(height);
   info.layer_count_or_depth = info.num_levels = 1;
   color_ = need(SDL_CreateGPUTexture(device_, &info), "create color target");
+  info.sample_count = samples_;
+  if (samples_ != SDL_GPU_SAMPLECOUNT_1) {
+    info.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
+    smooth_ = need(SDL_CreateGPUTexture(device_, &info), "create smooth color target");
+  }
   info.format = depthFormat_;
   info.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
   depth_ = need(SDL_CreateGPUTexture(device_, &info), "create depth target");
@@ -370,7 +390,13 @@ void Renderer::draw(Pass pass, const View& view, SDL_GPUBuffer* buffer, Range ra
   CameraUniform camera{view.viewProj, view.view};
   SDL_PushGPUVertexUniformData(cmd_, 0, &camera, sizeof camera);
   bool clear = view.sector == sector95_ || pass == kFireBlend;  // no fog in the 1995 map
-  SurfaceUniform surface{{kFog[0], kFog[1], kFog[2], 1}, {clear ? 1e6f : kFogStart, clear ? 2e6f : kFogEnd, alpha, brightness}, {0, 0, 1e9f, 1}, {}};
+  SurfaceUniform surface{{kFog[0], kFog[1], kFog[2], 1}, {clear ? 1e6f : kFogStart, clear ? 2e6f : kFogEnd, alpha, brightness}, {}, {}, {}};
+  for (auto& l : surface.lightAt) l[2] = 1e9f, l[3] = 1;
+  if (!clear && skySector_ >= 0 && view.sector == skySector_) {  // outdoors: far, and into the sky at the horizon
+    surface.params[0] = 14;
+    surface.params[1] = 120;
+    for (int i = 0; i < 3; ++i) surface.fog[i] = haze_[i];
+  }
   if (!clear) {
     if (float level = view.sector >= 0 && size_t(view.sector) < gas_.size() ? gas_[size_t(view.sector)] : 0; level > 0 && !flat_) {
       const float thick = level, color[3] = {.17f, .25f, .06f}, thin = 1 - thick;
@@ -386,13 +412,19 @@ void Renderer::draw(Pass pass, const View& view, SDL_GPUBuffer* buffer, Range ra
   } else if (dark_ > .4f && !flat_) {
     return;
   }
-  if (flash_.sector == view.sector && pass != kFireBlend) {
-    V3 at = point(view.view, flash_.at);
-    surface.flash[0] = at.x;
-    surface.flash[1] = at.y;
-    surface.flash[2] = at.z;
-    surface.flash[3] = flash_.radius;
-    for (int i = 0; i < 3; ++i) surface.flashColor[i] = flash_.color[i];
+  if (pass != kFireBlend && !flat_) {
+    int n = 0;
+    for (const Glint& g : glints_) {  // the most important ones come first
+      if (g.sector != view.sector || n == 4 || plainLight_) continue;
+      V3 at = point(view.view, g.at);
+      for (int i = 0; i < 3; ++i) surface.lightAt[n][i] = at[i], surface.lightColor[n][i] = g.color[i];
+      surface.lightAt[n++][3] = g.radius;
+    }
+    if (rich_ && !plainLight_ && pass != kShadow && view.sector >= 0) {
+      V3 up = direction(view.view, ups_[size_t(view.sector)]);
+      surface.rich[0] = 1;
+      for (int i = 0; i < 3; ++i) surface.rich[i + 1] = up[i];
+    }
   }
   SDL_PushGPUFragmentUniformData(cmd_, 0, &surface, sizeof surface);
   SDL_DrawGPUPrimitives(pass_, range.count, 1, range.first, 0);
@@ -478,6 +510,8 @@ void Renderer::drawView(const World& world, const View& view) {
     if (b.sector == view.sector) draw(kOpaque, view, movingVertices_, b.range);
   for (size_t i = 0; i < world.decals.size(); ++i)
     if (world.decals[i].sector == view.sector) draw(kMirrorBlend, view, movingVertices_, decals_[i], world.decals[i].kind == Decal::kScorch ? .72f : .9f);
+  for (const Shadow& b : shadows_)
+    if (b.sector == view.sector) draw(kShadow, view, movingVertices_, b.range, b.strength);
   for (size_t i = 0; i < map.creatures.size(); ++i)
     if (map.creatures[i].sector == view.sector) draw(kOpaque, view, movingVertices_, creatures_[i]);
   for (size_t i = 0; i < world.mines.size(); ++i)
@@ -560,6 +594,8 @@ void Renderer::drawView(const World& world, const View& view) {
   }
   for (const Body& b : fires_)
     if (b.sector == view.sector) draw(kFireBlend, view, movingVertices_, b.range, -1);
+  for (const Body& b : glows_)
+    if (b.sector == view.sector) draw(kFireBlend, view, movingVertices_, b.range, -2);
 }
 
 const Renderer::Lit& Renderer::litAt(uint32_t id, int sector, V3 at, V3 up) {
@@ -586,6 +622,7 @@ void Renderer::buildMovingParts(const World& world) {
   sparks_.clear();
   chunks_.clear();
   fires_.clear();
+  glows_.clear();
   doors_.clear();
   decals_.clear();
   ++frame_;
@@ -689,6 +726,24 @@ void Renderer::buildMovingParts(const World& world) {
   }
   std::erase_if(lit_, [&](const auto& l) { return l.second.used + 120 < frame_; });
   flash_ = {};
+  shadows_.clear();
+  glints_.clear();
+  // `range`: what has just been recorded there.
+  auto shadow = [&](int sector, Range range, V3 foot) {
+    if (!rich_ || !range.count || length(foot - watcher_) > 24) return;
+    const V3 up = world.map.sectors[size_t(sector)].up;
+    // From the light that counts most here.
+    float weight = .08f;
+    V3 from = (foot + up * 4) * weight;
+    for (const Lighting::Glow& g : light.probe(sector, foot + up)) {
+      float reach = std::max(1 - length(g.position - foot) / std::max(g.radius, .1f), 0.0f), w = (g.color.x + g.color.y + g.color.z) * reach * reach;
+      if (dot(g.position - foot, up) < 1.2f) continue;
+      from = from + g.position * w;
+      weight += w;
+    }
+    Range r = record([&] { appendShadow(moving_, range, foot, up, from * (1 / weight)); });
+    shadows_.push_back({sector, r, .30f + .22f * std::min(weight, 1.0f)});
+  };
   for (const Fire& f : world.map.fires) {
     V3 up = world.map.sectors[size_t(f.sector)].up;
     fires_.push_back({f.sector, f.foot, record([&] { appendFlames(moving_, f.foot, up, f.size, watcher_, world.time); })});
@@ -700,7 +755,7 @@ void Renderer::buildMovingParts(const World& world) {
     if (bright > .02f && (flash_.sector < 0 || bright > flash_.color.x)) flash_ = {b.sector, b.position + world.map.sectors[size_t(b.sector)].up * .5f, b.radius * 2.4f, V3{1, .55f, .24f} * bright};
   }
 
-  const V3 watcher = world.player.viewEye();
+  const V3 watcher = seen(world.player);
   // A person of either kind, with a weapon in hand if `armed`.
   auto person = [&](const Model& model, int sector, const M4& place, const Pose& pose, float flash) {
     Shine shine{light.probe(sector, point(place, {0, 0, 1.2f})), light.ambient(sector) + light.bouncedBelow(sector, point(place, {0, 0, 1}), -direction(place, {0, 0, 1})), watcher};
@@ -715,6 +770,7 @@ void Renderer::buildMovingParts(const World& world) {
     return bones;
   };
   for (const Guard& g : world.guards) {
+    if (!guards_.empty()) shadow(world.guards[guards_.size() - 1].sector, guards_.back(), world.guards[guards_.size() - 1].feet);
     Pose p;
     if (!g.present) {
       guards_.push_back({});
@@ -750,6 +806,7 @@ void Renderer::buildMovingParts(const World& world) {
       if (g.charge >= 0) appendSpark(moving_, point(b[kWeapon], blasterModel_.at("muzzle_a")), 0.03f + 0.09f * g.charge, V3{.4f, 1, .5f} * (0.5f + g.charge));
     }));
   }
+  if (!guards_.empty()) shadow(world.guards.back().sector, guards_.back(), world.guards.back().feet);
   for (size_t i = 0; i < world.people.size(); ++i) {
     const Person& who = world.people[i];
     if (who.state == Person::kWaits || who.state == Person::kGone) continue;
@@ -776,9 +833,11 @@ void Renderer::buildMovingParts(const World& world) {
     M4 place = standingFrame(up) * turn;
     for (int k = 0; k < 3; ++k) place.at(k, 3) = feet[k];
     if (feet.z < world.map.sectors[size_t(sector)].box.max.z - 2) chunks_.push_back({sector, feet, record([&] { person(peopleModels_[i], sector, place, p, 0); })});
+    if (who.state != Person::kTaken && !chunks_.empty()) shadow(sector, chunks_.back().range, feet);
   }
   auto spark = [&](int sector, V3 at, float radius, V3 color) {
-    sparks_.push_back({sector, at, record([&] { appendSpark(moving_, at, radius, color); })});
+    if (!rich_) sparks_.push_back({sector, at, record([&] { appendSpark(moving_, at, radius, color); })});
+    else fires_.push_back({sector, at, record([&] { appendGlow(moving_, at, radius * 2.6f, color * 1.1f, watcher_, 0); })});
   };
   for (const Bolt& b : world.bolts) {
     V3 along = normalize(b.velocity);
@@ -795,15 +854,62 @@ void Renderer::buildMovingParts(const World& world) {
     }
     V3 color = b.owner < 0 ? V3{.35f, .95f, 1.2f} : V3{.4f, 1, .5f};
     float size = b.owner < 0 ? 0.05f : 0.09f;
-    for (int i = 0; i < 5; ++i) spark(b.sector, at - along * (size * (b.owner < 0 ? 1.6f : 0.9f) * float(i)), size * (1 - 0.18f * float(i)), color * (1 - 0.15f * float(i)));
+    if (rich_) {  // a drop of light with a tail, that lights the walls it passes
+      const int links = 9;
+      glows_.push_back({b.sector, at, record([&] {
+        for (int i = 0; i < links; ++i) appendGlow(moving_, at - along * (size * 1.0f * float(i)), size * (1.5f - .13f * float(i)), color * (.55f * (1 - float(i) / links)), watcher_, 0);
+        appendGlow(moving_, at, size * .8f, V3{1.1f, 1.2f, 1.2f}, watcher_, 0);
+        appendGlow(moving_, at, size * 4.0f, color * .16f, watcher_, .5f);
+      })});
+      glints_.push_back({b.sector, at, 3.6f, color * .55f});
+    } else for (int i = 0; i < 5; ++i) spark(b.sector, at - along * (size * (b.owner < 0 ? 1.6f : 0.9f) * float(i)), size * (1 - 0.18f * float(i)), color * (1 - 0.15f * float(i)));
   }
   for (const Impact& h : world.impacts) {
     float age = (world.time - h.at) / 0.25f;
+    if (rich_ && !h.flesh) {  // chips fly and a little smoke hangs on
+      const float t = world.time - h.at;
+      const int seed = int(h.at * 977) + int(h.position.x * 31 + h.position.y * 17);
+      fires_.push_back({h.sector, h.position, record([&] {
+        M4 out = standingFrame(h.normal);
+        for (int i = 0; i < 9; ++i) {
+          auto rnd = [&](int k) { float s = std::sin(float(seed % 1000 + i * 57 + k * 131) * 12.9898f) * 43758.547f; return s - std::floor(s); };
+          float turn = rnd(1) * 6.283f, wide = .4f + 1.6f * rnd(2);
+          V3 way = direction(out, {std::cos(turn) * wide, std::sin(turn) * wide, 1.2f + 2.4f * rnd(3)});
+          V3 chip = h.position + way * t - world.map.sectors[size_t(h.sector)].up * (4.9f * t * t);
+          if (t < .25f) appendGlow(moving_, chip, .022f, (h.pulse ? V3{.5f, 1.1f, 1.3f} : V3{1.5f, 1, .45f}) * (1 - t * 3.6f), watcher_, 0);
+        }
+        for (int i = 0; i < 3; ++i) appendGlow(moving_, h.position + h.normal * (.05f + .5f * t + .05f * float(i)), .07f + .5f * t, V3{.10f, .10f, .105f} * std::max(1 - t * 3.6f, 0.0f), watcher_, float(i) * 2 + t);
+      })});
+      if (t < .09f) glints_.push_back({h.sector, h.position + h.normal * .2f, 2.2f, (h.pulse ? V3{.3f, .8f, .95f} : V3{.9f, .6f, .3f}) * (1 - t * 11)});
+    }
     spark(h.sector, h.position + h.normal * (0.03f + 0.1f * age), 0.09f * (1 - age), h.flesh ? V3{1, .15f, .1f} : h.pulse ? V3{.5f, 1, 1.1f} : V3{1, .8f, .4f});
   }
 
+  if (flash_.sector >= 0) glints_.insert(glints_.begin(), {flash_.sector, flash_.at, flash_.radius, flash_.color});
+  if (rich_) {
+    const Player& me = world.player;
+    // The shot lights up the room.
+    if (float t = world.time - world.shotTime; showGun_ && me.weapon != Player::kWrench && t >= 0 && t < .07f)
+      glints_.insert(glints_.begin(), {me.sector, watcher_ + me.forward() * .7f, 7, (me.weapon == Player::kBlaster ? V3{.25f, .75f, .9f} : V3{1.0f, .68f, .34f}) * (1 - t * 11)});
+    for (const Fire& f : world.map.fires) {
+      float t = world.time * 9 + float(f.sector) + f.foot.x, flicker = .55f + .25f * std::sin(t) + .2f * std::sin(t * 2.7f + 1);
+      if (length(f.foot - watcher_) < 30) glints_.push_back({f.sector, f.foot + world.map.sectors[size_t(f.sector)].up * (f.size * .7f), f.size * 3 + 2, V3{.75f, .33f, .10f} * flicker});
+    }
+    for (const Strip& s : world.map.strips) {
+      V3 to = watcher_ - (s.from + s.to) * .5f;
+      float far = length(to), facing = dot(to, s.out) / std::max(far, .01f), strong = std::max({s.color.x, s.color.y, s.color.z});
+      if (far > 26 || facing < .02f || strong <= 0) continue;
+      float wide = length(s.to - s.from);
+      int n = std::clamp(int(wide / .45f), 1, 7);
+      V3 tone = s.color * (std::min(strong, 1.0f) / strong * .34f * std::min(facing * 3, 1.0f) * std::clamp((26 - far) / 8, 0.0f, 1.0f));
+      glows_.push_back({s.sector, s.from, record([&] {
+        for (int i = 0; i < n; ++i) appendCorona(moving_, s.from + (s.to - s.from) * ((float(i) + .5f) / float(n)) + s.out * .03f, .55f + s.width, tone, watcher_);
+      })});
+    }
+  }
+
   text_ = textBack_ = {};
-  if (showGun_ && !world.message.empty() && world.time - world.messageAt < 5) {
+  if (showGun_ && !world.message.empty() && world.time - world.messageAt < world.messageFor) {
     float aspect = screenAspect_, high = .062f;
     // As many lines as it takes, broken between words.
     std::vector<std::string> lines(1);
@@ -813,7 +919,7 @@ void Renderer::buildMovingParts(const World& world) {
       if (!lines.back().empty() && lines.back().size() + 1 + word.size() > most) lines.emplace_back();
       lines.back() += (lines.back().empty() ? "" : " ") + word;
     }
-    float fade = std::clamp((5 - (world.time - world.messageAt)) * 2, 0.0f, 1.0f), top = -.42f, wide = 0;
+    float fade = std::clamp((world.messageFor - (world.time - world.messageAt)) * 2, 0.0f, 1.0f), top = -.42f, wide = 0;
     for (const auto& l : lines) wide = std::max(wide, textWidth(l, high, aspect));
     textBack_ = record([&] {
       float x = wide / 2 + .04f, y1 = top + .04f, y0 = top - high * (1.5f * float(lines.size()) - .5f) - .04f;
@@ -825,25 +931,31 @@ void Renderer::buildMovingParts(const World& world) {
     });
   }
 
-  gun_ = {};
+  gun_ = gunFire_ = {};
+  V3 muzzle, along;
   if (showGun_ && !world.playerDead()) gun_ = record([&] {
     const Player& p = world.player;
     HeldGun g;
     g.sector = p.sector;
-    g.eye = p.viewEye();
+    g.eye = seen(p);
     g.forward = p.forward();
     g.right = p.right();
     g.up = p.up();
     g.sinceShot = world.time - world.shotTime;
     if (world.reloading()) g.reload = std::clamp(1 - (p.readyAt - world.time) / kReloadTime, 0.0f, 1.0f);
     g.bob = p.walked;
-    g.stride = p.grounded ? std::min(length(p.velocity) / 1.8f, 1.5f) : 0.0f;
+    g.stride = p.bounce * bob_;
     g.turned = kCylinder - p.rounds;
     g.blaster = p.weapon == Player::kBlaster;
     g.melee = p.weapon == Player::kWrench;
     g.side = p.pulses % 2 ? 1.0f : -1.0f;
     g.raised = (world.time - p.switchedAt) / kSwitchTime;
+    g.softFlash = rich_;
     M4 place = gunPlace(g);
+    if (rich_ && !g.melee && g.sinceShot < .07f) {
+      muzzle = point(place, g.blaster ? blasterModel_.at(g.side > 0 ? "muzzle_a" : "muzzle_b") + V3{.02f, 0, 0} : V3{.16f, 0, 0});
+      along = direction(place, {1, 0, 0});
+    }
     GunLight shine = gunLight(light, g);
     Bones hold;
     if (g.melee) {
@@ -852,7 +964,7 @@ void Renderer::buildMovingParts(const World& world) {
     } else if (g.blaster) {
       hold[kRoot] = place;
       appendModel(moving_, blasterModel_, hold, {shine.glows, shine.soft, g.eye});
-      if (g.sinceShot < 0.05f) appendSpark(moving_, point(place, blasterModel_.at(g.side > 0 ? "muzzle_a" : "muzzle_b") + V3{.02f, 0, 0}), 0.03f * (1 - 0.6f * g.sinceShot / 0.05f), {.5f, 1.2f, 1.5f});
+      if (g.sinceShot < 0.05f && !rich_) appendSpark(moving_, point(place, blasterModel_.at(g.side > 0 ? "muzzle_a" : "muzzle_b") + V3{.02f, 0, 0}), 0.03f * (1 - 0.6f * g.sinceShot / 0.05f), {.5f, 1.2f, 1.5f});
     } else {
       appendRevolver(moving_, g, place, shine);
       M4 grip;  // the revolver's grip leans back
@@ -870,6 +982,13 @@ void Renderer::buildMovingParts(const World& world) {
 
   const Player& p = world.player;
   M4 place;
+  if (length(along) > 0) gunFire_ = record([&] {
+    const float t = (world.time - world.shotTime) / .07f, left = 1 - t;
+    const V3 tone = world.player.weapon == Player::kBlaster ? V3{.3f, .95f, 1.2f} : V3{1.3f, .75f, .28f};
+    const float turn = float(int(world.shotTime * 997) % 628) * .01f;
+    for (int i = 0; i < 5; ++i) appendGlow(moving_, muzzle + along * (.022f * float(i) * (1 + t)), (.030f - .004f * float(i)) * (.7f + t), tone * (left * (.9f - .12f * float(i))), watcher_, turn + float(i));
+    appendGlow(moving_, muzzle, .10f, tone * (.28f * left), watcher_, turn);
+  });
   V3 axes[3] = {p.heading(), -p.right(), p.up()}, feet = p.viewEye() - p.up() * kEyeHeight;
   for (int i = 0; i < 3; ++i) {
     for (int k = 0; k < 3; ++k) place.at(i, k) = axes[k][i];
@@ -888,6 +1007,7 @@ void Renderer::buildMovingParts(const World& world) {
     pose.hurt = std::max(0.0f, 1 - (world.time - world.hurtTime) * 3.5f) * .5f;
     Range r = record([&] { person(playerModel_, sector, at, pose, std::max(0.0f, 1 - (world.time - world.hurtTime) * 5)); });
     bodies_.push_back({sector, point(at, {0, 0, kEyeHeight}), r});
+    if (p.grounded) shadow(sector, r, point(at, {0, 0, 0}));
   };
   body(p.sector, place);
   // Halfway through a portal the body is in both places.
@@ -910,7 +1030,11 @@ void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const 
   gas_.clear();
   for (const Gas& g : world.gas) gas_.push_back(g.level);
   dark_ = world.dark();
-  watcher_ = options.camera ? options.camera->eye : world.player.viewEye();
+  bob_ = options.bob;
+  rich_ = options.rich && !world.map.exact95;
+  skySector_ = world.map.sky.sector;
+  haze_ = world.map.sky.low * .8f;
+  watcher_ = options.camera ? options.camera->eye : seen(world.player);
   showGun_ = options.crosshair && !options.camera && !world.map.exact95;
   screenAspect_ = float(width) / float(height);
   buildMovingParts(world);
@@ -934,6 +1058,12 @@ void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const 
   color.load_op = SDL_GPU_LOADOP_CLEAR;
   color.store_op = SDL_GPU_STOREOP_STORE;
   color.cycle = true;
+  if (smooth_) {
+    color.texture = smooth_;
+    color.resolve_texture = color_;
+    color.store_op = SDL_GPU_STOREOP_RESOLVE;
+    color.cycle_resolve_texture = true;
+  }
   SDL_GPUDepthStencilTargetInfo depth{};
   depth.texture = depth_;
   depth.clear_depth = 1;
@@ -955,7 +1085,7 @@ void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const 
   }
   View view;
   view.sector = world.player.sector;
-  CameraPose from = options.camera.value_or(CameraPose{world.player.viewEye(), world.player.forward(), world.player.right()});
+  CameraPose from = options.camera.value_or(CameraPose{seen(world.player), world.player.forward(), world.player.right()});
   view.eye = from.eye;
   view.view = viewMatrix(from.eye, from.forward, from.right);
   view.viewProj = projection_ * view.view;
@@ -963,7 +1093,10 @@ void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const 
   if (gun_.count) {  // on top of everything, so it never sinks into a wall
     setScissor(view.bounds);
     draw(kDepthReset, View{}, staticVertices_, scene_->fullscreen);
+    plainLight_ = true;  // it has its own light already
     draw(kOpaque, view, movingVertices_, gun_);
+    plainLight_ = false;
+    draw(kFireBlend, view, movingVertices_, gunFire_, -2);
   }
   if (text_.count) {
     setScissor(view.bounds);

@@ -630,6 +630,18 @@ Map parseMap(std::istream& in, const std::string& source, const Base95& base95) 
         s.sector = sector();
         s.position = r.vec("blast middle");
         s.number = r.number("blast radius");
+      } else if (s.action == "speak") {
+        s.a = r.word("line's name");
+        s.who = r.word("who speaks");
+        s.b = r.rest();
+        if (s.b.starts_with("rec=")) {  // said in a recording that may be there
+          size_t end = s.b.find(' ');
+          s.recording = s.b.substr(4, end == std::string::npos ? end : end - 4);
+          s.b = end == std::string::npos ? "" : s.b.substr(end + 1);
+        }
+        for (const std::string& name : {s.a, s.recording})
+          if (name.find_first_of("/\\.") != std::string::npos) r.fail("a line's name is not a path");
+        if (s.b.empty()) r.fail("expected the words");
       } else if (s.action == "text") {
         s.b = r.rest();
         if (s.b.empty()) r.fail("expected a text");

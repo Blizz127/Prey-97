@@ -20,7 +20,14 @@ struct Voices {
   std::string set;
   std::vector<Cue> cues;
   std::vector<Samples> lines;
+  // For the lines of a level's story, which are read when they are needed.
+  std::vector<std::string> folders;
+  std::map<std::string, std::string> captions;
+  bool recordingsFirst{};  // else a designed voice goes before the recordings of 1998
 };
+// The file for a line of the story, or nothing. `recording` tells whether it is one of 1998.
+std::string storyFile(const Voices& v, const World::Spoken& line, bool& recording);
+// How many of these lines there is a file for.
 // Each file is looked for in all folders. Characters keep one voice: only lines of one set are
 // used, `set` if it has any, else the first set in the script that has.
 Voices loadVoices(const VoiceScript& script, const std::vector<std::string>& folders, std::string set);
@@ -39,7 +46,7 @@ class AudioPlayer {
  private:
   static void SDLCALL feed(void* self, SDL_AudioStream* stream, int needed, int total);
   Mixer mixer_;
-  std::vector<Samples> lines_;
+  Voices voices_;
   Narrator narrator_;
   Uint64 last_{};
   SDL_AudioStream* stream_{};

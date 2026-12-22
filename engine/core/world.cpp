@@ -68,7 +68,7 @@ World::World(Map m) : map(std::move(m)) {
     if (p.waits) who.state = Person::kWaits;
     people.push_back(who);
   }
-  if (!map.exact95) cues.push_back(Cue::kStart);
+  if (!map.exact95 && !tellsStory()) cues.push_back(Cue::kStart);
   updateRips();
 }
 
@@ -467,6 +467,8 @@ void World::substep(float dt, const Input& input) {
   float falling = -rise;
   player.grounded = false;
   player.stepLag *= std::exp(-14 * dt);
+  const float pace = wasGrounded && !playerDead() ? std::min(length(player.velocity - player.up() * dot(player.velocity, player.up())) / 1.85f, 1.5f) : 0.0f;
+  player.bounce += (pace - player.bounce) * (1 - std::exp(-9 * dt));
   bool crossed = false;
   for (int axis : {(vertical + 1) % 3, (vertical + 2) % 3, vertical}) {
     float delta = player.velocity[axis] * dt, start = player.eye[axis];

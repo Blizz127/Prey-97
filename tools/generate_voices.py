@@ -7,8 +7,8 @@
     python3 tools/generate_voices.py --recast talon                choose another voice for someone
     python3 tools/generate_voices.py --use talon=VOICE_ID          use a voice from your ElevenLabs library
 
-The voices and the words are in tools/voices.json. They are new: nobody's real voice is
-copied. ElevenLabs wants the consent of the person before a voice is cloned, and the actors
+The lines of the story are read from the levels in game/maps, the remarks and the voices from
+tools/voices.json. The voices are new: nobody's real voice is copied. ElevenLabs wants the consent of the person before a voice is cloned, and the actors
 of 1998 have not given it. With --use you can put in a licensed voice, or the voice of an
 actor you have hired.
 
@@ -23,6 +23,8 @@ import hashlib
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 import urllib.error
 import urllib.request
@@ -44,6 +46,28 @@ def post(api, key, path, body):
         raise sounds.ApiError(e.code, e.read().decode('utf-8', 'replace')) from None
 
 
+def story(maps, voices):
+    """The lines that the levels speak, for the voices that we make: {file name: [who, words]}."""
+    found = {}
+    for level in sorted(maps.glob('*.p98map')):
+        for text in level.read_text(encoding='utf-8').splitlines():
+            m = re.match(r'on .+? speak (\w+) (\w+) (?:rec=\w+ )?(.+)$', text)
+            if not m or m[2] not in voices:
+                continue
+            name, line = 'line_' + m[1], [m[2], m[3]]
+            if found.setdefault(name, line) != line:
+                sys.exit(f'{level.name}: {m[1]} is said in two ways')
+    return found
+
+
+def player():
+    """A program that can play the auditions, if there is one."""
+    for command in (['mpv', '--no-video', '--really-quiet'], ['ffplay', '-nodisp', '-autoexit', '-loglevel', 'quiet']):
+        if shutil.which(command[0]):
+            return command
+    return None
+
+
 def cast(api, key, who, voice, out, choose):
     """Has a few voices designed, lets the user pick one, and returns its id."""
     answer = json.loads(post(api, key, '/v1/text-to-voice/design', {'voice_description': voice['description'], 'text': voice['sample']}))
@@ -57,6 +81,8 @@ def cast(api, key, who, voice, out, choose):
         file = folder / f'{who}_{i}.mp3'
         file.write_bytes(base64.b64decode(p['audio_base_64']))
         print(f'  {i}: {file}')
+        if sys.stdin.isatty() and player():
+            subprocess.run([*player(), str(file)], check=False)
     pick = choose(who, len(previews))
     made = json.loads(post(api, key, '/v1/text-to-voice', {'voice_name': voice['name'], 'voice_description': voice['description'],
                                                             'generated_voice_id': previews[pick - 1]['generated_voice_id']}))
@@ -79,12 +105,14 @@ def main():
     p.add_argument('--recast', nargs='+', default=[], metavar='WHO')
     p.add_argument('--use', nargs='+', default=[], metavar='WHO=ID')
     p.add_argument('--out', type=Path, help='default: voices/ beside the tools folder')
+    p.add_argument('--maps', type=Path, default=HERE.parent / 'game/maps')
     p.add_argument('--script', type=Path, default=HERE / 'voices.json')
     p.add_argument('--api', default='https://api.elevenlabs.io', help=argparse.SUPPRESS)  # for tests
     a = p.parse_args()
     out = a.out or HERE.parent / 'voices'
     script = json.loads(a.script.read_text(encoding='utf-8'))
-    voices, lines = script['voices'], script['lines']
+    voices = script['voices']
+    lines = {**story(a.maps, voices), **script['lines']}
     given = dict(u.split('=', 1) if '=' in u else (u, '') for u in a.use)
     unknown = (set(a.only) - set(lines)) | (set(a.recast) | set(given)) - set(voices)
     if unknown:
