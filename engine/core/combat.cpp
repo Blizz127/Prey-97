@@ -17,6 +17,7 @@ constexpr float kAlertTime = 0.4f;
 constexpr float kChargeTime = 0.4f;      // the glow before each bolt
 constexpr float kBoltSpeed = 11.0f;
 constexpr float kPulseSpeed = 28.0f;
+constexpr float kNukeSpeed = 16.0f;
 constexpr float kPainTime = 0.35f;
 constexpr float kDyingTime = 0.8f;
 constexpr float kKick = 1.6f;            // the blaster's documented "kinetic punch"
@@ -51,9 +52,9 @@ void World::emitOwn(Sound s, float volume) {
 bool World::clearLine(int sector, V3 a, V3 b) const {
   for (const Brush& brush : map.brushes)
     if (brush.sector == sector && sweep(brush.solid, {}, a, b - a).t < 1) return false;
-  for (size_t i = 0; i < map.walls.size(); ++i)
-    if (map.walls[i].sector == sector && wallHealth[i] > 0 && sweep(wallSolids_[i], {}, a, b - a).t < 1) return false;
-  return true;
+  bool clear = true;
+  loose(sector, [&](const Solid& s, int, int) { clear = clear && sweep(s, {}, a, b - a).t >= 1; });
+  return clear;
 }
 
 // The shortest way from the source to the ear: straight, or through up to
@@ -81,7 +82,7 @@ Heard World::hearFrom(int earSector, V3 ear, int sector, V3 position, int portal
   for (const Portal& p : map.portals)
     if (p.from == earSector) opening(p.frame.center, p.through, p.to);
   for (const Rip& p : rips)
-    if (p.sector == earSector) opening(p.frame.center, p.through, rips[size_t(p.link)].sector);
+    if (p.sector == earSector && p.faces(ear)) opening(p.frame.center, p.through, rips[size_t(p.link)].sector);
   return best;
 }
 
@@ -117,10 +118,10 @@ RayHit World::fire() {
     events.push_back(std::string("guard hit: ") + zoneName(hit.zone));
     hurtGuard(hit.guard, kShotDamage * zoneFactor(hit.zone), hit.position - along * 4);
   } else if (hit.wall >= 0) {
-    const std::string& name = map.walls[size_t(hit.wall)].name;
-    events.push_back((--wallHealth[size_t(hit.wall)] > 0 ? "hit " : "destroyed ") + name);
-    if (wallHealth[size_t(hit.wall)] == 0) emit(Sound::kBreak, hit.sector, hit.position);
+    hitWall(hit.wall, 1, hit.position, along);
   }
+  if (hit.self || hit.guard >= 0) bleed(hit.sector, hit.position, along);
+  else if (hit.door < 0) stain(Decal::kHole, hit.sector, hit.position + hit.normal * 0.05f, -hit.normal, 0.1f, 0.028f);
   return hit;
 }
 
@@ -183,7 +184,9 @@ void World::hurtGuard(int index, float amount, V3 from) {
     setState(g, Guard::kDying);
     events.push_back("guard killed");
     cues.push_back(std::none_of(guards.begin(), guards.end(), [](const Guard& o) { return o.alive(); }) ? Cue::kClear : Cue::kKill);
-    emit(Sound::kGuardDeath, g.sector, g.feet + map.sectors[size_t(g.sector)].up * kChest);
+    V3 up = map.sectors[size_t(g.sector)].up;
+    emit(Sound::kGuardDeath, g.sector, g.feet + up * kChest);
+    stain(Decal::kBlood, g.sector, g.feet + up * 0.3f, -up, 0.6f, 0.55f);
     return;
   }
   if (!g.sees) {
@@ -264,7 +267,7 @@ bool World::findPlayer(const Guard& g, V3& seenAs) const {
   for (const Portal& p : map.portals)
     if (p.from == g.sector && p.to == player.sector) consider(point(map.portals[size_t(p.link)].through, chest));
   for (const Rip& p : rips)
-    if (p.sector == g.sector && rips[size_t(p.link)].sector == player.sector) consider(point(rips[size_t(p.link)].through, chest));
+    if (p.sector == g.sector && p.faces(from) && rips[size_t(p.link)].sector == player.sector) consider(point(rips[size_t(p.link)].through, chest));
   return best < kSightRange;
 }
 
@@ -287,8 +290,7 @@ bool World::slideGuard(int index, int axis, float delta) {
   auto test = [&](const auto& s) { t = std::min(t, sweep(s, shape, g.feet, motion).t); };
   for (const Brush& b : map.brushes)
     if (b.sector == g.sector) test(b.solid);
-  for (size_t i = 0; i < map.walls.size(); ++i)
-    if (map.walls[i].sector == g.sector && wallHealth[i] > 0) test(wallSolids_[i]);
+  loose(g.sector, [&](const Solid& s, int, int) { test(s); });
   if (player.sector == g.sector && !playerDead()) test(player.body());
   for (size_t i = 0; i < guards.size(); ++i)
     if (int(i) != index && guards[i].alive() && guards[i].sector == g.sector) test(guardBody(guards[i]));
@@ -462,14 +464,267 @@ void World::updateBolts(float dt) {
       }
       hurtGuard(h.guard, (b.owner < 0 ? kPulseDamage : kBoltDamage) * zoneFactor(h.zone), h.position - along * 4);
     } else if (h.wall >= 0 && b.owner < 0) {
-      const std::string& name = map.walls[size_t(h.wall)].name;
-      events.push_back((--wallHealth[size_t(h.wall)] > 0 ? "hit " : "destroyed ") + name);
-      if (wallHealth[size_t(h.wall)] == 0) emit(Sound::kBreak, h.sector, h.position);
+      hitWall(h.wall, 1, h.position, along);
+    }
+    if (landed && !b.nuke && (h.self || h.guard >= 0)) bleed(h.sector, h.position, along);
+    else if (landed && !b.nuke && h.door < 0) stain(Decal::kScorch, h.sector, h.position + h.normal * 0.05f, -h.normal, 0.1f, 0.05f);
+    if (b.nuke && (landed || time - b.born > 6)) {
+      Bolt spent = b;  // explode() may add to the list
+      bolts.erase(bolts.begin() + long(i));
+      // A little off the wall, so that there is room for the fire.
+      RayHit off = trace(spent.sector, spent.position + h.normal * 0.05f, h.normal, landed ? 0.7f : 0);
+      explode(off.sector, off.position, kNukeRadius, kNukeDamage);
+      continue;
     }
     if (landed || time - b.born > 6) bolts.erase(bolts.begin() + long(i));
     else ++i;
   }
+  std::erase_if(blasts, [&](const Blast& p) { return time - p.at > 1.6f; });
   std::erase_if(impacts, [&](const Impact& p) { return time - p.at > 0.25f; });
+}
+
+// --- destruction. That explosions knock things over and leave pieces, and that blood lands on
+// the wall behind, is documented. How it is done here is ours.
+
+void World::launchNuke() {
+  if (player.weapon != Player::kBlaster || player.sprinting || playerDead() || time < player.readyAt || player.battery < kNukeCost) return;
+  player.battery -= kNukeCost;
+  player.readyAt = time + 1;
+  shotTime = time;
+  bolts.push_back({player.sector, -1, player.eye, player.forward() * kNukeSpeed, time, 0,
+                   player.right() * 0.13f - cross(player.right(), player.forward()) * 0.1f, true});
+  events.push_back("nuke launched");
+  emitOwn(Sound::kPulse, 1);
+  soundAlarm(player.sector);
+}
+
+void World::hitWall(int wall, int shots, V3 position, V3 along) {
+  int& health = wallHealth[size_t(wall)];
+  if (health <= 0) return;
+  health = std::max(health - shots, 0);
+  events.push_back((health > 0 ? "hit " : "destroyed ") + map.walls[size_t(wall)].name);
+  if (health > 0) return;
+  emit(Sound::kBreak, map.walls[size_t(wall)].sector, position);
+  breakWall(wall, along);
+}
+
+void World::breakWall(int wall, V3 along) {
+  const DestructibleWall& w = map.walls[size_t(wall)];
+  std::erase_if(decals, [&](const Decal& d) { return d.wall == wall; });
+  V3 size = w.box.max - w.box.min, up = map.sectors[size_t(w.sector)].up;
+  int count[3];
+  float cell = 0.24f;  // larger things break into larger pieces, never more than about forty
+  auto total = [&] {
+    int n = 1;
+    for (int i = 0; i < 3; ++i) n *= count[i] = std::max(1, int(std::ceil(size[i] / cell - 0.3f)));
+    return n;
+  };
+  while (total() > 40) cell *= 1.15f;
+  for (int x = 0; x < count[0]; ++x)
+    for (int y = 0; y < count[1]; ++y)
+      for (int z = 0; z < count[2]; ++z) {
+        // What stands for a model is mostly air.
+        if (w.material == "none" && total() > 6 && random() < 0.5f) continue;
+        Chunk c;
+        c.sector = w.sector;
+        c.wall = wall;
+        V3 step{size.x / float(count[0]), size.y / float(count[1]), size.z / float(count[2])};
+        c.position = w.box.min + V3{step.x * (float(x) + .5f), step.y * (float(y) + .5f), step.z * (float(z) + .5f)};
+        for (int i = 0; i < 3; ++i) c.size[i] = std::min(step[i], 0.5f) * (0.45f + 0.5f * random());
+        c.size[int(random() * 2.99f)] *= 0.3f;  // splinters and boards rather than dice
+        c.velocity = along * (1 + 3 * random()) + V3{random() - .5f, random() - .5f, random() - .5f} * 3 + up * (1 + 2 * random());
+        c.axis = normalize(V3{random() - .5f, random() - .5f, random() - .5f});
+        c.spin = 4 + 10 * random();
+        c.born = time;
+        c.id = ++made_;
+        chunks.push_back(c);
+      }
+  if (chunks.size() > 160) chunks.erase(chunks.begin(), chunks.end() - 160);
+  if (w.blast > 0) pending_.push_back({w.sector, (w.box.min + w.box.max) * 0.5f, w.blast});
+}
+
+void World::explode(int sector, V3 position, float radius, float damage) {
+  blasts.push_back({sector, position, radius, time});
+  events.push_back("explosion");
+  emit(Sound::kExplosion, sector, position, 1);
+  soundAlarm(sector);
+  V3 up = map.sectors[size_t(sector)].up;
+  stain(Decal::kScorch, sector, position, -up, radius * 0.5f, radius * 0.3f);
+  blastRoom(sector, position, radius, radius, damage, 1);
+}
+
+// `reach` is what is left of the radius after the way through a portal.
+void World::blastRoom(int sector, V3 at, float reach, float radius, float damage, int portals) {
+  auto strength = [&](float distance) { return distance < reach ? std::min(1.25f * (1 - (distance + radius - reach) / radius), 1.0f) : 0.0f; };
+  // Breakable things first: what they hid is hit by the next one, not by this.
+  std::vector<std::pair<int, float>> broken;
+  for (size_t i = 0; i < map.walls.size(); ++i) {
+    const DestructibleWall& w = map.walls[i];
+    if (w.sector != sector || wallHealth[i] <= 0) continue;
+    V3 near;
+    for (int k = 0; k < 3; ++k) near[k] = std::clamp(at[k], w.box.min[k], w.box.max[k]);
+    V3 to = near - at;
+    float d = length(to), s = strength(d);
+    if (s <= 0 || (d > 0.8f && !clearLine(sector, at, near - normalize(to) * 0.03f))) continue;
+    broken.push_back({int(i), s});
+  }
+  if (sector == player.sector && !playerDead()) {
+    V3 chest = player.eye - player.up() * 0.5f, to = chest - at;
+    float s = strength(length(to));
+    if (s > 0 && clearLine(sector, at, chest)) hurtPlayer(damage * s, normalize(normalize(to) + player.up() * 0.5f) * (7 * s), portals == 0);
+  }
+  for (size_t i = 0; i < guards.size(); ++i) {
+    Guard& g = guards[i];
+    if (g.sector != sector || !g.alive()) continue;
+    V3 up = map.sectors[size_t(sector)].up, chest = g.feet + up, to = chest - at;
+    float s = strength(length(to));
+    if (s <= 0 || !clearLine(sector, at, chest)) continue;
+    bleed(sector, chest, normalize(to));
+    g.velocity = g.velocity + normalize(normalize(to) + up * 0.5f) * (6 * s);
+    hurtGuard(int(i), damage * s, at);
+  }
+  for (auto [i, s] : broken) {
+    const Box& b = map.walls[size_t(i)].box;
+    V3 middle = (b.min + b.max) * 0.5f, along = normalize(middle - at);
+    hitWall(i, std::max(1, int(damage * s / 12)), middle, along * (1 + 1.5f * s));
+  }
+  for (Chunk& c : chunks) {  // pieces that lie around fly again
+    if (c.sector != sector) continue;
+    V3 to = c.position - at;
+    float s = strength(length(to));
+    if (s <= 0 || c.born == time) continue;
+    c.velocity = c.velocity + normalize(normalize(to) + map.sectors[size_t(sector)].up * 0.6f) * (9 * s);
+    c.resting = false;
+  }
+  if (portals == 0) return;
+  auto opening = [&](V3 center, const M4& through, int to) {
+    float d = length(center - at);
+    if (d < reach && clearLine(sector, at, center)) blastRoom(to, point(through, center), reach - d, radius, damage, portals - 1);
+  };
+  for (const Portal& p : map.portals)
+    if (p.from == sector) opening(p.frame.center, p.through, p.to);
+  for (const Rip& p : rips)
+    if (p.sector == sector && p.faces(at)) opening(p.frame.center, p.through, rips[size_t(p.link)].sector);
+}
+
+// Looks for a surface from `from` along `dir` and leaves a mark whose outline stays on it.
+void World::stain(Decal::Kind kind, int sector, V3 from, V3 dir, float range, float size) {
+  RayHit h = trace(sector, from, dir, range);
+  if (length(h.normal) < 0.5f || h.door >= 0) return;
+  Decal d;
+  d.kind = kind;
+  d.sector = h.sector;
+  d.center = h.position;
+  d.normal = h.normal;
+  d.wall = h.wall;
+  d.id = ++made_;
+  V3 up = map.sectors[size_t(h.sector)].up;
+  bool upright = std::abs(dot(up, h.normal)) < 0.6f;
+  V3 v = upright ? normalize(up - h.normal * dot(up, h.normal)) : normalize(cross(h.normal, std::abs(h.normal.x) > 0.7f ? V3{0, 1, 0} : V3{1, 0, 0}));
+  V3 u = cross(v, h.normal);
+  const int n = kind == Decal::kHole ? 7 : 22;
+  for (int i = 0; i < n; ++i) {
+    float a = float(i) / float(n) * 6.283185307f, r = size * (kind == Decal::kBlood ? 0.45f + 0.55f * random() : 0.75f + 0.25f * random());
+    // Blood runs down a wall in streaks.
+    if (kind == Decal::kBlood && upright && std::sin(a) < -0.3f && i % 2) r *= 1.2f + 1.3f * random();
+    V3 out = u * std::cos(a) + v * std::sin(a), p;
+    for (int tries = 0;; ++tries) {
+      p = d.center + out * r;
+      RayHit under = trace(d.sector, d.center + d.normal * 0.02f, out, r);
+      bool lies = length(under.normal) < 0.5f && !under.portalsCrossed;
+      if (lies) {
+        under = trace(d.sector, p + d.normal * 0.02f, -d.normal, 0.05f);
+        lies = !under.portalsCrossed && dot(under.normal, d.normal) > 0.99f && under.wall == d.wall && under.door < 0;
+      }
+      if (lies || tries == 5) break;
+      r *= tries == 4 ? 0 : 0.6f;
+    }
+    d.rim.push_back(p);
+  }
+  decals.push_back(std::move(d));
+  if (decals.size() > 96) decals.erase(decals.begin());
+}
+
+void World::bleed(int sector, V3 position, V3 along) {
+  along = normalize(along);
+  V3 up = map.sectors[size_t(sector)].up;
+  for (int i = 0; i < 2; ++i) {
+    V3 dir = normalize(along + V3{random() - .5f, random() - .5f, random() - .5f} * (i ? 0.7f : 0.15f) - up * (0.25f * float(i)));
+    stain(Decal::kBlood, sector, position, dir, 3.2f, i ? 0.13f : 0.24f + 0.16f * random());
+  }
+}
+
+void World::updateChunks(float dt) {
+  std::vector<Pending> now;
+  now.swap(pending_);
+  for (const Pending& p : now) explode(p.sector, p.position, p.radius, 130);
+  for (Chunk& c : chunks) {
+    if (c.resting) continue;
+    V3 up = map.sectors[size_t(c.sector)].up;
+    c.velocity = c.velocity - up * (movement.gravity * dt);
+    float speed = length(c.velocity);
+    RayHit h = trace(c.sector, c.position, c.velocity, speed * dt);
+    c.sector = h.sector;
+    c.position = h.position + h.normal * 0.02f;
+    c.velocity = direction(h.turned, c.velocity);
+    float a = c.spin * dt, co = std::cos(a), si = std::sin(a);
+    M4 spin;  // about the chunk's own axis
+    V3 k = c.axis;
+    for (int i = 0; i < 3; ++i)
+      for (int j = 0; j < 3; ++j) {
+        float cross3 = i == j ? 0 : (i + 1) % 3 == j ? -k[3 - i - j] : k[3 - i - j];
+        spin.at(i, j) = (i == j ? co : 0) + (1 - co) * k[i] * k[j] + si * cross3;
+      }
+    c.turn = spin * c.turn;
+    if (length(h.normal) < 0.5f) continue;
+    float into = dot(c.velocity, h.normal);
+    c.velocity = (c.velocity - h.normal * into) * 0.6f - h.normal * (into * 0.3f);
+    c.spin *= 0.5f;
+    if (dot(h.normal, map.sectors[size_t(c.sector)].up) > kWalkable && length(c.velocity) < 0.7f) c.resting = true;
+  }
+  std::erase_if(chunks, [&](const Chunk& c) { return time - c.born > 20; });
+}
+
+// --- doors ---
+
+Box World::doorBox(int index, bool open) const {
+  const Door& d = map.doors[size_t(index)];
+  if (!open) return d.box;
+  float s = d.leftwards ? 1.0f : -1.0f;
+  auto turn = [&](V3 p) { V3 o = p - d.hinge; return V3{d.hinge.x - o.y * s, d.hinge.y + o.x * s, p.z}; };
+  V3 a = turn(d.box.min), b = turn(d.box.max);
+  return {{std::min(a.x, b.x), std::min(a.y, b.y), a.z}, {std::max(a.x, b.x), std::max(a.y, b.y), b.z}};
+}
+
+float World::doorAngle(int index) const {
+  float t = doors[size_t(index)].open;
+  return t * t * (3 - 2 * t) * (map.doors[size_t(index)].leftwards ? 1.570796327f : -1.570796327f);
+}
+
+void World::use() {
+  if (playerDead()) return;
+  RayHit h = trace(player.sector, player.eye, player.forward(), 2.2f);
+  if (h.door < 0) return;
+  DoorState& d = doors[size_t(h.door)];
+  d.opening = !d.opening;
+  events.push_back((d.opening ? "opened " : "closed ") + map.doors[size_t(h.door)].name);
+  emit(Sound::kDoor, h.sector, h.position);
+}
+
+void World::updateDoors(float dt) {
+  for (size_t i = 0; i < doors.size(); ++i) {
+    DoorState& d = doors[i];
+    float goal = d.opening ? 1.0f : 0.0f;
+    if (d.open == goal) continue;
+    float next = d.opening ? std::min(d.open + dt * 1.8f, 1.0f) : std::max(d.open - dt * 1.8f, 0.0f);
+    // It waits rather than become solid inside somebody.
+    bool solid = next < 0.05f || next > 0.95f;
+    Box leaf = doorBox(int(i), next > 0.5f);
+    if (solid && player.sector == map.doors[i].sector && overlaps(player.body(), leaf)) continue;
+    bool inWay = false;
+    for (const Guard& g : guards) inWay = inWay || (solid && g.alive() && g.sector == map.doors[i].sector && overlaps(guardBody(g), leaf));
+    if (!inWay) d.open = next;
+  }
 }
 
 }  // namespace prey

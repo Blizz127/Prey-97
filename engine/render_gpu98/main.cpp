@@ -1,4 +1,7 @@
 // [reconstructed] PreyTech 1998 runtime entry point.
+#include <functional>
+#include <memory>
+#include <optional>
 #include <charconv>
 #include <cstdlib>
 #include <filesystem>
@@ -57,19 +60,23 @@ const char* kUsage = R"(usage: prey_gpu98 [options]
     --wait=SECONDS    let time pass first, for things that move
     --mines=YAW,YAW   throw two mines from there in these directions, then wait 1 s
     --weapon=N        hold weapon 1 (revolver) or 2 (energy gun)
+    --nuke=MS         launch the energy gun's nuke, then wait so many milliseconds
+    --use             open the door in front, then wait 1 s
     --shots=N         fire N times, one after another
     --walk=SECONDS    simulate holding forward before the capture
 controls: 1 and 2 or the mouse wheel change weapons,
           WASD run, shift sprint (no firing), alt walk, mouse look, space jump,
           left mouse fire (or restart when dead),
-          right mouse throw a portal mine,
+          right mouse throw a portal mine, throw the second, switch them on,
+          middle mouse or F launch the energy gun's nuke, E open doors,
           F1 dither, Esc quit
 )";
 
 struct Options {
   std::string game, voices, voiceSet{"1998"}, scene, map, prototypeRoot, assets95, textures, demo, capture, pose, push, mines, sounds;
   bool check{}, dither{true}, hud{};
-  int demoFrame{0}, portalDepth{3}, bounces{3}, internalHeight{0}, width{1280}, height{720}, volume{70}, shots{}, weapon{1};
+  int demoFrame{0}, portalDepth{3}, bounces{3}, internalHeight{0}, width{1280}, height{720}, volume{70}, shots{}, weapon{1}, nuke{-1};
+  bool use{};
   float walk{}, wait{};
 };
 
@@ -112,6 +119,8 @@ Options parseArgs(int argc, char** argv) {
     else if (a == "--voices") o.voices = value;
     else if (a == "--voice-set") o.voiceSet = value;
     else if (a == "--weapon") o.weapon = integer(value, 1, 2, "--weapon");
+    else if (a == "--nuke") o.nuke = integer(value, 0, 20000, "--nuke");
+    else if (a == "--use") o.use = true;
     else if (a == "--shots") o.shots = integer(value, 0, 60, "--shots");
     else if (a == "--walk") o.walk = float(integer(value, 0, 600, "--walk"));
     else if (a == "--portal-depth") o.portalDepth = integer(value, 0, 8, "--portal-depth");
@@ -137,7 +146,7 @@ Options parseArgs(int argc, char** argv) {
 // What the engine needs to know about a game. Everything else is in its maps.
 struct Game {
   std::filesystem::path folder;
-  std::string title, start, startWithout95;  // the second one if the 1995 files are missing
+  std::string title, start, needs95, startWithout95;  // a level on the 1995 map, and what to use without those files
 };
 
 Game loadGame(const Options& o, const char* argv0) {
@@ -151,7 +160,7 @@ Game loadGame(const Options& o, const char* argv0) {
   for (const fs::path& folder : places) {
     std::ifstream in(folder / "game.cfg");
     if (!in) continue;
-    Game g{folder, {}, {}, {}};
+    Game g{folder, {}, {}, {}, {}};
     std::string line;
     for (int number = 1; std::getline(in, line); ++number) {
       line.resize(std::min(line.size(), line.find('#')));
@@ -162,7 +171,8 @@ Game loadGame(const Options& o, const char* argv0) {
       value.resize(value.find_last_not_of(" \t\r") + 1);
       if (key == "title") g.title = value;
       else if (key == "start") g.start = value;
-      else if (key == "start_without_1995") g.startWithout95 = value;
+      else if (key == "on_1995_map") g.needs95 = value;
+      else if (key == "without_1995") g.startWithout95 = value;
       else throw std::runtime_error((folder / "game.cfg").string() + ":" + std::to_string(number) + ": unknown setting " + key);
     }
     if (g.title.empty() || g.start.empty()) throw std::runtime_error((folder / "game.cfg").string() + ": needs a title and a start map");
@@ -278,18 +288,22 @@ std::vector<std::string> voiceFolders(const Options& o, const Game& game) {
   return out;
 }
 
-int play(prey::World& world, const Options& o, const Game& game, prey::RenderOptions render, const std::vector<prey::CameraPose>& demo) {
+using Level = std::unique_ptr<prey::World>;
+
+int play(Level level, const Options& o, const Game& game, prey::RenderOptions render, const std::vector<prey::CameraPose>& demo,
+         const std::function<Level(const std::string&)>& open) {
   SdlSession sdl(false);
   struct Window {
     SDL_Window* w;
     ~Window() { SDL_DestroyWindow(w); }
   } window{SDL_CreateWindow(game.title.c_str(), 1280, 720, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY)};
   if (!window.w) throw std::runtime_error(std::string("create window: ") + SDL_GetError());
-  const bool viewer = world.map.exact95;  // no weapon, meters or sound
+  const bool viewer = level->map.exact95;  // no weapon, meters or sound
   if (viewer) render.crosshair = false;
-  prey::Renderer renderer(window.w, world, lightOptions(o));
-  printLighting(renderer);
-  std::cout << "renderer: SDL_GPU/" << renderer.driver() << "\n";
+  std::optional<prey::Renderer> renderer;
+  renderer.emplace(window.w, *level, lightOptions(o));
+  printLighting(*renderer);
+  std::cout << "renderer: SDL_GPU/" << renderer->driver() << "\n";
   int recorded = 0;
   prey::SoundBank bank;
   if (o.volume > 0 && !viewer) bank = prey::loadSounds(soundFolder(o, game), recorded, voiceScript(game), voiceFolders(o, game));
@@ -307,6 +321,7 @@ int play(prey::World& world, const Options& o, const Game& game, prey::RenderOpt
 
   Uint64 last = SDL_GetTicksNS();
   for (bool running = true; running;) {
+    prey::World& world = *level;
     prey::Input input;
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
@@ -318,6 +333,7 @@ int play(prey::World& world, const Options& o, const Game& game, prey::RenderOpt
         else if (world.time - world.diedTime > 1) world.restart();
       }
       if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_RIGHT) world.throwMine();
+      if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_MIDDLE) world.launchNuke();
       if (e.type == SDL_EVENT_MOUSE_WHEEL && !viewer && e.wheel.y != 0)
         world.takeWeapon(world.player.weapon == prey::Player::kRevolver ? prey::Player::kBlaster : prey::Player::kRevolver);
       if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
@@ -328,6 +344,8 @@ int play(prey::World& world, const Options& o, const Game& game, prey::RenderOpt
           if (e.key.key == SDLK_SPACE) world.jump95();
           continue;
         }
+        if (e.key.key == SDLK_F) world.launchNuke();
+        if (e.key.key == SDLK_E) world.use();
         if (e.key.key == SDLK_1) world.takeWeapon(prey::Player::kRevolver);
         if (e.key.key == SDLK_2) world.takeWeapon(prey::Player::kBlaster);
         if (e.key.key == SDLK_F1) render.dither16 = !render.dither16;
@@ -349,7 +367,21 @@ int play(prey::World& world, const Options& o, const Game& game, prey::RenderOpt
     printEvents(world);
     if (!viewer) audio.update(world);
     if (!demo.empty()) render.camera = demo[size_t(double(world.time) * kDemoRate) % demo.size()];
-    renderer.drawToWindow(world, render);
+    renderer->drawToWindow(world, render);
+    if (!world.leaveFor.empty()) {
+      const prey::Player was = world.player;
+      Level next = open(world.leaveFor);
+      prey::Player& p = next->player;
+      p.health = was.health;
+      p.weapon = was.weapon;
+      p.rounds = was.rounds;
+      p.battery = was.battery;
+      renderer.reset();  // before the level that it refers to
+      level = std::move(next);
+      renderer.emplace(window.w, *level, lightOptions(o));
+      printLighting(*renderer);
+      last = SDL_GetTicksNS();
+    }
   }
   return 0;
 }
@@ -362,26 +394,35 @@ int main(int argc, char** argv) {
     Options o = parseArgs(argc, argv);
     const std::string assets = findAssets95(o, argv[0]);
     const Game game = loadGame(o, argv[0]);
-    if (o.scene.empty()) o.scene = assets.empty() && !game.startWithout95.empty() ? game.startWithout95 : game.start;
+    if (o.scene.empty()) o.scene = assets.empty() && game.start == game.needs95 && !game.startWithout95.empty() ? game.startWithout95 : game.start;
     std::string path = !o.prototypeRoot.empty() ? o.prototypeRoot + "/DEMO4.BSP" : o.map.empty() ? scenePath(game, o.scene) : o.map;
     prey::Base95 base;
     if (!assets.empty()) base = [&] { return prey::loadPrototypeMap(assets, false); };
-    prey::Map loaded = o.prototypeRoot.empty() ? prey::loadMap(path, base) : prey::loadPrototypeMap(o.prototypeRoot);
-    if (!loaded.reskins.empty()) {
-      std::error_code ignored;
-      const char* set = std::getenv("PREY_TEXTURES98");
-      for (const std::filesystem::path& dir : {std::filesystem::path(o.textures), std::filesystem::path(set ? set : ""), game.folder / "textures"})
-        if (loaded.pictures.empty() && !dir.empty() && std::filesystem::exists(dir / loaded.reskins[0].file, ignored)) loaded.pictures = dir.string();
-      if (loaded.pictures.empty() && !o.textures.empty()) throw std::runtime_error("no " + loaded.reskins[0].file + " in " + o.textures);
-      std::cout << "textures of 1998: " << (loaded.pictures.empty() ? "none, using those of 1995" : loaded.pictures) << "\n";
-    }
-    loaded.models = (game.folder / "models").string();
-    prey::World world(std::move(loaded));
-    const prey::Map& m = world.map;
-    std::cout << "map " << path << ": " << m.sectors.size() << " sectors, " << m.portals.size() << " portals, "
-              << m.mirrors.size() << " mirrors, " << m.lights.size() << " lights, " << m.walls.size() << " walls, "
-              << m.triggers.size() << " triggers, " << m.creatures.size() << " creatures, " << m.rips.size() << " rips, "
-              << m.guards.size() << " guards\n";
+    auto open = [&](const std::string& path) {
+      prey::Map loaded = o.prototypeRoot.empty() ? prey::loadMap(path, base) : prey::loadPrototypeMap(o.prototypeRoot);
+      std::string sample;  // a picture that the folder must have
+      for (const prey::Material& m : loaded.materials)
+        if (m.file != "-") sample = m.file;
+      if (!loaded.reskins.empty()) sample = loaded.reskins[0].file;
+      if (!sample.empty()) {
+        std::error_code ignored;
+        const char* set = std::getenv("PREY_TEXTURES98");
+        for (const std::filesystem::path& dir : {std::filesystem::path(o.textures), std::filesystem::path(set ? set : ""), game.folder / "textures"})
+          if (loaded.pictures.empty() && !dir.empty() && std::filesystem::exists(dir / sample, ignored)) loaded.pictures = dir.string();
+        if (loaded.pictures.empty() && !o.textures.empty()) throw std::runtime_error("no " + sample + " in " + o.textures);
+        std::cout << "textures of 1998: " << (loaded.pictures.empty() ? "none, using stand-ins" : loaded.pictures) << "\n";
+      }
+      loaded.models = (game.folder / "models").string();
+      auto world = std::make_unique<prey::World>(std::move(loaded));
+      const prey::Map& m = world->map;
+      std::cout << "map " << path << ": " << m.sectors.size() << " sectors, " << m.portals.size() << " portals, "
+                << m.mirrors.size() << " mirrors, " << m.lights.size() << " lights, " << m.walls.size() << " walls, "
+                << m.triggers.size() << " triggers, " << m.creatures.size() << " creatures, " << m.rips.size() << " rips, "
+                << m.guards.size() << " guards\n";
+      return world;
+    };
+    auto level = open(path);
+    prey::World& world = *level;
     if (o.check) return 0;
 #ifdef PREY_HAS_SDL3
     if (!o.pose.empty()) applyPose(world, o.pose);
@@ -397,6 +438,8 @@ int main(int argc, char** argv) {
         world.throwMine();
         for (int i = 0; i < 60; ++i) world.step(1 / 60.f, {});
       }
+      world.throwMine();  // the third time switches them on
+      for (int i = 0; i < 30; ++i) world.step(1 / 60.f, {});
       world.player.yaw = back[0];
       world.player.pitch = back[1];
     }
@@ -411,6 +454,16 @@ int main(int argc, char** argv) {
       world.takeWeapon(prey::Player::kBlaster);
       for (int i = 0; i < 40; ++i) world.step(1 / 60.f, {});
     }
+    if (o.use) {
+      world.use();
+      for (int i = 0; i < 60; ++i) world.step(1 / 60.f, {});
+    }
+    if (o.nuke >= 0) {
+      world.takeWeapon(prey::Player::kBlaster);
+      for (int i = 0; i < 40; ++i) world.step(1 / 60.f, {});
+      world.launchNuke();
+      for (int i = 0; i < o.nuke / 10; ++i) world.step(.01f, {});
+    }
     for (int i = 0; i < o.shots; ++i) {  // the capture catches the last one as it goes off
       while (i && world.time < world.player.readyAt) world.step(1 / 60.f, {});
       world.pullTrigger();
@@ -421,7 +474,7 @@ int main(int argc, char** argv) {
     render.portalDepth = o.portalDepth;
     render.internalHeight = o.internalHeight;
     render.dither16 = o.dither;
-    if (m.exact95) render.dither16 = false;  // it already has only 256 colours
+    if (world.map.exact95) render.dither16 = false;  // it already has only 256 colours
     std::vector<prey::CameraPose> demo;
     if (!o.demo.empty()) {
       demo = prey::loadPrototypeDemo(o.demo);
@@ -429,7 +482,13 @@ int main(int argc, char** argv) {
       if (size_t(o.demoFrame) >= demo.size()) throw std::runtime_error("--demo95-frame is past the end");
       render.camera = demo[size_t(o.demoFrame)];
     }
-    return o.capture.empty() ? play(world, o, game, render, demo) : captureFrame(world, o, render);
+    if (!o.capture.empty()) return captureFrame(world, o, render);
+    auto next = [&](const std::string& name) {
+      std::string to = name;  // without the original files, levels built on the 1995 map cannot be entered
+      if (assets.empty() && to == game.needs95 && !game.startWithout95.empty()) to = game.startWithout95;
+      return open(scenePath(game, to));
+    };
+    return play(std::move(level), o, game, render, demo, next);
 #else
     std::cerr << "error: built without SDL3, so nothing can be drawn. Install SDL3 or configure with "
                  "-DPREY_FETCH_DEPS=ON. --check works without it.\n";

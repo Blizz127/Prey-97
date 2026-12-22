@@ -15,7 +15,6 @@ constexpr float kPlayerHeight = 1.8f;
 constexpr float kEyeHeight = 1.7f;
 constexpr float kStepHeight = 0.45f;   // stairs up to this high are walked up
 constexpr float kWalkable = 0.7f;      // steepest floor: about 45 degrees
-constexpr int kWallHealth = 3;
 
 // The 1997 design names these hit locations: a head hit hurts more, an arm hit
 // less. It gives no numbers, so all of the ones below are ours.
@@ -35,6 +34,10 @@ constexpr float kPulseInterval = 0.17f;
 constexpr float kPulseCost = 1 / 30.0f;      // of the battery
 constexpr float kBatteryRefill = 1 / 14.0f;  // per second, after a second's rest
 constexpr float kSwitchTime = 0.45f;
+// The tactical nuke: that some weapon has it as its second mode is documented, nothing else.
+constexpr float kNukeCost = 0.9f;            // of the battery
+constexpr float kNukeRadius = 6;
+constexpr float kNukeDamage = 170;
 constexpr float kStride = 0.748f;        // metres per footstep, matching the leg animation
 // The document lets the heartbeat's speed tell the player's health. Beats per second.
 constexpr float heartRate(float health) { return 1.1f + 1.6f * (1 - health / kPlayerHealth); }
@@ -92,6 +95,7 @@ struct RayHit {
   int portalsCrossed{};
   bool self{};   // hit the player
   int guard{-1};
+  int door{-1};
   Zone zone{Zone::kTorso};
   M4 turned;     // rotation picked up from the portals on the way
 };
@@ -132,6 +136,7 @@ struct Bolt {
   float born{};
   int portalsCrossed{};
   V3 drawnOff{};  // drawn this far off its path at first, so that it seems to leave the barrel
+  bool nuke{};
 };
 
 struct Impact {
@@ -141,13 +146,48 @@ struct Impact {
   bool flesh{}, pulse{};
 };
 
+struct Blast {
+  int sector{};
+  V3 position;
+  float radius{}, at{};
+};
+
+// A stain that stays: blood, a bullet hole, burnt ground.
+struct Decal {
+  enum Kind { kBlood, kHole, kScorch } kind{};
+  int sector{};
+  V3 center, normal;
+  std::vector<V3> rim;  // counter-clockwise from the front
+  int wall{-1};         // on this breakable thing
+  uint32_t id{};
+};
+
+// A piece of something that broke.
+struct Chunk {
+  int sector{}, wall{};
+  V3 position, velocity, size;
+  M4 turn;
+  V3 axis;
+  float spin{}, born{};
+  bool resting{};
+  uint32_t id{};
+};
+
+struct DoorState {
+  float open{};  // 0..1
+  bool opening{};
+};
+
 // A free-standing portal as it is right now.
 struct Rip {
   int sector{}, link{};
   PortalFrame frame;
   float half{};
-  M4 through;  // the same for both sides
+  M4 through;
   bool rings{};  // then the opening is round
+
+  // Seen from behind it "doesn't even exist", as its makers said.
+  bool faces(V3 eye) const { return dot(frame.center - eye, frame.normal) > 0; }
 
   bool opensAt(V3 p) const {
     float side = dot(p - frame.center, frame.right), high = dot(p - frame.center, frame.up);
@@ -188,15 +228,29 @@ class World {
   Map map;
   Player player;
   Movement movement;
-  // Throws a portal mine. Where two have landed, a linked pair of rips opens.
-  // A third mine closes the pair and starts a new one.
+  // One button, three steps: throw a portal mine, throw the second, switch them on. Then a
+  // linked pair of rips opens. The next throw closes it and starts a new pair.
   void throwMine();
+  bool minesOpen() const { return minesOpened_ >= 0; }
+  // The second mode of the energy gun.
+  void launchNuke();
+  // Opens or closes the door in front of the player.
+  void use();
+  // Hurts everyone and breaks everything around, also through portals nearby.
+  void explode(int sector, V3 position, float radius, float damage);
+  Box doorBox(int door, bool open) const;
+  float doorAngle(int door) const;  // radians, counter-clockwise from above
 
   std::vector<Rip> rips;    // those of the map, then the mines' pair if open
   std::vector<Mine> mines;  // at most two
   std::vector<Guard> guards;
   std::vector<Bolt> bolts;
   std::vector<Impact> impacts;
+  std::vector<Blast> blasts;
+  std::vector<Decal> decals;
+  std::vector<Chunk> chunks;
+  std::vector<DoorState> doors;
+  std::string leaveFor;  // the next map, once the player has walked into an exit
   // For the crosshair and screen: when the last shot landed, and when it hurt.
   float hitTime{-100}, hurtTime{-100}, diedTime{-100}, shotTime{-100};
   bool lastHitHead{}, lastHurtViaPortal{};
@@ -229,6 +283,20 @@ class World {
   void moveGuard(int index, V3 wish, float dt);
   bool slideGuard(int index, int axis, float delta);
   void updateBolts(float dt);
+  void updateChunks(float dt);
+  void updateDoors(float dt);
+  void hitWall(int wall, int shots, V3 position, V3 along);
+  void breakWall(int wall, V3 along);
+  void blastRoom(int sector, V3 position, float reach, float radius, float damage, int portals);
+  void stain(Decal::Kind kind, int sector, V3 from, V3 dir, float range, float size);
+  void bleed(int sector, V3 position, V3 along);
+  // Calls visit(solid, wall index or -1, door index or -1) for what can move or break in a room.
+  template <class F> void loose(int sector, F&& visit) const {
+    for (size_t i = 0; i < map.walls.size(); ++i)
+      if (map.walls[i].sector == sector && wallHealth[i] > 0) visit(wallSolids_[i], int(i), -1);
+    for (size_t i = 0; i < doors.size(); ++i)
+      if (map.doors[i].sector == sector && (doors[i].open < 0.05f || doors[i].open > 0.95f)) visit(doorSolids_[i * 2 + (doors[i].open > 0.5f)], -1, int(i));
+  }
   void soundAlarm(int sector);
   float random();
   void updateRips();
@@ -252,7 +320,11 @@ class World {
   bool fits(const Portal& p) const;
   const Portal* occupiedPortal() const;
 
-  float minesOpened_{};
+  float minesOpened_{-1};
+  struct Pending { int sector; V3 position; float radius; };
+  std::vector<Pending> pending_;  // things that blow up in the next step
+  std::vector<Solid> doorSolids_;  // closed, open, for each door
+  uint32_t made_{};
   std::vector<Solid> wallSolids_;
   std::vector<Box> guardBoxes_;  // living guards, as the player bumps into them
   std::vector<int> guardSectors_;

@@ -1,0 +1,18 @@
+# A pot with a pleated shade. The shade and pot use pictures of 1998 if they are there.
+# Our own shapes, after the kinds of furniture in the 1997 pictures of the house.
+tiles 2
+part root lamp_pot 1 1 1 sides 14 wrap 4 1
+ring 0.000 0.000 0.000 0.0700 0.0700
+ring 0.000 0.000 0.010 0.0850 0.0850
+ring 0.000 0.000 0.050 0.1100 0.1100
+ring 0.000 0.000 0.130 0.1350 0.1350
+ring 0.000 0.000 0.210 0.1200 0.1200
+ring 0.000 0.000 0.270 0.0700 0.0700
+ring 0.000 0.000 0.290 0.0600 0.0600
+part root metal .5 .42 .2 sides 12
+ring 0.000 0.000 0.290 0.0200 0.0200
+ring 0.000 0.000 0.380 0.0120 0.0120
+part root lamp_shade 1.15 1.05 .9 sides 18 lit wrap 5 1
+ring 0.000 0.000 0.330 0.2100 0.2100
+ring 0.000 0.000 0.600 0.1100 0.1100
+point light 0 0 .85

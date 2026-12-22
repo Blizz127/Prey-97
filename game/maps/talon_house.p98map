@@ -1,0 +1,471 @@
+# Written by game/maps/src/talon_house.py. Change that, not this.
+# [reconstructed] Chapter 1: the house. Rooms and finishes after pictures of 1997, floor plan ours.
+version 1
+sector home slate 0 0 0 44 38 14
+# Surfaces: name, picture of 1998, metres across and down (0: fitted), gain, stand-in and its color
+material brick Brick.bmp 1.5 1.5 1.15 stone .62 .36 .27
+material wallpaper WallPaper01.bmp 1.1 .55 1 plaster .78 .74 .72
+material shells wall_ear_wallpapr01.tga .5 .5 1 plaster .55 .68 .74
+material cabinet CABFACE.bmp 0 0 1.1 wood .60 .22 .13
+material dishwasher DishWasher.bmp 0 0 1 plaster .75 .73 .70
+material oven oven01sah.bmp 0 0 1 plaster .72 .70 .66
+material stove oventop1sah.bmp 0 0 1 metal .8 .8 .78
+material hood OvenTop.bmp 0 0 1 metal .5 .45 .45
+material fridge Fridge.bmp 0 0 1 plaster .80 .78 .74
+material fridge_side W&DSidw1sah.bmp 0 0 .85 plaster .80 .78 .74
+material microwave Microwave.bmp 0 0 1.2 metal .22 .16 .2
+material door_wood WoodDoorInt.bmp 0 0 .75 wood .62 .30 .18
+material carton CardbrdBox01sah.bmp 0 0 1 dirt .85 .62 .42
+material carton_label CardbrdBox02sah.bmp 0 0 1 dirt .85 .62 .42
+material carton_print CardbrdBox03sah.bmp 0 0 1 dirt .85 .62 .42
+material lamp_pot pot02.bmp 0 0 1.2 plaster .8 .62 .25
+material lamp_shade lampshade01.bmp 0 0 1 cloth 1.6 1.1 .6
+material chair_red kitchair1sah.bmp 0 0 1 leather .8 .16 .14
+material tv_screen tech_monitor4sm.bmp 0 0 1.3 plaster .3 .34 .42
+material vent prop_ear_vent03.TGA 0 0 1 metal .7 .66 .55
+material hanging_vent prop_ear_vent04.TGA 0 0 .8 metal .7 .66 .55
+material old_boards - 2.0 1.0 1 planks .62 .58 .52
+material plaster_wall - 2 2 1 plaster .60 .64 .55
+material plaster_top - 2 2 1 plaster .46 .45 .38
+material boards - 1.6 .72 1 planks .86 .54 .30
+material roof_boards - 2.4 1.1 1 planks .60 .42 .24
+material kitchen_tiles - 1.6 1.6 1 tiles .72 .62 .36
+material bath_tiles - .9 .9 1 tiles .95 .95 .86
+material dark_wood - 1.2 .8 1 wood .46 .25 .14
+material beam - 1.5 .6 1 wood .38 .25 .14
+material white_trim - 1 1 1 plaster .85 .83 .78
+material frame - 1 .5 1 wood .12 .34 .26
+material blind - .5 .14 1 planks 1.0 .92 .62
+material counter - .8 .8 1 rock .46 .46 .36
+material rug_green - 2.1 1.3 1 rug .9 .95 .9
+material rug_rose - 1.2 1.2 1 cloth .85 .62 .58
+material siding - 2.4 .9 1 planks .74 .68 .60
+material shingle - 1.2 1.2 1 stone .30 .27 .27
+material desert - 3 3 1 dirt .72 .48 .32
+material cliff - 3.5 3.5 1 rock .86 .50 .34
+material fence - 1.6 .8 1 planks .55 .45 .36
+material black_leather - .8 .8 1 leather .3 .3 .33
+material brown_cloth - .6 .6 1 cloth .7 .42 .3
+material bedding - .8 .8 1 cloth .9 .88 .82
+material china - 1 1 1 plaster .95 .92 .88
+material tank - 1.4 1 1 metal .80 .78 .72
+material hull - 3 3 1 panel .42 .44 .50
+material painting - 0 0 1 rock 1.1 .52 .30
+material painting2 - 0 0 1 dirt .62 .80 .40
+material paper - 0 0 1 cloth 1.2 1.18 1.05
+look home none desert none
+# A red evening
+sky home  .16 .10 .20  .82 .34 .16  1.0 .56 .32  .95 .62 .58
+
+# --- the house: floors
+box home 12 12 0 20.1 20.1 0.2 boards
+box home 20.1 12 0 28 20.1 0.2 kitchen_tiles y- siding x+ siding
+box home 12 20.1 0 28 21.7 0.2 boards
+box home 12 21.7 0 16.6 26 0.2 bath_tiles
+box home 16.6 21.7 0 28 26 0.2 boards
+
+# --- outer walls. Brick in the living room, plaster and paper elsewhere
+box home 12 12 0 13.4 12.2 2.79 siding y+ plaster_wall x- dark_wood x+ dark_wood z+ dark_wood z- dark_wood
+box home 13.4 12 0 14.8 12.2 1.05 siding y+ plaster_wall x- dark_wood x+ dark_wood z+ dark_wood z- dark_wood
+box home 13.4 12 2.05 14.8 12.2 2.79 siding y+ plaster_wall x- dark_wood x+ dark_wood z+ dark_wood z- dark_wood
+box home 14.8 12 0 17.6 12.2 2.79 siding y+ plaster_wall x- dark_wood x+ dark_wood z+ dark_wood z- dark_wood
+box home 17.6 12 2.25 18.55 12.2 2.79 siding y+ plaster_wall x- dark_wood x+ dark_wood z+ dark_wood z- dark_wood
+box home 18.55 12 0 20.1 12.2 2.79 siding y+ plaster_wall x- dark_wood x+ dark_wood z+ dark_wood z- dark_wood
+box home 20.1 12 0 22.6 12.2 2.79 siding y+ wallpaper x- dark_wood x+ dark_wood z+ dark_wood z- dark_wood
+box home 22.6 12 0 24.2 12.2 1.2 siding y+ wallpaper x- dark_wood x+ dark_wood z+ dark_wood z- dark_wood
+box home 22.6 12 2.05 24.2 12.2 2.79 siding y+ wallpaper x- dark_wood x+ dark_wood z+ dark_wood z- dark_wood
+box home 24.2 12 0 28 12.2 2.79 siding y+ wallpaper x- dark_wood x+ dark_wood z+ dark_wood z- dark_wood
+box home 12 25.8 0 16.6 26 2.79 shells y+ siding x- dark_wood x+ dark_wood z+ dark_wood z- dark_wood
+box home 16.6 25.8 0 18.4 26 2.79 plaster_wall y+ siding x- dark_wood x+ dark_wood z+ dark_wood z- dark_wood
+box home 18.4 25.8 0 19.8 26 1.05 plaster_wall y+ siding x- dark_wood x+ dark_wood z+ dark_wood z- dark_wood
+box home 18.4 25.8 2.05 19.8 26 2.79 plaster_wall y+ siding x- dark_wood x+ dark_wood z+ dark_wood z- dark_wood
+box home 19.8 25.8 0 28 26 2.79 plaster_wall y+ siding x- dark_wood x+ dark_wood z+ dark_wood z- dark_wood
+brush home 1 0 0 12.2 brick  -1 0 0 -12 siding  0 1 0 13.6 dark_wood  0 -1 0 -12.2 dark_wood  0 -0.249 0.969 -0.17 dark_wood  0 0 -1 0 dark_wood
+box home 12 13.6 0 12.2 15.1 1.05 siding x+ brick y- dark_wood y+ dark_wood z+ dark_wood z- dark_wood
+brush home 1 0 0 12.2 brick  -1 0 0 -12 siding  0 1 0 15.1 dark_wood  0 -1 0 -13.6 dark_wood  0 -0.249 0.969 -0.17 dark_wood  0 0 -1 -2.05 dark_wood
+brush home 1 0 0 12.2 brick  -1 0 0 -12 siding  0 1 0 16.6 dark_wood  0 -1 0 -15.1 dark_wood  0 -0.249 0.969 -0.17 dark_wood  0 0 -1 0 dark_wood
+box home 12 16.6 0 12.2 18.1 1.05 siding x+ brick y- dark_wood y+ dark_wood z+ dark_wood z- dark_wood
+brush home 1 0 0 12.2 brick  -1 0 0 -12 siding  0 1 0 18.1 dark_wood  0 -1 0 -16.6 dark_wood  0 -0.249 0.969 -0.17 dark_wood  0 0 -1 -2.05 dark_wood
+brush home 1 0 0 12.2 brick  -1 0 0 -12 siding  0 1 0 19 dark_wood  0 -1 0 -18.1 dark_wood  0 -0.249 0.969 -0.17 dark_wood  0 0 -1 0 dark_wood
+brush home 1 0 0 12.2 brick  -1 0 0 -12 siding  0 1 0 20.1 dark_wood  0 -1 0 -19 dark_wood  0 0.243 0.97 9.168 dark_wood  0 0 -1 0 dark_wood
+brush home 1 0 0 12.2 plaster_wall  -1 0 0 -12 siding  0 1 0 21.6 dark_wood  0 -1 0 -20.1 dark_wood  0 0.243 0.97 9.168 dark_wood  0 0 -1 0 dark_wood
+brush home 1 0 0 12.2 shells  -1 0 0 -12 siding  0 1 0 25.8 dark_wood  0 -1 0 -21.6 dark_wood  0 0.243 0.97 9.168 dark_wood  0 0 -1 0 dark_wood
+brush home 1 0 0 28 siding  -1 0 0 -27.8 wallpaper  0 1 0 14.8 dark_wood  0 -1 0 -12.2 dark_wood  0 -0.249 0.969 -0.17 dark_wood  0 0 -1 0 dark_wood
+box home 27.8 14.8 0 28 16.2 1.05 wallpaper x+ siding y- dark_wood y+ dark_wood z+ dark_wood z- dark_wood
+brush home 1 0 0 28 siding  -1 0 0 -27.8 wallpaper  0 1 0 16.2 dark_wood  0 -1 0 -14.8 dark_wood  0 -0.249 0.969 -0.17 dark_wood  0 0 -1 -2.05 dark_wood
+brush home 1 0 0 28 siding  -1 0 0 -27.8 wallpaper  0 1 0 19 dark_wood  0 -1 0 -16.2 dark_wood  0 -0.249 0.969 -0.17 dark_wood  0 0 -1 0 dark_wood
+brush home 1 0 0 28 siding  -1 0 0 -27.8 wallpaper  0 1 0 20.1 dark_wood  0 -1 0 -19 dark_wood  0 0.243 0.97 9.168 dark_wood  0 0 -1 0 dark_wood
+brush home 1 0 0 28 siding  -1 0 0 -27.8 plaster_wall  0 1 0 20.4 dark_wood  0 -1 0 -20.1 dark_wood  0 0.243 0.97 9.168 dark_wood  0 0 -1 0 dark_wood
+brush home 1 0 0 28 siding  -1 0 0 -27.8 plaster_wall  0 1 0 21.35 dark_wood  0 -1 0 -20.4 dark_wood  0 0.243 0.97 9.168 dark_wood  0 0 -1 -2.25 dark_wood
+brush home 1 0 0 28 siding  -1 0 0 -27.8 plaster_wall  0 1 0 25.8 dark_wood  0 -1 0 -21.35 dark_wood  0 0.243 0.97 9.168 dark_wood  0 0 -1 0 dark_wood
+
+# --- inner walls
+brush home 1 0 0 20.2 wallpaper  -1 0 0 -20 plaster_wall  0 1 0 14.6 dark_wood  0 -1 0 -12.2 dark_wood  0 -0.249 0.969 -0.17 dark_wood  0 0 -1 0 dark_wood
+brush home 1 0 0 20.2 wallpaper  -1 0 0 -20 plaster_wall  0 1 0 17.4 dark_wood  0 -1 0 -14.6 dark_wood  0 -0.249 0.969 -0.17 dark_wood  0 0 -1 -2.35 dark_wood
+brush home 1 0 0 20.2 wallpaper  -1 0 0 -20 plaster_wall  0 1 0 19 dark_wood  0 -1 0 -17.4 dark_wood  0 -0.249 0.969 -0.17 dark_wood  0 0 -1 0 dark_wood
+brush home 1 0 0 20.2 wallpaper  -1 0 0 -20 plaster_wall  0 1 0 20.1 dark_wood  0 -1 0 -19 dark_wood  0 0.243 0.97 9.168 dark_wood  0 0 -1 0 dark_wood
+brush home 1 0 0 18.2 dark_wood  -1 0 0 -12.2 dark_wood  0 1 0 20.2 plaster_wall  0 -1 0 -20 plaster_wall  0 0.243 0.97 9.168 plaster_wall  0 0 -1 0 plaster_wall
+brush home 1 0 0 20 dark_wood  -1 0 0 -19.15 dark_wood  0 1 0 20.2 plaster_wall  0 -1 0 -20 plaster_wall  0 0.243 0.97 9.168 plaster_wall  0 0 -1 0 plaster_wall
+brush home 1 0 0 19.15 plaster_wall  -1 0 0 -18.2 plaster_wall  0 1 0 20.2 plaster_wall  0 -1 0 -20 plaster_wall  0 0.243 0.97 9.168 plaster_wall  0 0 -1 -2.25 dark_wood
+box home 20 20 0 25.2 20.2 2.7 wallpaper y+ plaster_wall x- dark_wood x+ dark_wood z+ dark_wood z- dark_wood
+box home 25.2 20 2.25 26.15 20.2 2.7 wallpaper y+ plaster_wall x- dark_wood x+ dark_wood z+ dark_wood z- dark_wood
+box home 26.15 20 0 27.8 20.2 2.7 wallpaper y+ plaster_wall x- dark_wood x+ dark_wood z+ dark_wood z- dark_wood
+box home 12.2 21.5 0 14.6 21.7 2.7 plaster_wall y+ shells x- dark_wood x+ dark_wood z+ dark_wood z- dark_wood
+box home 14.6 21.5 2.25 15.55 21.7 2.7 plaster_wall y+ shells x- dark_wood x+ dark_wood z+ dark_wood z- dark_wood
+box home 15.55 21.5 0 16.7 21.7 2.7 plaster_wall y+ shells x- dark_wood x+ dark_wood z+ dark_wood z- dark_wood
+box home 16.7 21.5 0 19 21.7 2.7 plaster_wall y+ plaster_wall x- dark_wood x+ dark_wood z+ dark_wood z- dark_wood
+box home 19 21.5 2.25 19.95 21.7 2.7 plaster_wall y+ plaster_wall x- dark_wood x+ dark_wood z+ dark_wood z- dark_wood
+box home 19.95 21.5 0 25 21.7 2.7 plaster_wall y+ plaster_wall x- dark_wood x+ dark_wood z+ dark_wood z- dark_wood
+box home 25 21.5 2.25 25.95 21.7 2.7 plaster_wall y+ plaster_wall x- dark_wood x+ dark_wood z+ dark_wood z- dark_wood
+box home 25.95 21.5 0 27.8 21.7 2.7 plaster_wall y+ plaster_wall x- dark_wood x+ dark_wood z+ dark_wood z- dark_wood
+box home 16.5 21.7 0 16.7 25.8 2.7 shells x+ plaster_wall y- dark_wood y+ dark_wood z+ dark_wood z- dark_wood
+box home 23 21.7 0 23.2 25.8 2.7 plaster_wall x+ old_boards y- dark_wood y+ dark_wood z+ dark_wood z- dark_wood
+
+# --- ceilings, roof and beams
+box home 20.2 12.2 2.6 27.8 20 2.7 plaster_top
+box home 12.2 20.2 2.55 27.8 21.5 2.65 plaster_top
+box home 12.2 21.7 2.55 16.5 25.8 2.65 plaster_top
+box home 16.7 21.7 2.55 23 25.8 2.65 plaster_top
+box home 23.2 21.7 2.55 27.8 25.8 2.65 roof_boards
+brush home 1 0 0 28.6 roof_boards  -1 0 0 -11.4 roof_boards  0 1 0 19 roof_boards  0 -1 0 -11.4 roof_boards  0 -0.249 0.969 -0.009 shingle  0 0.249 -0.969 0.17 roof_boards
+brush home 1 0 0 28.6 roof_boards  -1 0 0 -11.4 roof_boards  0 1 0 26.8 roof_boards  0 -1 0 -19 roof_boards  0 0.243 0.97 9.328 shingle  0 -0.243 -0.97 -9.168 roof_boards
+brush home 1 0 0 14.02 beam  -1 0 0 -13.78 beam  0 1 0 18.86 beam  0 -1 0 -12.2 beam  0 -0.249 0.969 -0.163 beam  0 0.249 -0.969 0.363 beam
+brush home 1 0 0 16.22 beam  -1 0 0 -15.98 beam  0 1 0 18.86 beam  0 -1 0 -12.2 beam  0 -0.249 0.969 -0.163 beam  0 0.249 -0.969 0.363 beam
+brush home 1 0 0 18.42 beam  -1 0 0 -18.18 beam  0 1 0 18.86 beam  0 -1 0 -12.2 beam  0 -0.249 0.969 -0.163 beam  0 0.249 -0.969 0.363 beam
+box home 12.2 18.86 4.3 20 19.14 4.66 beam
+
+# --- windows
+box home 13.4 12.11 1.05 13.46 12.225 2.05 frame
+box home 14.74 12.11 1.05 14.8 12.225 2.05 frame
+box home 13.46 12.11 1.05 14.74 12.225 1.11 frame
+box home 13.46 12.11 1.99 14.74 12.225 2.05 frame
+box home 14.08 12.12 1.11 14.12 12.15 1.99 frame
+box home 13.46 12.18 1.51 14.74 12.2 1.99 blind
+box home 22.6 12.11 1.2 22.66 12.225 2.05 frame
+box home 24.14 12.11 1.2 24.2 12.225 2.05 frame
+box home 22.66 12.11 1.2 24.14 12.225 1.26 frame
+box home 22.66 12.11 1.99 24.14 12.225 2.05 frame
+box home 23.38 12.12 1.26 23.42 12.15 1.99 frame
+box home 22.66 12.18 1.51 24.14 12.2 1.99 blind
+box home 18.4 25.775 1.05 18.46 25.89 2.05 frame
+box home 19.74 25.775 1.05 19.8 25.89 2.05 frame
+box home 18.46 25.775 1.05 19.74 25.89 1.11 frame
+box home 18.46 25.775 1.99 19.74 25.89 2.05 frame
+box home 19.08 25.85 1.11 19.12 25.88 1.99 frame
+box home 18.46 25.8 1.51 19.74 25.82 1.99 blind
+box home 12.11 13.6 1.05 12.225 13.66 2.05 frame
+box home 12.11 15.04 1.05 12.225 15.1 2.05 frame
+box home 12.11 13.66 1.05 12.225 15.04 1.11 frame
+box home 12.11 13.66 1.99 12.225 15.04 2.05 frame
+box home 12.12 14.33 1.11 12.15 14.37 1.99 frame
+box home 12.18 13.66 1.51 12.2 15.04 1.99 blind
+box home 12.11 16.6 1.05 12.225 16.66 2.05 frame
+box home 12.11 18.04 1.05 12.225 18.1 2.05 frame
+box home 12.11 16.66 1.05 12.225 18.04 1.11 frame
+box home 12.11 16.66 1.99 12.225 18.04 2.05 frame
+box home 12.12 17.33 1.11 12.15 17.37 1.99 frame
+box home 12.18 16.66 1.51 12.2 18.04 1.99 blind
+box home 27.775 14.8 1.05 27.89 14.86 2.05 frame
+box home 27.775 16.14 1.05 27.89 16.2 2.05 frame
+box home 27.775 14.86 1.05 27.89 16.14 1.11 frame
+box home 27.775 14.86 1.99 27.89 16.14 2.05 frame
+box home 27.85 15.48 1.11 27.88 15.52 1.99 frame
+box home 27.8 14.86 1.51 27.82 16.14 1.99 blind
+
+# --- doors
+door home front_door 17.6 12.06 0.205 18.55 12.11 2.245 17.6 12.11 left door_wood
+door home hall_door 18.2 20.08 0.205 19.15 20.13 2.245 19.15 20.13 right door_wood
+door home kitchen_door 25.2 20.08 0.205 26.15 20.13 2.245 26.15 20.13 right door_wood
+door home bathroom_door 14.6 21.58 0.205 15.55 21.63 2.245 14.6 21.63 left door_wood
+door home bedroom_door 19 21.58 0.205 19.95 21.63 2.245 19 21.63 left door_wood
+door home store_door 25 21.58 0.205 25.95 21.63 2.245 25 21.63 left door_wood
+door home back_door 27.88 20.4 0.205 27.93 21.35 2.245 27.88 21.35 right door_wood
+
+# --- living room
+box home 14.1 13.7 0.2 16.9 16.7 0.212 rug_green
+breakable home sofa 12.35 14.55 0.2 13.25 16.75 1.1 none 8 black_leather
+prop home sofa 12.8 15.65 0.2 0 sofa
+breakable home armchair 14 18.6 0.2 14.95 19.6 1.2 none 6 brown_cloth
+prop home armchair 14.45 19.1 0.2 -70 armchair
+breakable home coffee_table 14.7 14.5 0.55 15.7 16.1 0.62 dark_wood 3 dark_wood
+breakable home coffee_table_leg1 14.75 14.55 0.2 14.85 14.65 0.55 dark_wood 1 dark_wood
+breakable home coffee_table_leg2 14.75 15.95 0.2 14.85 16.05 0.55 dark_wood 1 dark_wood
+breakable home coffee_table_leg3 15.55 14.55 0.2 15.65 14.65 0.55 dark_wood 1 dark_wood
+breakable home coffee_table_leg4 15.55 15.95 0.2 15.65 16.05 0.55 dark_wood 1 dark_wood
+breakable home side_table_s 12.35 13.4 0.68 12.95 14 0.75 dark_wood 3 dark_wood
+breakable home side_table_s_leg1 12.4 13.45 0.2 12.47 13.52 0.68 dark_wood 1 dark_wood
+breakable home side_table_s_leg2 12.4 13.88 0.2 12.47 13.95 0.68 dark_wood 1 dark_wood
+breakable home side_table_s_leg3 12.83 13.45 0.2 12.9 13.52 0.68 dark_wood 1 dark_wood
+breakable home side_table_s_leg4 12.83 13.88 0.2 12.9 13.95 0.68 dark_wood 1 dark_wood
+breakable home side_table_s_lamp 12.51 13.56 0.75 12.79 13.84 1.35 none 1 lamp_pot
+prop home table_lamp 12.65 13.7 0.75 0 side_table_s_lamp
+light home 12.65 13.7 1.53 1 0.76 0.48 6.2
+light home 12.67 13.7 0.99 0.42 0.32 0.2 2.2
+breakable home side_table_n 12.6 18.6 0.68 13.2 19.2 0.75 dark_wood 3 dark_wood
+breakable home side_table_n_leg1 12.65 18.65 0.2 12.72 18.72 0.68 dark_wood 1 dark_wood
+breakable home side_table_n_leg2 12.65 19.08 0.2 12.72 19.15 0.68 dark_wood 1 dark_wood
+breakable home side_table_n_leg3 13.08 18.65 0.2 13.15 18.72 0.68 dark_wood 1 dark_wood
+breakable home side_table_n_leg4 13.08 19.08 0.2 13.15 19.15 0.68 dark_wood 1 dark_wood
+breakable home side_table_n_lamp 12.76 18.76 0.75 13.04 19.04 1.35 none 1 lamp_pot
+prop home table_lamp 12.9 18.9 0.75 0 side_table_n_lamp
+light home 12.9 18.9 1.53 1 0.76 0.48 6.2
+light home 12.92 18.9 0.99 0.42 0.32 0.2 2.2
+breakable home tv_cabinet 19.35 12.6 0.2 19.95 13.9 0.82 dark_wood 5 dark_wood
+breakable home television 19.42 12.88 0.82 19.92 13.62 1.36 none 2 microwave
+prop home television 19.7 13.25 0.82 180 television
+light home 18.9 13.25 1.15 0.1 0.14 0.22 3.5
+breakable home can0 14.967 15.567 0.62 15.033 15.633 0.74 none 1 chair_red
+prop home drink_can 15 15.6 0.62 0 can0
+breakable home can1 19.567 13.717 0.82 19.633 13.783 0.94 none 1 chair_red
+prop home drink_can 19.6 13.75 0.82 40 can1
+breakable home can2 15.417 14.867 0.62 15.483 14.933 0.74 none 1 chair_red
+prop home drink_can 15.45 14.9 0.62 80 can2
+box home 15.05 15 0.62 15.35 15.4 0.625 paper
+box home 13.55 15 0.2 13.9 15.45 0.216 paper
+box home 13.7 16.2 0.2 14.1 16.5 0.22 paper
+breakable home picture_painting 15.6 19.955 1.45 16.7 19.995 2.15 dark_wood 1 dark_wood
+breakable home canvas_painting 15.65 19.945 1.5 16.65 19.955 2.1 painting 1 paper
+breakable home picture_painting2 12.9 19.955 1.5 13.35 19.995 2.1 dark_wood 1 dark_wood
+breakable home canvas_painting2 12.95 19.945 1.55 13.3 19.955 2.05 painting2 1 paper
+box home 12.2 12.2 0.2 17.6 12.225 0.32 dark_wood
+box home 18.55 12.2 0.2 20 12.225 0.32 dark_wood
+box home 12.2 19.975 0.2 18.2 20 0.32 dark_wood
+light home 17.2 15.4 3.3 0.34 0.3 0.25 8
+
+# --- kitchen
+breakable home low_e0 27.2 12.8 0.2 27.8 13.275 1.08 dark_wood 3 dark_wood x- cabinet
+breakable home low_e1 27.2 13.275 0.2 27.8 13.75 1.08 dark_wood 3 dark_wood x- cabinet
+breakable home low_e2 27.2 13.75 0.2 27.8 14.225 1.08 dark_wood 3 dark_wood x- cabinet
+breakable home low_e3 27.2 14.225 0.2 27.8 14.7 1.08 dark_wood 3 dark_wood x- cabinet
+breakable home dishwasher 27.2 14.7 0.2 27.8 15.3 1.08 fridge_side 4 dishwasher x- dishwasher
+breakable home low_f0 27.2 15.3 0.2 27.8 15.8 1.08 dark_wood 3 dark_wood x- cabinet
+breakable home low_f1 27.2 15.8 0.2 27.8 16.3 1.08 dark_wood 3 dark_wood x- cabinet
+breakable home low_f2 27.2 16.3 0.2 27.8 16.8 1.08 dark_wood 3 dark_wood x- cabinet
+breakable home stove 27.18 16.8 0.2 27.8 17.5 1.125 fridge_side 5 oven x- oven z+ stove
+breakable home low_g0 27.2 17.5 0.2 27.8 17.95 1.08 dark_wood 3 dark_wood x- cabinet
+breakable home low_g1 27.2 17.95 0.2 27.8 18.4 1.08 dark_wood 3 dark_wood x- cabinet
+breakable home counter_e0 27.15 12.86 1.08 27.8 14 1.12 counter 3 counter
+breakable home counter_e1 27.15 14 1.08 27.8 14.95 1.12 counter 3 counter
+breakable home counter_e2 27.15 14.95 1.08 27.8 15.95 1.12 counter 3 counter
+breakable home counter_e3 27.15 15.95 1.08 27.8 16.8 1.12 counter 3 counter
+breakable home counter_e4 27.15 17.5 1.08 27.8 18.4 1.12 counter 3 counter
+breakable home fridge 27.05 18.45 0.2 27.8 19.4 2 fridge_side 6 fridge x- fridge
+breakable home high_e0 27.45 12.8 1.75 27.8 13.25 2.5 dark_wood 3 dark_wood x- cabinet
+breakable home high_e1 27.45 13.25 1.75 27.8 13.7 2.5 dark_wood 3 dark_wood x- cabinet
+breakable home high_e2 27.45 13.7 1.75 27.8 14.15 2.5 dark_wood 3 dark_wood x- cabinet
+breakable home high_e3 27.45 14.15 1.75 27.8 14.6 2.5 dark_wood 3 dark_wood x- cabinet
+breakable home high_f0 27.45 16.4 1.75 27.8 16.8 2.5 dark_wood 3 dark_wood x- cabinet
+breakable home high_g0 27.45 17.5 1.75 27.8 17.95 2.5 dark_wood 3 dark_wood x- cabinet
+breakable home high_g1 27.45 17.95 1.75 27.8 18.4 2.5 dark_wood 3 dark_wood x- cabinet
+breakable home hood 27.3 16.8 1.72 27.8 17.5 1.95 fridge_side 3 hood x- hood
+breakable home microwave 27.35 13.1 1.12 27.75 13.75 1.44 fridge_side 2 microwave x- microwave
+prop home sink 27.47 15.45 1.12 180 counter_e2
+breakable home low_s0 21.2 12.2 0.2 21.689 12.8 1.08 dark_wood 3 dark_wood y+ cabinet
+breakable home low_s1 21.689 12.2 0.2 22.178 12.8 1.08 dark_wood 3 dark_wood y+ cabinet
+breakable home low_s2 22.178 12.2 0.2 22.667 12.8 1.08 dark_wood 3 dark_wood y+ cabinet
+breakable home low_s3 22.667 12.2 0.2 23.156 12.8 1.08 dark_wood 3 dark_wood y+ cabinet
+breakable home low_s4 23.156 12.2 0.2 23.644 12.8 1.08 dark_wood 3 dark_wood y+ cabinet
+breakable home low_s5 23.644 12.2 0.2 24.133 12.8 1.08 dark_wood 3 dark_wood y+ cabinet
+breakable home low_s6 24.133 12.2 0.2 24.622 12.8 1.08 dark_wood 3 dark_wood y+ cabinet
+breakable home low_s7 24.622 12.2 0.2 25.111 12.8 1.08 dark_wood 3 dark_wood y+ cabinet
+breakable home low_s8 25.111 12.2 0.2 25.6 12.8 1.08 dark_wood 3 dark_wood y+ cabinet
+breakable home counter_s0 21.15 12.2 1.08 22.275 12.86 1.12 counter 3 counter
+breakable home counter_s1 22.275 12.2 1.08 23.4 12.86 1.12 counter 3 counter
+breakable home counter_s2 23.4 12.2 1.08 24.525 12.86 1.12 counter 3 counter
+breakable home counter_s3 24.525 12.2 1.08 25.65 12.86 1.12 counter 3 counter
+box home 21.4 15 0.2 24.4 17.6 0.21 rug_rose
+breakable home dining_table 21.9 15.6 0.89 23.9 17 0.96 dark_wood 3 dark_wood
+breakable home dining_table_leg1 21.95 15.65 0.2 22.03 15.73 0.89 dark_wood 1 dark_wood
+breakable home dining_table_leg2 21.95 16.87 0.2 22.03 16.95 0.89 dark_wood 1 dark_wood
+breakable home dining_table_leg3 23.77 15.65 0.2 23.85 15.73 0.89 dark_wood 1 dark_wood
+breakable home dining_table_leg4 23.77 16.87 0.2 23.85 16.95 0.89 dark_wood 1 dark_wood
+breakable home chair0 22.18 15.13 0.2 22.62 15.57 1.12 none 2 chair_red
+prop home kitchen_chair 22.4 15.35 0.2 90 chair0
+breakable home chair1 23.18 15.08 0.2 23.62 15.52 1.12 none 2 chair_red
+prop home kitchen_chair 23.4 15.3 0.2 85 chair1
+breakable home chair2 22.23 17.08 0.2 22.67 17.52 1.12 none 2 chair_red
+prop home kitchen_chair 22.45 17.3 0.2 -90 chair2
+breakable home chair3 23.18 17.13 0.2 23.62 17.57 1.12 none 2 chair_red
+prop home kitchen_chair 23.4 17.35 0.2 -100 chair3
+breakable home chair4 24.08 16.08 0.2 24.52 16.52 1.12 none 2 chair_red
+prop home kitchen_chair 24.3 16.3 0.2 175 chair4
+breakable home fan 22.3 15.7 2.2 23.5 16.9 2.6 none 2 dark_wood
+prop home ceiling_fan 22.9 16.3 2.6 0 fan
+light home 22.9 16.3 2.02 0.75 0.64 0.44 5
+box home 24.83 13.43 2.54 25.17 13.77 2.6 white_trim
+strip home 24.87 13.6 2.538 25.13 13.6 2.538  0 0 -1  0.24  0.589 0.57 0.496  5
+box home 26.03 15.03 2.54 26.37 15.37 2.6 white_trim
+strip home 26.07 15.2 2.538 26.33 15.2 2.538  0 0 -1  0.24  0.589 0.57 0.496  5
+box home 26.03 17.03 2.54 26.37 17.37 2.6 white_trim
+strip home 26.07 17.2 2.538 26.33 17.2 2.538  0 0 -1  0.24  0.589 0.57 0.496  5
+box home 24.83 18.73 2.54 25.17 19.07 2.6 white_trim
+strip home 24.87 18.9 2.538 25.13 18.9 2.538  0 0 -1  0.24  0.589 0.57 0.496  5
+box home 22.43 13.13 2.54 22.77 13.47 2.6 white_trim
+strip home 22.47 13.3 2.538 22.73 13.3 2.538  0 0 -1  0.24  0.589 0.57 0.496  5
+breakable home picture_kitchen 21.6 19.955 1.35 22.9 19.995 2.2 painting2 1 dark_wood
+box home 20.2 19.975 0.2 25.2 20 0.32 dark_wood
+box home 26.15 19.975 0.2 27.8 20 0.32 dark_wood
+
+# --- hall
+box home 15.83 20.68 2.49 16.17 21.02 2.55 white_trim
+strip home 15.87 20.85 2.488 16.13 20.85 2.488  0 0 -1  0.24  0.475 0.46 0.4  5
+box home 23.33 20.68 2.49 23.67 21.02 2.55 white_trim
+strip home 23.37 20.85 2.488 23.63 20.85 2.488  0 0 -1  0.24  0.475 0.46 0.4  5
+box home 21.2 21.485 0.35 21.7 21.5 0.7 vent
+
+# --- bathroom
+prop home bathtub 13.2 25.3 0.2 0
+box home 12.36 24.93 0.2 14.04 25.68 0.68 none
+breakable home toilet 12.25 22.9 0.2 13 23.4 1 none 3 china
+prop home toilet 12.6 23.15 0.2 0 toilet
+breakable home vanity0 14.9 25.2 0.2 15.4 25.8 1 dark_wood 3 dark_wood y- cabinet
+breakable home vanity1 15.4 25.2 0.2 15.9 25.8 1 dark_wood 3 dark_wood y- cabinet
+breakable home vanity2 15.9 25.2 0.2 16.4 25.8 1 dark_wood 3 dark_wood y- cabinet
+breakable home counter_bath 14.85 25.15 1 16.5 25.8 1.04 counter 3 counter
+prop home sink 15.65 25.46 1.04 -90 counter_bath
+breakable home medicine 15.35 25.66 1.55 15.95 25.8 2.2 dark_wood 2 dark_wood y- cabinet
+box home 14.23 23.53 2.49 14.57 23.87 2.55 white_trim
+strip home 14.27 23.7 2.488 14.53 23.7 2.488  0 0 -1  0.24  0.95 0.92 0.8  5
+
+# --- bedroom
+breakable home bed 16.75 24.7 0.2 18.85 25.75 0.82 none 6 bedding
+prop home bed 17.8 25.22 0.2 0 bed
+breakable home night_table 16.75 23.95 0.68 17.3 24.5 0.75 dark_wood 3 dark_wood
+breakable home night_table_leg1 16.8 24 0.2 16.86 24.06 0.68 dark_wood 1 dark_wood
+breakable home night_table_leg2 16.8 24.39 0.2 16.86 24.45 0.68 dark_wood 1 dark_wood
+breakable home night_table_leg3 17.19 24 0.2 17.25 24.06 0.68 dark_wood 1 dark_wood
+breakable home night_table_leg4 17.19 24.39 0.2 17.25 24.45 0.68 dark_wood 1 dark_wood
+breakable home night_lamp 16.88 24.08 0.75 17.16 24.36 1.35 none 1 lamp_pot
+prop home table_lamp 17.02 24.22 0.75 0 night_lamp
+light home 17.02 24.22 1.53 0.9 0.684 0.432 6.2
+light home 17.04 24.22 0.99 0.378 0.288 0.18 2.2
+breakable home dresser0 22.4 22.6 0.2 23 23.1 1.2 dark_wood 3 dark_wood x- cabinet
+breakable home dresser1 22.4 23.1 0.2 23 23.6 1.2 dark_wood 3 dark_wood x- cabinet
+breakable home dresser2 22.4 23.6 0.2 23 24.1 1.2 dark_wood 3 dark_wood x- cabinet
+breakable home dresser3 22.4 24.1 0.2 23 24.6 1.2 dark_wood 3 dark_wood x- cabinet
+box home 22.35 22.55 1.2 23 24.65 1.24 dark_wood
+box home 18.6 22.6 0.2 20.8 24.2 0.21 rug_rose
+breakable home picture_bedroom 22.96 22.9 1.55 23 24.2 2.2 painting 1 dark_wood
+
+# --- store room: moving boxes
+breakable home carton1 23.304 25.032 0.2 23.95 25.65 0.765 carton 2 carton y- carton_print x- carton_label x+ carton_print
+breakable home carton2 23.302 25.026 0.765 23.953 25.633 1.316 carton 2 carton y- carton_print x- carton_label x+ carton_print
+breakable home carton3 23.35 25.007 1.316 23.959 25.618 1.858 carton 2 carton y- carton_print x- carton_label x+ carton_print
+breakable home carton4 24.135 25.074 0.2 24.766 25.749 0.795 carton 2 carton y- carton_print x- carton_label x+ carton_print
+breakable home carton5 24.117 25.059 0.795 24.854 25.664 1.381 carton 2 carton y- carton_print x- carton_label x+ carton_print
+breakable home carton6 24.961 24.985 0.2 25.577 25.622 0.782 carton 2 carton y- carton_print x- carton_label x+ carton_print
+breakable home carton7 23.354 24.154 0.2 24.043 24.798 0.755 carton 2 carton y- carton_print x- carton_label x+ carton_print
+breakable home carton8 23.369 24.185 0.755 23.998 24.867 1.298 carton 2 carton y- carton_print x- carton_label x+ carton_print
+breakable home carton9 26.942 25.015 0.2 27.605 25.651 0.779 carton 2 carton y- carton_print x- carton_label x+ carton_print
+breakable home carton10 26.944 25.017 0.779 27.624 25.68 1.367 carton 2 carton y- carton_print x- carton_label x+ carton_print
+breakable home carton11 26.945 25.009 1.367 27.683 25.623 1.909 carton 2 carton y- carton_print x- carton_label x+ carton_print
+breakable home carton12 26.996 24.134 0.2 27.664 24.739 0.767 carton 2 carton y- carton_print x- carton_label x+ carton_print
+breakable home carton13 26.986 24.135 0.767 27.708 24.772 1.336 carton 2 carton y- carton_print x- carton_label x+ carton_print
+breakable home carton14 26.978 23.14 0.2 27.642 23.841 0.794 carton 2 carton y- carton_print x- carton_label x+ carton_print
+breakable home carton15 23.36 23.249 0.2 23.968 23.933 0.765 carton 2 carton y- carton_print x- carton_label x+ carton_print
+box home 25.13 23.43 2.49 25.47 23.77 2.55 white_trim
+strip home 25.17 23.6 2.488 25.43 23.6 2.488  0 0 -1  0.24  0.665 0.644 0.56  5
+box home 27.786 23.2 1.6 27.8 24 2.3 hanging_vent
+
+# --- yard
+box home 16.9 10.6 0 19.3 12 0.18 old_boards
+box home 17.2 10.2 0 19 10.6 0.09 old_boards
+brush home 1 0 0 17.05 beam  -1 0 0 -16.95 beam  0 1 0 10.75 beam  0 -1 0 -10.65 beam  0 -0.249 0.969 -0.17 beam  0 0 -1 -0.18 beam
+brush home 1 0 0 19.25 beam  -1 0 0 -19.15 beam  0 1 0 10.75 beam  0 -1 0 -10.65 beam  0 -0.249 0.969 -0.17 beam  0 0 -1 -0.18 beam
+brush home 1 0 0 19.5 roof_boards  -1 0 0 -16.7 roof_boards  0 1 0 11.4 roof_boards  0 -1 0 -10.5 roof_boards  0 -0.249 0.969 -0.07 shingle  0 0.249 -0.969 0.17 roof_boards
+box home 28 20.2 0 29.2 21.55 0.18 old_boards
+light home 18.1 11.7 2.35 1 0.7 0.35 6
+box home 18.02 11.93 2.38 18.18 12 2.55 white_trim
+light home 28.4 20.9 2.35 0.9 0.65 0.35 5
+box home 28 20.82 2.38 28.07 20.98 2.55 white_trim
+breakable home gas_tank0 28.5 14 0.25 29.3 14.7 1.25 tank 2 tank blast 4.5
+box home 28.55 14.1 0 28.65 14.6 0.25 beam
+box home 29.15 14.1 0 29.25 14.6 0.25 beam
+breakable home gas_tank1 28.5 14.9 0.25 29.3 15.6 1.25 tank 2 tank blast 4.5
+box home 28.55 15 0 28.65 15.5 0.25 beam
+box home 29.15 15 0 29.25 15.5 0.25 beam
+breakable home fence_s1 8 7 0 9.96 7.05 1 fence 2 fence
+breakable home fence_s2 10 7 0 11.96 7.05 1 fence 2 fence
+breakable home fence_s3 12 7 0 13.96 7.05 1 fence 2 fence
+breakable home fence_s4 14 7 0 15.96 7.05 1 fence 2 fence
+breakable home fence_s5 20 7 0 21.96 7.05 1 fence 2 fence
+breakable home fence_s6 22 7 0 23.96 7.05 1 fence 2 fence
+breakable home fence_s7 24 7 0 25.96 7.05 1 fence 2 fence
+breakable home fence_s8 26 7 0 27.96 7.05 1 fence 2 fence
+breakable home fence_s9 28 7 0 29.96 7.05 1 fence 2 fence
+breakable home fence_s10 30 7 0 31.96 7.05 1 fence 2 fence
+breakable home fence_s11 32 7 0 33.96 7.05 1 fence 2 fence
+breakable home fence_w12 8 7.06 0 8.05 8.96 1 fence 2 fence
+breakable home fence_w13 8 9.06 0 8.05 10.96 1 fence 2 fence
+breakable home fence_w14 8 11.06 0 8.05 12.96 1 fence 2 fence
+breakable home fence_w15 8 13.06 0 8.05 14.96 1 fence 2 fence
+breakable home fence_w16 8 15.06 0 8.05 16.96 1 fence 2 fence
+breakable home fence_w17 8 17.06 0 8.05 18.96 1 fence 2 fence
+breakable home fence_w18 8 19.06 0 8.05 20.96 1 fence 2 fence
+breakable home fence_w19 8 21.06 0 8.05 22.96 1 fence 2 fence
+breakable home fence_w20 8 23.06 0 8.05 24.96 1 fence 2 fence
+breakable home fence_w21 8 25.06 0 8.05 26.96 1 fence 2 fence
+breakable home fence_w22 8 27.06 0 8.05 28.96 1 fence 2 fence
+breakable home crate_yard1 30.8 17 0 31.8 18 0.95 crate 3 crate
+breakable home crate_yard2 31 18.1 0 31.9 19 0.85 crate 3 crate
+breakable home crate_yard3 31 17.3 0.95 31.7 17.95 1.6 crate 2 crate
+
+# --- red cliffs all around
+brush home 1 0 0 4.557 cliff  -1 0 0 -0 cliff  0 0.964 0.266 2.83 cliff  0 -1 0 -0.264 cliff  0 0 1 7.659 cliff  0 0 -1 0 cliff
+brush home 1 0 0 4.557 cliff  -1 0 0 -0 cliff  0 1 0 38 cliff  0 -0.96 0.279 -33.03 cliff  0 0 1 7.539 cliff  0 0 -1 0 cliff
+brush home 1 0 0 8.311 cliff  -1 0 0 -4.557 cliff  0 0.944 0.331 2.743 cliff  0 -1 0 -0.293 cliff  0 0 1 6.335 cliff  0 0 -1 0 cliff
+brush home 1 0 0 8.311 cliff  -1 0 0 -4.557 cliff  0 1 0 38 cliff  0 -0.977 0.212 -33.617 cliff  0 0 1 5.471 cliff  0 0 -1 0 cliff
+brush home 1 0 0 11.783 cliff  -1 0 0 -8.311 cliff  0 0.989 0.151 3.05 cliff  0 -1 0 -0.114 cliff  0 0 1 6.62 cliff  0 0 -1 0 cliff
+brush home 1 0 0 11.783 cliff  -1 0 0 -8.311 cliff  0 1 0 38 cliff  0 -0.955 0.295 -32.869 cliff  0 0 1 9.911 cliff  0 0 -1 0 cliff
+brush home 1 0 0 16.945 cliff  -1 0 0 -11.783 cliff  0 0.99 0.143 2.939 cliff  0 -1 0 -0.231 cliff  0 0 1 4.209 cliff  0 0 -1 0 cliff
+brush home 1 0 0 16.945 cliff  -1 0 0 -11.783 cliff  0 1 0 38 cliff  0 -0.988 0.154 -33.992 cliff  0 0 1 7.642 cliff  0 0 -1 0 cliff
+brush home 1 0 0 20.715 cliff  -1 0 0 -16.945 cliff  0 0.964 0.266 2.646 cliff  0 -1 0 -0.455 cliff  0 0 1 3.635 cliff  0 0 -1 0 cliff
+brush home 1 0 0 20.715 cliff  -1 0 0 -16.945 cliff  0 1 0 38 cliff  0 -0.941 0.339 -32.367 cliff  0 0 1 7.203 cliff  0 0 -1 0 cliff
+brush home 1 0 0 25.473 cliff  -1 0 0 -20.715 cliff  0 0.948 0.319 2.828 cliff  0 -1 0 -0.216 cliff  0 0 1 5.749 cliff  0 0 -1 0 cliff
+brush home 1 0 0 25.473 cliff  -1 0 0 -20.715 cliff  0 1 0 38 cliff  0 -0.979 0.206 -33.661 cliff  0 0 1 7.287 cliff  0 0 -1 0 cliff
+brush home 1 0 0 31.666 cliff  -1 0 0 -25.473 cliff  0 0.944 0.331 3.017 cliff  0 -1 0 -0.003 cliff  0 0 1 7.281 cliff  0 0 -1 0 cliff
+brush home 1 0 0 31.666 cliff  -1 0 0 -25.473 cliff  0 1 0 38 cliff  0 -0.981 0.194 -33.743 cliff  0 0 1 6.576 cliff  0 0 -1 0 cliff
+brush home 1 0 0 35.733 cliff  -1 0 0 -31.666 cliff  0 0.969 0.247 2.56 cliff  0 -1 0 -0.558 cliff  0 0 1 6.948 cliff  0 0 -1 0 cliff
+brush home 1 0 0 35.733 cliff  -1 0 0 -31.666 cliff  0 1 0 38 cliff  0 -0.973 0.232 -33.462 cliff  0 0 1 9.233 cliff  0 0 -1 0 cliff
+brush home 1 0 0 41.807 cliff  -1 0 0 -35.733 cliff  0 0.98 0.197 3.047 cliff  0 -1 0 -0.092 cliff  0 0 1 3.502 cliff  0 0 -1 0 cliff
+brush home 1 0 0 41.807 cliff  -1 0 0 -35.733 cliff  0 1 0 38 cliff  0 -0.968 0.252 -33.292 cliff  0 0 1 9.551 cliff  0 0 -1 0 cliff
+brush home 1 0 0 44 cliff  -1 0 0 -41.807 cliff  0 0.951 0.31 2.698 cliff  0 -1 0 -0.361 cliff  0 0 1 3.829 cliff  0 0 -1 0 cliff
+brush home 1 0 0 44 cliff  -1 0 0 -41.807 cliff  0 1 0 38 cliff  0 -0.979 0.204 -33.676 cliff  0 0 1 8.893 cliff  0 0 -1 0 cliff
+brush home 0.97 0 0.243 2.91 cliff  -1 0 0 -0.4 cliff  0 1 0 6.461 cliff  0 -1 0 -3 cliff  0 0 1 8.82 cliff  0 0 -1 0 cliff
+brush home 1 0 0 44 cliff  -0.98 0 0.199 -39.596 cliff  0 1 0 6.461 cliff  0 -1 0 -3 cliff  0 0 1 4.59 cliff  0 0 -1 0 cliff
+brush home 0.982 0 0.188 2.785 cliff  -1 0 0 -0.564 cliff  0 1 0 9.965 cliff  0 -1 0 -6.461 cliff  0 0 1 7.985 cliff  0 0 -1 0 cliff
+brush home 1 0 0 44 cliff  -0.969 0 0.246 -39.154 cliff  0 1 0 9.965 cliff  0 -1 0 -6.461 cliff  0 0 1 6.796 cliff  0 0 -1 0 cliff
+brush home 0.949 0 0.314 3.075 cliff  -1 0 0 -0.161 cliff  0 1 0 13.737 cliff  0 -1 0 -9.965 cliff  0 0 1 4.655 cliff  0 0 -1 0 cliff
+brush home 1 0 0 44 cliff  -0.971 0 0.24 -39.218 cliff  0 1 0 13.737 cliff  0 -1 0 -9.965 cliff  0 0 1 4.582 cliff  0 0 -1 0 cliff
+brush home 0.972 0 0.235 2.879 cliff  -1 0 0 -0.438 cliff  0 1 0 17.575 cliff  0 -1 0 -13.737 cliff  0 0 1 8.855 cliff  0 0 -1 0 cliff
+brush home 1 0 0 44 cliff  -0.937 0 0.348 -37.869 cliff  0 1 0 17.575 cliff  0 -1 0 -13.737 cliff  0 0 1 5.521 cliff  0 0 -1 0 cliff
+brush home 0.964 0 0.265 2.928 cliff  -1 0 0 -0.363 cliff  0 1 0 21.407 cliff  0 -1 0 -17.575 cliff  0 0 1 8.272 cliff  0 0 -1 0 cliff
+brush home 1 0 0 44 cliff  -0.928 0 0.372 -37.498 cliff  0 1 0 21.407 cliff  0 -1 0 -17.575 cliff  0 0 1 4.502 cliff  0 0 -1 0 cliff
+brush home 0.973 0 0.229 2.876 cliff  -1 0 0 -0.445 cliff  0 1 0 25.247 cliff  0 -1 0 -21.407 cliff  0 0 1 7.863 cliff  0 0 -1 0 cliff
+brush home 1 0 0 44 cliff  -0.988 0 0.157 -39.9 cliff  0 1 0 25.247 cliff  0 -1 0 -21.407 cliff  0 0 1 5.482 cliff  0 0 -1 0 cliff
+brush home 0.953 0 0.303 3.002 cliff  -1 0 0 -0.25 cliff  0 1 0 28.717 cliff  0 -1 0 -25.247 cliff  0 0 1 5.215 cliff  0 0 -1 0 cliff
+brush home 1 0 0 44 cliff  -0.969 0 0.248 -39.14 cliff  0 1 0 28.717 cliff  0 -1 0 -25.247 cliff  0 0 1 5.859 cliff  0 0 -1 0 cliff
+brush home 0.946 0 0.325 2.922 cliff  -1 0 0 -0.31 cliff  0 1 0 34.5 cliff  0 -1 0 -28.717 cliff  0 0 1 6.873 cliff  0 0 -1 0 cliff
+brush home 1 0 0 44 cliff  -0.984 0 0.176 -39.767 cliff  0 1 0 34.5 cliff  0 -1 0 -28.717 cliff  0 0 1 4.914 cliff  0 0 -1 0 cliff
+
+# --- what has come down in the yard: a ship overhead, its light, and two guards
+brush home 0.924 0.383 0 45.243 hull  0.383 0.924 0 37.125 hull  -0.383 0.924 0 9.954 hull  -0.924 0.383 0 -20.353 hull  -0.924 -0.383 0 -36.043 hull  -0.383 -0.924 0 -27.925 hull  0.383 -0.924 0 -0.754 hull  0.924 -0.383 0 29.553 hull  0 0 1 9.3 hull  0 0 -1 -8.6 hull
+brush home 0.924 0.383 0 44.043 hull  0.383 0.924 0 35.925 hull  -0.383 0.924 0 8.754 hull  -0.924 0.383 0 -21.553 hull  -0.924 -0.383 0 -37.243 hull  -0.383 -0.924 0 -29.125 hull  0.383 -0.924 0 -1.954 hull  0.924 -0.383 0 28.353 hull  0 0 1 10.2 hull  0 0 -1 -9.3 hull
+brush home 0.924 0.383 0 43.043 hull  0.383 0.924 0 34.925 hull  -0.383 0.924 0 7.754 hull  -0.924 0.383 0 -22.553 hull  -0.924 -0.383 0 -38.243 hull  -0.383 -0.924 0 -30.125 hull  0.383 -0.924 0 -2.954 hull  0.924 -0.383 0 27.353 hull  0 0 1 8.6 hull  0 0 -1 -8.3 trim
+light home 37.5 20.5 8 0.35 0.75 1.1 12
+light home 35.5 22.5 8 0.35 0.75 1.1 12
+light home 33.5 20.5 8 0.35 0.75 1.1 12
+light home 35.5 18.5 8 0.35 0.75 1.1 12
+light home 35.5 20.5 2.4 0.5 1 1.4 7
+box home 37.11 20.41 0 37.29 20.59 0.07 trim
+box home 36.612 21.612 0 36.792 21.792 0.07 trim
+box home 35.41 22.11 0 35.59 22.29 0.07 trim
+box home 34.208 21.612 0 34.388 21.792 0.07 trim
+box home 33.71 20.41 0 33.89 20.59 0.07 trim
+box home 34.208 19.208 0 34.388 19.388 0.07 trim
+box home 35.41 18.71 0 35.59 18.89 0.07 trim
+box home 36.612 19.208 0 36.792 19.388 0.07 trim
+guard home 33 17 0 200
+guard home 33.2 24 0 170
+exit home 34.4 19.4 0 36.6 21.6 3 demo4_97
+spawn home 16.9 18.2 1.9 -140

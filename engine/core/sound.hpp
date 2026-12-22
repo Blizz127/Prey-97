@@ -10,7 +10,7 @@ namespace prey {
 enum class Sound {
   kShot, kPulse, kSwitch, kReload, kHitWall, kHitFlesh, kCharge, kBolt, kBoltHit,
   kGuardAlert, kGuardPain, kGuardDeath, kHurt, kDeath, kHeartbeat,
-  kStep, kJump, kLand, kCross, kMineThrow, kMineLand, kRipOpen, kRipClose, kBreak,
+  kStep, kJump, kLand, kCross, kMineThrow, kMineLand, kRipOpen, kRipClose, kBreak, kExplosion, kDoor,
   kRipHum, kAmbience,  // these two loop
   kCount
 };
@@ -18,7 +18,7 @@ constexpr int kSoundCount = int(Sound::kCount);
 constexpr std::array<const char*, kSoundCount> kSoundNames = {
     "shot", "pulse", "switch", "reload", "hit_wall", "hit_flesh", "charge", "bolt", "bolt_hit",
     "guard_alert", "guard_pain", "guard_death", "hurt", "death", "heartbeat",
-    "step", "jump", "land", "cross", "mine_throw", "mine_land", "rip_open", "rip_close", "break",
+    "step", "jump", "land", "cross", "mine_throw", "mine_land", "rip_open", "rip_close", "break", "explosion", "door",
     "rip_hum", "ambience"};
 constexpr bool loops(Sound s) { return s == Sound::kRipHum || s == Sound::kAmbience; }
 

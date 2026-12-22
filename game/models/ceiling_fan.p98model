@@ -1,0 +1,44 @@
+# Hangs from z = 0. Five blades and a lamp.
+# Our own shapes, after the kinds of furniture in the 1997 pictures of the house.
+tiles 2
+part root metal .12 .11 .11 sides 12
+ring 0.000 0.000 -0.340 0.0600 0.0600
+ring 0.000 0.000 -0.330 0.1100 0.1100
+ring 0.000 0.000 -0.250 0.1200 0.1200
+ring 0.000 0.000 -0.200 0.0800 0.0800
+ring 0.000 0.000 -0.190 0.0200 0.0200
+ring 0.000 0.000 -0.030 0.0200 0.0200
+ring 0.000 0.000 -0.025 0.0700 0.0700
+ring 0.000 0.000 0.000 0.0700 0.0700
+part root wood .42 .27 .14 x sides 4 hard turn 17
+ring .10 0 -.256 .03 .006 99
+ring .20 0 -.256 .055 .006 99
+ring .60 0 -.250 .07 .006 99
+ring .68 0 -.250 .05 .006 99
+part root wood .42 .27 .14 x sides 4 hard turn 89
+ring .10 0 -.256 .03 .006 99
+ring .20 0 -.256 .055 .006 99
+ring .60 0 -.250 .07 .006 99
+ring .68 0 -.250 .05 .006 99
+part root wood .42 .27 .14 x sides 4 hard turn 161
+ring .10 0 -.256 .03 .006 99
+ring .20 0 -.256 .055 .006 99
+ring .60 0 -.250 .07 .006 99
+ring .68 0 -.250 .05 .006 99
+part root wood .42 .27 .14 x sides 4 hard turn 233
+ring .10 0 -.256 .03 .006 99
+ring .20 0 -.256 .055 .006 99
+ring .60 0 -.250 .07 .006 99
+ring .68 0 -.250 .05 .006 99
+part root wood .42 .27 .14 x sides 4 hard turn 305
+ring .10 0 -.256 .03 .006 99
+ring .20 0 -.256 .055 .006 99
+ring .60 0 -.250 .07 .006 99
+ring .68 0 -.250 .05 .006 99
+part root glow .62 .58 .42 sides 12
+ring 0.000 0.000 -0.470 0.0200 0.0200
+ring 0.000 0.000 -0.455 0.0600 0.0600
+ring 0.000 0.000 -0.410 0.0800 0.0800
+ring 0.000 0.000 -0.360 0.0700 0.0700
+ring 0.000 0.000 -0.340 0.0500 0.0500
+point light 0 0 -.62

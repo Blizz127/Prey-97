@@ -28,6 +28,9 @@ for m in maps:
         print(f'{m.name}: NOT checked, it needs PREY_ASSET_ROOT')
         continue
     assert r.returncode == 0, r.stderr
+# The house is written by a script; the shipped map must be what it writes.
+subprocess.run([sys.executable, str(root / 'game/maps/src/talon_house.py'), str(work / 'house.p98map')], check=True)
+assert (work / 'house.p98map').read_text() == (root / 'game/maps/talon_house.p98map').read_text()
 sources = sorted((root / 'game/maps/src').glob('*.map'))
 assert sources
 for s in sources:

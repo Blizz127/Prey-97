@@ -1,0 +1,16 @@
+# A basin with a tap, set into a counter whose top is z = 0.
+# Our own shapes, after the kinds of furniture in the 1997 pictures of the house.
+tiles 2
+part root china .62 .58 .56 sides 18
+ring 0 0 0 .21 .17
+ring 0 0 .02 .215 .175
+ring 0 0 .021 .19 .15
+part root china .34 .32 .30 sides 18
+ring 0 0 .0215 .185 .145
+ring 0 0 .023 .185 .145
+part root metal .5 .5 .54 sides 12
+ring -0.200 0.000 0.000 0.0200 0.0200
+ring -0.200 0.000 0.120 0.0130 0.0130
+part root metal .5 .5 .54 x sides 8
+ring -.2 0 .125 .012 .012
+ring -.06 0 .115 .010 .010

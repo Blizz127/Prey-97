@@ -1,0 +1,19 @@
+# An old set that faces +x. The picture on its tube is one of 1998 if it is there.
+# Our own shapes, after the kinds of furniture in the 1997 pictures of the house.
+tiles 2
+part root wood .20 .14 .10 sides 4 hard
+ring -0.040 0.000 0.000 0.360 0.240 99
+ring -0.040 0.000 0.520 0.360 0.240 99
+part root metal .10 .10 .11 sides 4 hard
+ring 0.208 0.000 0.020 0.340 0.007 99
+ring 0.208 0.000 0.500 0.340 0.007 99
+part root tv_screen .85 .95 1.1 sides 4 hard lit
+ring 0.219 -0.070 0.060 0.240 0.003 99
+ring 0.219 -0.070 0.460 0.240 0.003 99
+part root metal .4 .4 .42 x sides 10
+ring .215 .26 0.38 .025 .025
+ring .235 .26 0.38 .022 .022
+part root metal .4 .4 .42 x sides 10
+ring .215 .26 0.28 .025 .025
+ring .235 .26 0.28 .022 .022
+point light .6 0 .5

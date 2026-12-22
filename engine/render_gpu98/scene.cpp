@@ -4,6 +4,7 @@
 #include <array>
 #include <utility>
 
+#include "model.hpp"
 #include "picture.hpp"
 
 namespace prey {
@@ -41,6 +42,42 @@ V3 reflectance(V3 tint, Layer layer) {
   return tint * mean[layer];
 }
 
+Layer stockLayer(const std::string& m) {
+  static const std::pair<const char*, Layer> names[] = {
+      {"panel", kPanel}, {"floor", kFloor}, {"ceiling", kCeiling}, {"organic", kOrganic}, {"crate", kCrate}, {"trim", kTrim}, {"plaster", kPlaster},
+      {"planks", kPlanks}, {"tiles", kTiles}, {"dirt", kDirt}, {"rug", kRug}, {"rock", kRock}, {"stone", kStone}, {"wood", kWood}, {"leather", kLeather},
+      {"metal", kMetal}, {"cloth", kCloth}};
+  for (const auto& [name, layer] : names)
+    if (m == name) return layer;
+  return kPanel;
+}
+
+// Which way a picture lies on a face: upright, and readable from the front.
+struct Lay { V3 right, up; };
+Lay layOn(V3 n) {
+  if (std::abs(n.z) > .7f) return {{1, 0, 0}, {0, 1, 0}};
+  return {normalize(cross({0, 0, 1}, n)), normalize(V3{0, 0, 1} - n * n.z)};
+}
+
+// The texture coordinates of p on a face with these corners.
+V3 pictureAt(const Look& look, V3 n, const std::vector<V3>& face, V3 p) {
+  Lay lay = layOn(n);
+  float u = dot(p, lay.right) * look.u, v = -dot(p, lay.up) * look.v;
+  if (look.u == 0 || look.v == 0) {
+    float u0 = 1e9f, u1 = -1e9f, v0 = 1e9f, v1 = -1e9f;
+    for (V3 c : face) {
+      u0 = std::min(u0, dot(c, lay.right)); u1 = std::max(u1, dot(c, lay.right));
+      v0 = std::min(v0, dot(c, lay.up)); v1 = std::max(v1, dot(c, lay.up));
+    }
+    // A hair inside the edges, where the far side of the picture would shine through.
+    if (look.u == 0) u = .004f + .992f * (dot(p, lay.right) - u0) / std::max(u1 - u0, 1e-4f);
+    if (look.v == 0) v = .996f - .992f * (dot(p, lay.up) - v0) / std::max(v1 - v0, 1e-4f);
+  }
+  return {u, v, float(look.layer)};
+}
+
+Look plainLook(Layer layer, V3 tint) { return {layer, tint, reflectance(tint, layer), .5f, .5f}; }
+
 void quad(std::vector<Vertex>& out, const Vertex& a, const Vertex& b, const Vertex& c, const Vertex& d) {
   for (const Vertex* v : {&a, &b, &c, &a, &c, &d}) out.push_back(*v);
 }
@@ -57,7 +94,7 @@ std::vector<float> gridLines(float lo, float hi, std::vector<float> extra) {
 
 // One face of a box, wound counter-clockwise as seen from the +n side.
 // It is a side of the sector itself if `shell` is set, and of a breakable wall otherwise.
-void face(SceneGeometry& g, bool shell, int sector, const Box& b, int axis, bool maxSide, V3 n, V3 tint, Layer layer,
+void face(SceneGeometry& g, bool shell, int sector, const Box& b, int axis, bool maxSide, V3 n, const Look& look,
           V3 trim, const std::vector<const Portal*>& holes) {
   int ua = axis == 0 ? 1 : 0, va = axis == 2 ? 1 : 2;
   std::vector<float> us, vs;
@@ -70,7 +107,7 @@ void face(SceneGeometry& g, bool shell, int sector, const Box& b, int axis, bool
   us = gridLines(b.min[ua], b.max[ua], us);
   vs = gridLines(b.min[va], b.max[va], vs);
 
-  LightSurface surface{sector, {}, n, reflectance(tint, layer), {}};
+  LightSurface surface{sector, {}, n, look.reflect, {}};
   for (auto [u, v] : {std::pair{b.min[ua], b.min[va]}, {b.max[ua], b.min[va]}, {b.max[ua], b.max[va]}, {b.min[ua], b.max[va]}}) {
     V3 p;
     p[axis] = maxSide ? b.max[axis] : b.min[axis];
@@ -78,7 +115,7 @@ void face(SceneGeometry& g, bool shell, int sector, const Box& b, int axis, bool
     p[va] = v;
     surface.polygon.push_back(p);
   }
-  int id = shell ? g.lighting.addShell(surface, axis, maxSide) : g.lighting.addOther(surface);
+  const int id = shell ? g.lighting.addShell(surface, axis, maxSide) : g.lighting.addOther(surface);
 
   V3 du, dv;
   du[ua] = 1;
@@ -99,7 +136,7 @@ void face(SceneGeometry& g, bool shell, int sector, const Box& b, int axis, bool
         p[axis] = maxSide ? b.max[axis] : b.min[axis];
         p[ua] = u;
         p[va] = v;
-        return Vertex{p, {u * 0.5f, -v * 0.5f, float(rim ? kTrim : layer)}, rim ? trim * 0.5f : tint,
+        return Vertex{p, rim ? V3{u * 0.5f, -v * 0.5f, float(kTrim)} : pictureAt(look, n, surface.polygon, p), rim ? trim * 0.5f : look.tint,
                       rim ? Lighting::kFullyLit : g.lighting.uv(id, p)};
       };
       Vertex p00 = make(us[i], vs[j]), p10 = make(us[i + 1], vs[j]);
@@ -151,22 +188,27 @@ void brush(SceneGeometry& g, const Map& map, int index) {
     if (!visible) continue;
 
     const std::string& m = b.materials[f];
+    if (m == "none") continue;
     bool ground = n.z > 0.7f;
-    Layer layer = m == "panel" ? kPanel : m == "floor" ? kFloor : m == "ceiling" ? kCeiling : m == "organic" ? kOrganic
-                  : m == "crate" ? kCrate : m == "trim" ? kTrim : ground ? kFloor : n.z < -0.7f ? kCeiling : t.wallLayer;
-    V3 tint = layer == kCrate ? V3{1, 1, 1} : ground ? t.floor : t.wall;
+    int own = map.findMaterial(m);
+    Look look;
+    if (own >= 0) look = g.looks[size_t(own)];
+    else {
+      Layer layer = m == "auto" ? (ground ? kFloor : n.z < -0.7f ? kCeiling : t.wallLayer) : stockLayer(m);
+      look = plainLook(layer, layer == kCrate ? V3{1, 1, 1} : ground ? t.floor : t.wall);
+    }
     int drop = std::abs(n.z) > 0.7f ? 2 : std::abs(n.x) > std::abs(n.y) ? 0 : 1;
     int ua = drop == 0 ? 1 : 0, va = drop == 2 ? 1 : 2;
 
-    int id = g.lighting.addBrushFace({b.sector, poly, n, reflectance(tint, layer), {}}, index, int(f));
-    bool glows = layer == kTrim;
+    int id = g.lighting.addBrushFace({b.sector, poly, n, look.reflect, {}}, index, int(f));
+    bool glows = look.layer == kTrim;
     std::vector<std::vector<V3>> cells;
     splitOnGrid(poly, 0, cells);
     for (const auto& cell : cells) {
       std::vector<Vertex> v;
       for (V3 p : cell)
-        v.push_back({p, {p[ua] * 0.5f, -p[va] * 0.5f, float(layer)},
-                     glows ? t.trim * 0.5f : tint, glows ? Lighting::kFullyLit : g.lighting.uv(id, p)});
+        v.push_back({p, own < 0 ? V3{p[ua] * 0.5f, -p[va] * 0.5f, float(look.layer)} : pictureAt(look, n, b.solid.polygons[f], p),
+                     glows ? t.trim * 0.5f : look.tint, glows ? Lighting::kFullyLit : g.lighting.uv(id, p)});
       for (size_t i = 1; i + 1 < v.size(); ++i)
         for (const Vertex* q : {&v[0], &v[i], &v[i + 1]}) g.vertices.push_back(*q);
     }
@@ -517,7 +559,7 @@ SceneGeometry buildScene(const Map& map, LightOptions options) {
   std::vector<V3> ambient;
   for (const Sector& s : map.sectors) ambient.push_back(themeOf(s.theme).ambient * kAmbient);
   if (map.prototype) ambient[size_t(map.prototypeSector)] = {.02f, .02f, .02f};
-  SceneGeometry g{Lighting(map, ambient, options), {}, {}, {}, {}, {}, {}, {}};
+  SceneGeometry g{Lighting(map, ambient, options), {}, {}, {}, {}, {}, {}, {}, {}, {}, {}};
   for (int i = 0; i < kLayerCount; ++i) g.textures.push_back(buildTexture(i));
   std::vector<Skin> skins;  // of the 1995 textures
   if (map.relit)
@@ -541,6 +583,28 @@ SceneGeometry buildScene(const Map& map, LightOptions options) {
       skins.push_back(skin);
       g.textures.push_back(std::move(picture));
     }
+  auto average = [](const std::vector<uint8_t>& picture) {
+    V3 sum;
+    for (size_t k = 0; k < picture.size(); ++k)
+      if (k % 4 < 3) sum[int(k % 4)] += float(picture[k]) / 255 / float(kTextureSize * kTextureSize);
+    return sum;
+  };
+  for (const Material& m : map.materials) {
+    Look look = plainLook(stockLayer(m.standIn), m.tint);
+    if (m.file != "-" && !map.pictures.empty()) {
+      std::vector<uint8_t> picture = resizeTile(loadPicture(map.pictures + "/" + m.file), kTextureSize, m.gain);
+      look = {int(g.textures.size()), {1, 1, 1}, average(picture), 0, 0};
+      g.textures.push_back(std::move(picture));
+    }
+    look.u = m.wide > 0 ? 1 / m.wide : 0;
+    look.v = m.high > 0 ? 1 / m.high : 0;
+    g.looks.push_back(look);
+  }
+  auto lookOf = [&](const std::string& name, const Look& otherwise) {
+    if (name.empty() || name == "auto") return otherwise;
+    int own = map.findMaterial(name);
+    return own >= 0 ? g.looks[size_t(own)] : plainLook(stockLayer(name), {1, 1, 1});
+  };
   const std::vector<bool> covered = map.relit ? coveredPolygons(*map.prototype) : std::vector<bool>{};
   auto record = [&](auto&& emit) {
     Range r{uint32_t(g.vertices.size()), 0};
@@ -556,7 +620,8 @@ SceneGeometry buildScene(const Map& map, LightOptions options) {
   };
   auto floorOf = [&](int s) {
     Theme t = themeOf(map.sectors[s].theme);
-    face(g, true, s, map.sectors[s].box, 2, false, {0, 0, 1}, t.floor, kFloor, t.trim, holesIn(s, 2, false));
+    if (map.sectors[size_t(s)].floor == "none") return;
+    face(g, true, s, map.sectors[s].box, 2, false, {0, 0, 1}, lookOf(map.sectors[size_t(s)].floor, plainLook(kFloor, t.floor)), t.trim, holesIn(s, 2, false));
   };
   for (int s = 0; s < int(map.sectors.size()); ++s) {
     const Sector& sector = map.sectors[s];
@@ -575,13 +640,14 @@ SceneGeometry buildScene(const Map& map, LightOptions options) {
         for (const auto& v : map.prototype->vertices) g.vertices.push_back({v.position, v.uvLayer, {v.lightColumns, v.lightRows, 0}, {v.lightX, v.lightY}});
         return;
       }
-      for (int axis = 0; axis < 2; ++axis)
+      const bool outside = s == map.sky.sector;  // no walls, and the sky for a ceiling
+      for (int axis = 0; axis < 2 && !outside && sector.wall != "none"; ++axis)
         for (bool maxSide : {false, true}) {
           V3 n;
           n[axis] = maxSide ? -1.0f : 1.0f;
-          face(g, true, s, sector.box, axis, maxSide, n, t.wall, t.wallLayer, t.trim, holesIn(s, axis, maxSide));
+          face(g, true, s, sector.box, axis, maxSide, n, lookOf(sector.wall, plainLook(t.wallLayer, t.wall)), t.trim, holesIn(s, axis, maxSide));
         }
-      face(g, true, s, sector.box, 2, true, {0, 0, -1}, t.wall, kCeiling, t.trim, holesIn(s, 2, true));
+      if (!outside && sector.ceiling != "none") face(g, true, s, sector.box, 2, true, {0, 0, -1}, lookOf(sector.ceiling, plainLook(kCeiling, t.wall)), t.trim, holesIn(s, 2, true));
       if (!mirrored) floorOf(s);
       for (size_t b = 0; b < map.brushes.size(); ++b)
         if (map.brushes[b].sector == s) brush(g, map, int(b));
@@ -594,19 +660,112 @@ SceneGeometry buildScene(const Map& map, LightOptions options) {
     }));
   for (const DestructibleWall& w : map.walls)
     g.walls.push_back(record([&] {
+      if (w.material == "none") return;
       for (int axis = 0; axis < 3; ++axis)
         for (bool maxSide : {false, true}) {
           V3 n;
           n[axis] = maxSide ? 1.0f : -1.0f;
-          face(g, false, w.sector, w.box, axis, maxSide, n, {1, 1, 1}, kCrate, {}, {});
+          face(g, false, w.sector, w.box, axis, maxSide, n, lookOf(w.sides[size_t(axis * 2 + maxSide)].empty() ? w.material : w.sides[size_t(axis * 2 + maxSide)], plainLook(kCrate, {1, 1, 1})), {}, {});
         }
     }));
   for (const Portal& p : map.portals) g.portalMasks.push_back(record([&] { appendPortalMask(g.vertices, p.frame, p.half); }));
   g.fullscreen = record([&] {
     for (V3 p : {V3{-1, -1, 1}, V3{3, -1, 1}, V3{-1, 3, 1}}) g.vertices.push_back({p, {}, {}, {}});
   });
+  for (const DestructibleWall& w : map.walls) g.looks.push_back(lookOf(w.pieces.empty() ? w.material : w.pieces, plainLook(kCrate, {1, 1, 1})));
+  for (const Door& d : map.doors) g.looks.push_back(lookOf(d.material, plainLook(kWood, {1, 1, 1})));
   g.lighting.bake();
+  // Furniture stands still, so its light is worked out once.
+  std::vector<std::pair<std::string, Model>> models;
+  for (const Prop& p : map.props) {
+    auto known = std::find_if(models.begin(), models.end(), [&](const auto& m) { return m.first == p.model; });
+    if (known == models.end()) {
+      models.push_back({p.model, loadModel(map.models + "/" + p.model + ".p98model", [&](const std::string& name) -> const Look* {
+                          int own = map.findMaterial(name);
+                          return own < 0 ? nullptr : &g.looks[size_t(own)];
+                        })});
+      known = models.end() - 1;
+    }
+    Bones bones;
+    M4& place = bones[kRoot];
+    place.at(0, 0) = place.at(1, 1) = std::cos(p.yaw);
+    place.at(1, 0) = std::sin(p.yaw);
+    place.at(0, 1) = -place.at(1, 0);
+    for (int i = 0; i < 3; ++i) place.at(i, 3) = p.foot[i];
+    // Seen from just above it, or below for things that hang: what stands in its place would hide the lamps.
+    V3 middle = point(place, known->second.lightFrom());
+    Shine shine{g.lighting.probe(p.sector, middle), g.lighting.ambient(p.sector) + g.lighting.bouncedBelow(p.sector, middle), middle + V3{0, 0, .6f}};
+    g.props.push_back(record([&] { appendModel(g.vertices, known->second, bones, shine); }));
+  }
   return g;
+}
+
+void appendBox(std::vector<Vertex>& out, const Box& b, const M4& place, const Look& look, const std::vector<Lighting::Glow>& glows, V3 soft) {
+  for (int axis = 0; axis < 3; ++axis)
+    for (bool maxSide : {false, true}) {
+      V3 n, c[4];
+      n[axis] = maxSide ? 1.0f : -1.0f;
+      int ua = axis == 0 ? 1 : 0, va = axis == 2 ? 1 : 2;
+      std::vector<V3> face;
+      for (int i = 0; i < 4; ++i) {
+        c[i][axis] = maxSide ? b.max[axis] : b.min[axis];
+        c[i][ua] = i == 1 || i == 2 ? b.max[ua] : b.min[ua];
+        c[i][va] = i > 1 ? b.max[va] : b.min[va];
+        face.push_back(c[i]);
+      }
+      if (dot(cross(c[1] - c[0], c[2] - c[0]), n) < 0) std::swap(c[1], c[3]);
+      V3 wn = direction(place, n);
+      Vertex v[4];
+      for (int i = 0; i < 4; ++i) {
+        V3 p = point(place, c[i]);
+        v[i] = {p, pictureAt(look, n, face, c[i]), mul(soft * (.85f + .15f * wn.z) + Lighting::shine(glows, p, wn), look.tint), Lighting::kFullyLit};
+      }
+      quad(out, v[0], v[1], v[2], v[3]);
+    }
+}
+
+void appendDecal(std::vector<Vertex>& out, const Decal& d, V3 light) {
+  const V3 colors[] = {{.42f, .015f, .01f}, {.05f, .045f, .04f}, {.045f, .035f, .03f}};
+  // Later ones lie on top of earlier ones.
+  V3 lift = d.normal * (.004f + .0004f * float(d.id % 16));
+  V3 tint = mul(light + V3{.03f, .03f, .03f}, colors[d.kind]) * (d.kind == Decal::kBlood ? 1.5f : 1.0f);
+  auto at = [&](V3 p, float dark) { return Vertex{p + lift, {dot(p, V3{1, .3f, 0}) * 2, dot(p, V3{0, .3f, 1}) * 2, float(kPlaster)}, tint * dark, Lighting::kFullyLit}; };
+  for (size_t i = 0; i < d.rim.size(); ++i)
+    for (const Vertex& v : {at(d.center, .75f), at(d.rim[i], 1), at(d.rim[(i + 1) % d.rim.size()], 1)}) out.push_back(v);
+}
+
+void appendGlow(std::vector<Vertex>& out, V3 center, float radius, V3 color, V3 eye, float turn) {
+  V3 n = normalize(eye - center);
+  if (length(n) < .5f) n = {0, 0, 1};
+  V3 x = normalize(cross(std::abs(n.z) > .9f ? V3{1, 0, 0} : V3{0, 0, 1}, n)), y = cross(n, x);
+  float c = std::cos(turn) * radius, s = std::sin(turn) * radius;
+  V3 u = x * c + y * s, v = y * c - x * s;
+  auto at = [&](float a, float b) { return Vertex{center + u * a + v * b, {a * .5f + .5f, b * .5f + .5f, float(kFire)}, color * .5f, Lighting::kFullyLit}; };
+  quad(out, at(-1, -1), at(1, -1), at(1, 1), at(-1, 1));
+}
+
+// After an explosion in a screenshot of E3 1997: balls of fire inside a flat, white-edged ring.
+void appendBlast(std::vector<Vertex>& out, const Blast& b, V3 up, V3 eye, float t) {
+  auto ease = [](float x) { x = std::clamp(x, 0.0f, 1.0f); return 1 - (1 - x) * (1 - x) * (1 - x); };
+  M4 stand = standingFrame(up);
+  float ring = t / .55f;
+  if (ring < 1) {
+    float size = b.radius * .95f * ease(ring), glow = std::pow(1 - ring, .8f) * .5f;
+    V3 x = direction(stand, {1, 0, 0}) * size, y = direction(stand, {0, 1, 0}) * size;
+    auto at = [&](float a, float c) { return Vertex{b.position + x * a + y * c, {a * .5f + .5f, c * .5f + .5f, float(kShock)}, V3{1, .86f, .62f} * glow, Lighting::kFullyLit}; };
+    quad(out, at(-1, -1), at(1, -1), at(1, 1), at(-1, 1));
+  }
+  uint32_t seed = uint32_t(b.at * 977) * 31u + 5u;
+  auto random = [&] { seed = seed * 1664525u + 1013904223u; return float(seed >> 16) / 65536.0f; };
+  for (int i = 0; i < 16; ++i) {
+    V3 way{random() * 2 - 1, random() * 2 - 1, random() * 1.3f - .3f};
+    float late = random() * .16f, life = .55f + random() * .6f, size = b.radius * (.16f + .16f * random()), turn = random() * 6.28f, a = (t - late) / life;
+    if (a <= 0 || a >= 1) continue;
+    float heat = 1 - a;
+    V3 color = V3{1.7f, .44f + 1.0f * heat * heat, .05f + .75f * heat * heat * heat} * (std::min(a * 12, 1.0f) * std::sqrt(heat));
+    appendGlow(out, b.position + direction(stand, way) * (b.radius * .52f * ease(a * 1.2f)) + up * (b.radius * .12f * a), size * (.55f + .75f * ease(a)), color, eye, turn + a);
+  }
+  if (t < .1f) appendGlow(out, b.position, b.radius * .7f, V3{2.4f, 1.9f, 1.2f} * (1 - t / .1f), eye);
 }
 
 void appendCreature(std::vector<Vertex>& out, const Lighting& lighting, const CreatureSpawn& c, float t) {
@@ -702,7 +861,44 @@ std::vector<uint8_t> enlarge(const std::vector<uint8_t>& rgba, float relief, int
   return out;
 }
 
+// Pictures that need their own colours or all of their size.
+std::vector<uint8_t> paintLarge(int layer) {
+  std::vector<uint8_t> px(size_t(kTextureSize) * kTextureSize * 4, 255);
+  constexpr float kStep = float(kDrawn) / kTextureSize;
+  for (int y = 0; y < kTextureSize; ++y)
+    for (int x = 0; x < kTextureSize; ++x) {
+      float fx = float(x) * kStep, fy = float(y) * kStep, dx = float(x) / (kTextureSize - 1) * 2 - 1, dy = float(y) / (kTextureSize - 1) * 2 - 1;
+      float r = std::sqrt(dx * dx + dy * dy), angle = std::atan2(dy, dx) / 6.283185307f + .5f;
+      float rough = noise(fx, fy, 4, 81) * .5f + noise(fx, fy, 8, 82) * .3f + noise(fx, fy, 16, 83) * .2f, grain = hash(x, y, layer) - .5f;
+      V3 c;
+      switch (layer) {
+        case kFire: {  // black at the edge: it is added to what is behind
+          float v = std::clamp((1 - r - (rough - .5f) * .9f) * 1.7f, 0.0f, 1.0f) * std::clamp((1 - r) * 5, 0.0f, 1.0f);
+          c = V3{1, 1, 1} * (v * (.65f + .5f * rough));
+          break;
+        }
+        case kShock: {
+          float ray = noise(angle * kDrawn, r * 4, 32, 84) * .6f + noise(angle * kDrawn, r * 2, 64, 85) * .4f;
+          float edge = std::clamp(1 - std::abs(r - .93f) * 22, 0.0f, 1.0f), inner = std::pow(std::clamp((r - .35f) / .58f, 0.0f, 1.0f), 2.5f) * (r < .95f ? .55f : 0) * (.4f + ray);
+          c = V3{1, 1, 1} * edge + V3{1, .72f, .4f} * inner;
+          break;
+        }
+        case kRug: {  // bands and lozenges
+          float u = fx / 32, v = fy / 32, k = std::abs(std::fmod(u * 4, 2.0f) - 1) + std::abs(std::fmod(v * 4, 2.0f) - 1);
+          int band = int(v * 8) % 8;
+          c = band == 0 || band == 7 ? V3{.72f, .68f, .5f} : k < .5f ? V3{.78f, .74f, .56f} : k < .8f ? V3{.10f, .22f, .20f} : k > 1.6f ? V3{.55f, .2f, .13f} : V3{.13f, .36f, .28f};
+          c = c * (.8f + .3f * rough + grain * .3f) * ((x % 4) < 2 ? 1.05f : .92f);
+          break;
+        }
+        default: break;
+      }
+      for (int i = 0; i < 3; ++i) px[size_t(y * kTextureSize + x) * 4 + size_t(i)] = uint8_t(std::clamp(c[i], 0.0f, 1.0f) * 255 + .5f);
+    }
+  return px;
+}
+
 std::vector<uint8_t> buildTexture(int layer) {
+  if (layer == kFire || layer == kShock || layer == kRug) return paintLarge(layer);
   std::vector<uint8_t> px(size_t(kDrawn * kDrawn * 4));
   for (int y = 0; y < kDrawn; ++y)
     for (int x = 0; x < kDrawn; ++x) {
@@ -747,6 +943,26 @@ std::vector<uint8_t> buildTexture(int layer) {
         case kLeather: v = .46f + (noise(fx, fy, 8, 65) - .5f) * .3f - (std::abs(noise(fx, fy, 16, 66) - .5f) < .05f ? .13f : 0) + grain; break;
         case kMetal: v = .52f + (noise(fx * .12f, fy, 32, 67) - .5f) * .22f + (noise(fx, fy, 8, 68) - .5f) * .2f + grain; break;
         case kFlesh: v = .54f + (noise(fx, fy, 8, 69) - .5f) * .14f + (noise(fx, fy, 32, 70) - .5f) * .08f + grain * .6f; break;
+        case kPlaster: v = .56f + (noise(fx, fy, 8, 71) - .5f) * .1f + (noise(fx, fy, 32, 72) - .5f) * .2f + grain * .7f; break;
+        case kPlanks: {  // boards along x, four to a picture, each cut somewhere
+          int row = y / 16, end = (row * 23 + 9) % 64;
+          float shade = hash(row, (x + 64 - end) / 64, 73) * .16f;
+          v = .42f + shade + (noise(fx * .5f, fy * 2 + float(row) * 7, 16, 74) - .5f) * .3f + grain * .6f + (y % 16 == 0 ? -.3f : y % 16 == 1 ? .08f : 0) + (x == end ? -.28f : 0);
+          break;
+        }
+        case kTiles: {
+          int gx = x % 16, gy = y % 16;
+          v = .55f + hash(x / 16, y / 16, 75) * .1f + (noise(fx, fy, 16, 76) - .5f) * .3f + grain * .6f + (gx == 0 || gy == 0 ? -.32f : gx == 1 || gy == 1 ? .08f : 0);
+          break;
+        }
+        case kDirt: v = .44f + (noise(fx, fy, 4, 77) - .5f) * .2f + (noise(fx, fy, 32, 78) - .5f) * .34f + (hash(x, y, 79) > .96f ? .22f : 0) + grain; break;
+        case kRock: v = .44f + (noise(fx, fy * 2, 4, 86) - .5f) * .4f + (noise(fx, fy * 2, 16, 87) - .5f) * .3f - (std::abs(noise(fx, fy * 2, 8, 88) - .5f) < .04f ? .2f : 0) + grain; break;
+        case kStone: {  // big blocks, half a block shifted in every other row
+          int row = y / 16, sx = (x + (row % 2) * 16) % 32;
+          v = .5f + hash((x + (row % 2) * 16) / 32 % 2, row, 89) * .1f + (noise(fx, fy, 16, 90) - .5f) * .26f + grain + (y % 16 == 0 || sx == 0 ? -.28f : y % 16 == 1 || sx == 1 ? .12f : 0);
+          break;
+        }
+        case kWood: v = .46f + (noise(fx * .25f, fy * 2, 16, 91) - .5f) * .34f + (noise(fx * .5f, fy, 4, 92) - .5f) * .14f + grain * .6f; break;
         case kTrim: v = .8f + ((x + y) % 16 < 8 ? .15f : 0); break;
         case kSkin: v = .45f + noise(fx, fy, 8, 51) * .35f + (noise(fx, fy, 16, 52) > .62f ? -.18f : 0) + grain; break;
       }

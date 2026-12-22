@@ -138,9 +138,9 @@ int main() {
   CHECK(play.map.relit && play.map.strips.size() > 40 && play.map.mirrors.size() == 2);
   for (const Light& l : play.map.lights)
     for (const Brush& b : play.map.brushes) CHECK(!penetrates(b.solid, {}, l.position, 0));
-  play.player.eye = in.frame.center + in.frame.normal * 1.5f;
+  play.player.eye = in.frame.center - in.frame.normal * 1.5f;
   play.player.eye.z = in.frame.center.z - in.half + kEyeHeight + 0.05f;
-  play.player.yaw = std::atan2(-in.frame.normal.y, -in.frame.normal.x);
+  play.player.yaw = std::atan2(in.frame.normal.y, in.frame.normal.x);
   for (int i = 0; i < 180; ++i) play.step(1 / 120.0f, {1, 0});
   CHECK(play.portalCrossings == 1 && length(play.player.eye - out.frame.center) < 4);
   // One shot must not wake the whole station.

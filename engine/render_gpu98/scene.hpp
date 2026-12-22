@@ -19,18 +19,35 @@ struct Range {
   uint32_t first{}, count{};
 };
 
+// How a surface is drawn.
+struct Look {
+  int layer{};
+  V3 tint{1, 1, 1}, reflect;
+  float u{.5f}, v{.5f};  // pictures per metre; 0: one picture fills the face
+};
+
 struct SceneGeometry {
   Lighting lighting;  // refers to the map, which must outlive it
   std::vector<Vertex> vertices;
   std::vector<Range> rooms;        // per sector: walls, ceiling, and the floor unless mirrored
   std::vector<Range> mirrorFloors; // per mirror; doubles as its stencil mask
   std::vector<Range> walls;        // per destructible wall
+  std::vector<Range> props;        // per prop
+  std::vector<Range> doors;        // per door: closed, in the room's own coordinates
+  std::vector<Look> looks;         // per material of the map, then per wall: what its pieces are made of
   std::vector<Range> portalMasks;  // per portal
   Range fullscreen;                // clip-space triangle at far depth
   std::vector<std::vector<uint8_t>> textures;  // RGBA8, kTextureSize squared, by layer
 };
 
 SceneGeometry buildScene(const Map& map, LightOptions options = {});
+
+// A box somewhere in the world, lit by hand: doors and flying pieces. `place` maps box space to the world.
+void appendBox(std::vector<Vertex>& out, const Box& box, const M4& place, const Look& look, const std::vector<Lighting::Glow>& glows, V3 soft);
+void appendDecal(std::vector<Vertex>& out, const Decal& d, V3 light);
+// Fire, seen from `eye`: bright parts of a picture, to be added to what is behind.
+void appendBlast(std::vector<Vertex>& out, const Blast& b, V3 up, V3 eye, float age);
+void appendGlow(std::vector<Vertex>& out, V3 center, float radius, V3 color, V3 eye, float turn = 0);
 
 // Appends the animated, Gouraud-lit creature at time t.
 void appendCreature(std::vector<Vertex>& out, const Lighting& lighting, const CreatureSpawn& c, float t);
@@ -63,7 +80,8 @@ void appendRings(std::vector<Vertex>& out, const Lighting& lighting, int sector,
 void appendPortalMask(std::vector<Vertex>& out, const PortalFrame& frame, float half, bool round = false);
 
 constexpr int kTextureSize = 256;
-enum Layer { kPanel, kFloor, kCeiling, kOrganic, kCrate, kTrim, kSkin, kGlow, kArmor, kCloth, kLeather, kMetal, kFlesh, kLayerCount };
+enum Layer { kPanel, kFloor, kCeiling, kOrganic, kCrate, kTrim, kSkin, kGlow, kArmor, kCloth, kLeather, kMetal, kFlesh,
+             kPlaster, kPlanks, kTiles, kDirt, kRug, kRock, kStone, kWood, kFire, kShock, kLayerCount };
 std::vector<uint8_t> buildTexture(int layer);  // RGBA8, kTextureSize squared
 // A 64x64 picture made four times as large: smooth, crisp again, with relief and grain.
 std::vector<uint8_t> enlarge(const std::vector<uint8_t>& rgba, float relief, int seed);

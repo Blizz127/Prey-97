@@ -2,6 +2,7 @@
 // that hang on bones. No GPU dependency.
 #pragma once
 #include <array>
+#include <functional>
 #include <istream>
 #include <string>
 #include <vector>
@@ -25,17 +26,22 @@ struct Model {
     bool glows{};    // needs no light
     bool alongX{};   // rings follow each other along x rather than z
     float shine{};
+    float turn{};    // about z, radians
+    float acrossU{}, alongV{};  // 0: by size; else so many pictures around and along
     std::vector<Ring> rings;
   };
   float tiles{2};  // of texture per metre
   std::vector<Part> parts;
   std::vector<std::pair<std::string, V3>> points;  // named places, such as the muzzle
   V3 at(const std::string& name) const;
+  V3 lightFrom() const;  // the point "light", or a little above the top
 };
 
 // Both throw std::runtime_error with "<source>:<line>: message".
-Model parseModel(std::istream& in, const std::string& source);
-Model loadModel(const std::string& path);
+// `materials` finds those of a map, for models that belong to one.
+using FindLook = std::function<const Look*(const std::string&)>;
+Model parseModel(std::istream& in, const std::string& source, const FindLook& materials = {});
+Model loadModel(const std::string& path, const FindLook& materials = {});
 
 struct Shine { std::vector<Lighting::Glow> glows; V3 soft, eye; };
 void appendModel(std::vector<Vertex>& out, const Model& model, const Bones& bones, const Shine& light);

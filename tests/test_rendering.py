@@ -86,21 +86,29 @@ for yaw in (90, 25, -60):
 light, dark = (render('service_deck', ('deck', 15.5, y, 2, 90, -85)) for y in (4.6, 7.6))
 assert sum(mean(light, 140, 70, 180, 110)) > 1.3 * sum(mean(dark, 140, 70, 180, 110))
 
-# Free-standing portals: seamless from both sides. Without the vault's mirror floor,
+# Free-standing portals: seamless on the side where they are open. Without the vault's mirror floor,
 # because the rim stands in both rooms but would be reflected in only one.
 plain = Path(tmp.name) / 'plain.p98map'
 lab = Path(__file__).resolve().parents[1] / 'game/maps/rip_lab.p98map'
 plain.write_text(''.join(l for l in lab.read_text().splitlines(True) if not l.startswith('mirror_floor')))
-for start, step in ((('hall', 9 - E, 6.3, 1.7), (2 * E, 0, 0)), (('hall', 9 + E, 6.3, 1.7), (-2 * E, 0, 0)),
-                    (('vault', 34 - E, 5.8, 1.7), (2 * E, 0, 0))):
+for start, step in ((('hall', 9 - E, 6.3, 1.7), (2 * E, 0, 0)), (('vault', 34 + E, 5.8, 1.7), (-2 * E, 0, 0))):
     for yaw in (3, 77, 183, 250):
         for pitch in (-35, 5):
             a = render('rip_lab', (*start, yaw, pitch), '--portal-depth=5', f'--map={plain}')
             b = render('rip_lab', (*start, yaw, pitch), '--portal-depth=5', f'--map={plain}', '--push=' + ','.join(map(str, step)))
             assert jumped(a, b) < 0.001, f'rip {start}: yaw {yaw} pitch {pitch}: {jumped(a, b):.3%} of pixels jump'
 
-# Things on the near side of the exit must not block the view through it, from either side.
-for pose, x in ((('hall', 3, 6, 1.7, 0, 0), 31), (('hall', 15, 6, 1.7, 180, 0), 36)):
+# From behind it is not there at all: the same picture as without any portals.
+bare = Path(tmp.name) / 'bare.p98map'
+bare.write_text(''.join(l for l in plain.read_text().splitlines(True) if not l.startswith('rip')))
+one = Path(tmp.name) / 'one.p98map'
+one.write_text(''.join(l for l in plain.read_text().splitlines(True) if not l.startswith(('rip drift', 'rip_motion drift'))))
+behind, front = ('hall', 13, 6, 1.7, 180, 0), ('hall', 5, 6, 1.7, 0, 0)
+assert changed(render('rip_lab', behind, f'--map={bare}'), render('rip_lab', behind, f'--map={one}')) < 0.001
+assert changed(render('rip_lab', front, f'--map={bare}'), render('rip_lab', front, f'--map={one}')) > 0.1
+
+# Things on the near side of the exit must not block the view through it.
+for pose, x in ((('hall', 3, 6, 1.7, 0, 0), 31),):
     post = Path(tmp.name) / 'post.p98map'
     post.write_text(plain.read_text() + f'destructible_wall vault post {x} 3 0 {x + 1} 9 4\n')
     clear, posted = render('rip_lab', pose, f'--map={plain}'), render('rip_lab', pose, f'--map={post}')
@@ -163,3 +171,13 @@ allowed = [{round(i * 255 / n) for i in range(n + 1)} for n in (31, 63, 31)]
 assert all(c in ok for p in dithered for c, ok in zip(p, allowed))
 assert render('e3_97') != dithered
 print('rendering: PASS')
+
+# The house: every surface that its level names can be drawn without the files of 1998, a door
+# opens, and an explosion covers part of the view in fire and leaves less furniture behind.
+kitchen = ('home', 20.9, 19, 1.9, -40, -6)
+calm, fire, later = (render('talon_house', kitchen, *more) for more in ((), ('--nuke=660',), ('--nuke=4000',)))
+hot = sum(r > 200 and 90 < g < r and b < 0.6 * r for r, g, b in fire) / len(fire)
+assert hot > 0.02 + sum(r > 200 and 90 < g < r and b < 0.6 * r for r, g, b in calm) / len(calm), hot
+assert changed(calm, later) > 0.05
+front = ('home', 18.0, 13.2, 1.9, -95, 0)
+assert changed(render('talon_house', front), render('talon_house', front, '--use')) > 0.3

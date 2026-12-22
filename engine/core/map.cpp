@@ -8,6 +8,13 @@
 namespace prey {
 namespace {
 
+// Surfaces the engine draws itself.
+bool isStock(const std::string& m) {
+  for (const char* s : {"panel", "floor", "ceiling", "organic", "crate", "trim", "plaster", "planks", "tiles", "dirt", "rug", "rock", "stone", "wood", "leather", "metal", "cloth"})
+    if (m == s) return true;
+  return false;
+}
+
 struct LineReader {
   std::istringstream in;
   std::string where;
@@ -174,6 +181,12 @@ int Map::findSector(const std::string& name) const {
   return -1;
 }
 
+int Map::findMaterial(const std::string& name) const {
+  for (size_t i = 0; i < materials.size(); ++i)
+    if (materials[i].name == name) return int(i);
+  return -1;
+}
+
 Map parseMap(std::istream& in, const std::string& source, const Base95& base95) {
   Map map;
   Map base;
@@ -190,6 +203,15 @@ Map parseMap(std::istream& in, const std::string& source, const Base95& base95) 
       int s = map.findSector(name);
       if (s < 0) r.fail("unknown sector " + name);
       return s;
+    };
+    auto surface = [&] {
+      std::string m = r.word("material");
+      if (m != "auto" && m != "none" && !isStock(m) && map.findMaterial(m) < 0) r.fail("unknown material " + m);
+      return m;
+    };
+    auto sideOf = [&](const std::string& s) {
+      if (s.size() != 2 || s[0] < 'x' || s[0] > 'z' || (s[1] != '-' && s[1] != '+')) r.fail("a side is one of x- x+ y- y+ z- z+, not " + s);
+      return (s[0] - 'x') * 2 + (s[1] == '+');
     };
     auto within = [&](int s, V3 p, const char* what) {
       if (!inside(map.sectors[s].box, p)) r.fail(std::string(what) + " is outside its sector");
@@ -322,7 +344,103 @@ Map parseMap(std::istream& in, const std::string& source, const Base95& base95) 
       within(s, b.min, kind.c_str());
       within(s, b.max, kind.c_str());
       if (trigger) map.triggers.push_back({name, s, b});
-      else map.walls.push_back({name, s, b});
+      else {
+        DestructibleWall w;
+        w.name = name;
+        w.sector = s;
+        w.box = b;
+        map.walls.push_back(w);
+      }
+    } else if (kind == "material") {
+      Material m;
+      m.name = r.word("material name");
+      if (map.findMaterial(m.name) >= 0 || isStock(m.name) || m.name == "auto" || m.name == "none") r.fail("duplicate material " + m.name);
+      m.file = r.word("picture file");
+      if (m.file.find_first_of("/\\") != std::string::npos) r.fail("picture files are named without a folder");
+      m.wide = r.number("metres across");
+      m.high = r.number("metres down");
+      m.gain = r.number("gain");
+      if (m.wide < 0 || m.high < 0 || m.gain <= 0) r.fail("sizes must not be negative, gain must be positive");
+      m.standIn = r.word("stand-in");
+      if (!isStock(m.standIn)) r.fail("unknown stand-in " + m.standIn);
+      m.tint = r.vec("stand-in color");
+      map.materials.push_back(m);
+    } else if (kind == "look") {
+      Sector& s = map.sectors[size_t(sector())];
+      s.wall = surface();
+      s.floor = surface();
+      s.ceiling = surface();
+    } else if (kind == "box") {
+      Brush b;
+      b.sector = sector();
+      Box box = r.box("box");
+      std::string all = surface();
+      b.solid = makeSolid(box);
+      b.materials.assign(b.solid.faces.size(), all);
+      while (r.more()) {  // x- x+ y- y+ z- z+ and a material
+        std::string side = r.word("side");
+        int at = sideOf(side);
+        std::string m = surface();
+        for (size_t f = 0; f < b.solid.faces.size(); ++f)
+          if (b.solid.faces[f].n[at / 2] * (at % 2 ? 1.0f : -1.0f) > 0.5f) b.materials[f] = m;
+      }
+      if (!overlaps(b.solid.bounds, map.sectors[size_t(b.sector)].box)) r.fail("box is outside its sector");
+      map.brushes.push_back(std::move(b));
+    } else if (kind == "breakable") {
+      DestructibleWall w;
+      w.sector = sector();
+      w.name = r.word("name");
+      for (const DestructibleWall& o : map.walls)
+        if (o.name == w.name) r.fail("duplicate breakable " + w.name);
+      w.box = r.box("breakable");
+      within(w.sector, w.box.min, "breakable");
+      within(w.sector, w.box.max, "breakable");
+      w.material = surface();
+      w.health = int(r.number("shots it takes"));
+      w.pieces = surface();
+      while (r.more()) {
+        std::string side = r.word("side");
+        if (side == "blast") w.blast = r.number("blast radius");
+        else w.sides[size_t(sideOf(side))] = surface();
+      }
+      if (w.health < 1 || w.blast < 0) r.fail("a breakable takes one shot or more");
+      if (w.pieces == "none" || w.pieces == "auto") r.fail("pieces need a material");
+      map.walls.push_back(w);
+    } else if (kind == "prop") {
+      Prop p;
+      p.sector = sector();
+      p.model = r.word("model");
+      if (p.model.find_first_of("/\\.") != std::string::npos) r.fail("models are named without folder and ending");
+      p.foot = r.vec("prop foot");
+      p.yaw = r.number("prop yaw") * 0.01745329252f;
+      within(p.sector, p.foot, "prop");
+      if (r.more()) {
+        std::string with = r.word("breakable");
+        for (size_t i = 0; i < map.walls.size(); ++i)
+          if (map.walls[i].name == with) p.wall = int(i);
+        if (p.wall < 0) r.fail("unknown breakable " + with);
+      }
+      map.props.push_back(p);
+    } else if (kind == "door") {
+      Door d;
+      d.sector = sector();
+      d.name = r.word("door name");
+      d.box = r.box("door");
+      d.hinge = {r.number("hinge x"), r.number("hinge y"), d.box.min.z};
+      std::string way = r.word("left or right");
+      if (way != "left" && way != "right") r.fail("a door opens left or right");
+      d.leftwards = way == "left";
+      d.material = surface();
+      within(d.sector, d.box.min, "door");
+      within(d.sector, d.box.max, "door");
+      map.doors.push_back(d);
+    } else if (kind == "exit") {
+      Exit e;
+      e.sector = sector();
+      e.box = r.box("exit");
+      e.map = r.word("map");
+      if (e.map.find_first_of("/\\.") != std::string::npos) r.fail("maps are named without folder and ending");
+      map.exits.push_back(e);
     } else if (kind == "brush") {
       Brush b;
       b.sector = sector();
@@ -335,10 +453,7 @@ Map parseMap(std::istream& in, const std::string& source, const Base95& base95) 
         p.n = p.n * (1 / len);
         p.d = r.number("brush distance");
         faces.push_back(p);
-        std::string m = r.word("material");
-        if (m != "auto" && m != "panel" && m != "floor" && m != "ceiling" && m != "organic" && m != "crate" && m != "trim")
-          r.fail("unknown material " + m);
-        b.materials.push_back(m);
+        b.materials.push_back(surface());
       }
       try {
         b.solid = makeSolid(std::move(faces));

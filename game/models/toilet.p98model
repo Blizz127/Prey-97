@@ -1,0 +1,29 @@
+# A toilet that faces +x, its tank at the back.
+# Our own shapes, after the kinds of furniture in the 1997 pictures of the house.
+tiles 2
+part root china .62 .58 .56 sides 16
+ring -0.280 0.000 0.360 0.210 0.070 7
+ring -0.280 0.000 0.372 0.231 0.091 7
+ring -0.280 0.000 0.390 0.240 0.100 7
+ring -0.280 0.000 0.730 0.240 0.100 7
+ring -0.280 0.000 0.748 0.231 0.091 7
+ring -0.280 0.000 0.760 0.210 0.070 7
+part root china .62 .58 .56 sides 16
+ring -0.280 0.000 0.760 0.230 0.090 7
+ring -0.280 0.000 0.768 0.244 0.104 7
+ring -0.280 0.000 0.780 0.250 0.110 7
+ring -0.280 0.000 0.780 0.250 0.110 7
+ring -0.280 0.000 0.792 0.244 0.104 7
+ring -0.280 0.000 0.800 0.230 0.090 7
+part root china .62 .58 .56 sides 16
+ring .0 0 0 .11 .2 2.4
+ring .0 0 .08 .10 .18 2.4
+ring .02 0 .2 .12 .2 2.3
+ring .06 0 .34 .18 .25 2.2
+ring .06 0 .385 .19 .26 2.2
+part root china .66 .62 .60 sides 16
+ring .06 0 .386 .20 .27 2.2
+ring .06 0 .41 .195 .265 2.2
+part root glow .06 .20 .18 sides 16
+ring .08 0 .411 .11 .16 2.2
+ring .08 0 .4125 .11 .16 2.2

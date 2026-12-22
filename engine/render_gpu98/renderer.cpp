@@ -24,7 +24,7 @@ void need(bool ok, const char* what) {
 }
 
 struct CameraUniform { M4 viewProj, view; };
-struct SurfaceUniform { float fog[4], params[4]; };
+struct SurfaceUniform { float fog[4], params[4], flash[4], flashColor[4]; };
 
 }  // namespace
 
@@ -98,7 +98,7 @@ SDL_GPUGraphicsPipeline* Renderer::worldPipeline(Pass pass, bool flipped, Surfac
   attributes[3] = {3, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, 36};
   info.vertex_input_state = {&buffer, 1, attributes, 4};
   info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
-  info.rasterizer_state.cull_mode = pass == kDepthReset ? SDL_GPU_CULLMODE_NONE : SDL_GPU_CULLMODE_BACK;
+  info.rasterizer_state.cull_mode = pass == kDepthReset || pass == kFireBlend ? SDL_GPU_CULLMODE_NONE : SDL_GPU_CULLMODE_BACK;
   // A mirrored view reverses screen-space winding.
   info.rasterizer_state.front_face = flipped ? SDL_GPU_FRONTFACE_CLOCKWISE : SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE;
   info.rasterizer_state.enable_depth_clip = true;
@@ -119,10 +119,10 @@ SDL_GPUGraphicsPipeline* Renderer::worldPipeline(Pass pass, bool flipped, Surfac
   SDL_GPUColorTargetDescription color{};
   color.format = kColorFormat;
   color.blend_state.enable_color_write_mask = true;  // mask 0 = depth/stencil only
-  if (pass == kOpaque || pass == kMirrorBlend) color.blend_state.color_write_mask = 0xf;
-  if (pass == kMirrorBlend) {
+  if (pass == kOpaque || pass == kMirrorBlend || pass == kFireBlend) color.blend_state.color_write_mask = 0xf;
+  if (pass == kMirrorBlend || pass == kFireBlend) {
     color.blend_state.enable_blend = true;
-    color.blend_state.src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA;
+    color.blend_state.src_color_blendfactor = pass == kFireBlend ? SDL_GPU_BLENDFACTOR_ONE : SDL_GPU_BLENDFACTOR_SRC_ALPHA;
     color.blend_state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
     color.blend_state.color_blend_op = SDL_GPU_BLENDOP_ADD;
     color.blend_state.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
@@ -362,8 +362,16 @@ void Renderer::draw(Pass pass, const View& view, SDL_GPUBuffer* buffer, Range ra
   SDL_SetGPUStencilReference(pass_, Uint8(view.level));
   CameraUniform camera{view.viewProj, view.view};
   SDL_PushGPUVertexUniformData(cmd_, 0, &camera, sizeof camera);
-  bool clear = view.sector == sector95_;  // no fog in the 1995 map
-  SurfaceUniform surface{{kFog[0], kFog[1], kFog[2], 1}, {clear ? 1e6f : kFogStart, clear ? 2e6f : kFogEnd, alpha, brightness}};
+  bool clear = view.sector == sector95_ || pass == kFireBlend;  // no fog in the 1995 map
+  SurfaceUniform surface{{kFog[0], kFog[1], kFog[2], 1}, {clear ? 1e6f : kFogStart, clear ? 2e6f : kFogEnd, alpha, brightness}, {0, 0, 1e9f, 1}, {}};
+  if (flash_.sector == view.sector && pass != kFireBlend) {
+    V3 at = point(view.view, flash_.at);
+    surface.flash[0] = at.x;
+    surface.flash[1] = at.y;
+    surface.flash[2] = at.z;
+    surface.flash[3] = flash_.radius;
+    for (int i = 0; i < 3; ++i) surface.flashColor[i] = flash_.color[i];
+  }
   SDL_PushGPUFragmentUniformData(cmd_, 0, &surface, sizeof surface);
   SDL_DrawGPUPrimitives(pass_, range.count, 1, range.first, 0);
 }
@@ -431,15 +439,26 @@ void Renderer::drawView(const World& world, const View& view) {
   } else {
     draw(kOpaque, view, staticVertices_, scene_->rooms[view.sector]);
   }
+  auto worn = [&](int wall) { return 0.55f + 0.45f * float(world.wallHealth[size_t(wall)]) / float(map.walls[size_t(wall)].health); };
   for (size_t i = 0; i < map.walls.size(); ++i)
-    if (map.walls[i].sector == view.sector && world.wallHealth[i] > 0)
-      draw(kOpaque, view, staticVertices_, scene_->walls[i], 1, 0.4f + 0.6f * float(world.wallHealth[i]) / kWallHealth);
+    if (map.walls[i].sector == view.sector && world.wallHealth[i] > 0) draw(kOpaque, view, staticVertices_, scene_->walls[i], 1, worn(int(i)));
+  for (size_t i = 0; i < map.props.size(); ++i) {
+    const Prop& p = map.props[i];
+    if (p.sector == view.sector && (p.wall < 0 || world.wallHealth[size_t(p.wall)] > 0)) draw(kOpaque, view, staticVertices_, scene_->props[i], 1, p.wall < 0 ? 1 : worn(p.wall));
+  }
+  for (size_t i = 0; i < map.doors.size(); ++i)
+    if (map.doors[i].sector == view.sector) draw(kOpaque, view, movingVertices_, doors_[i]);
+  for (const Body& b : chunks_)
+    if (b.sector == view.sector) draw(kOpaque, view, movingVertices_, b.range);
+  for (size_t i = 0; i < world.decals.size(); ++i)
+    if (world.decals[i].sector == view.sector) draw(kMirrorBlend, view, movingVertices_, decals_[i], world.decals[i].kind == Decal::kScorch ? .72f : .9f);
   for (size_t i = 0; i < map.creatures.size(); ++i)
     if (map.creatures[i].sector == view.sector) draw(kOpaque, view, movingVertices_, creatures_[i]);
   for (size_t i = 0; i < world.mines.size(); ++i)
     if (world.mines[i].sector == view.sector) draw(kOpaque, view, movingVertices_, mines_[i]);
   for (size_t i = 0; i < world.rips.size(); ++i)
-    if (world.rips[i].sector == view.sector) draw(kOpaque, view, movingVertices_, rims_[i]);
+    // From behind there is no portal to see, though rings are things and stay.
+    if (world.rips[i].sector == view.sector && (world.rips[i].rings || int(i) == view.fromRip || world.rips[i].faces(view.eye))) draw(kOpaque, view, movingVertices_, rims_[i]);
   for (size_t i = 0; i < world.guards.size(); ++i)
     if (world.guards[i].sector == view.sector) draw(kOpaque, view, movingVertices_, guards_[i]);
   for (const Body& b : sparks_)
@@ -476,7 +495,7 @@ void Renderer::drawView(const World& world, const View& view) {
     for (size_t i = 0; i < world.rips.size(); ++i) {
       const Rip& p = world.rips[i];
       float ahead = dot(p.frame.center - view.eye, p.frame.normal);
-      if (p.sector != view.sector || int(i) == view.fromRip) continue;
+      if (p.sector != view.sector || int(i) == view.fromRip || ahead <= 0) continue;
       View inner;
       inner.bounds = view.bounds;
       V3 r = p.frame.right * p.half, u = p.frame.up * p.half, c = p.frame.center;
@@ -487,8 +506,8 @@ void Renderer::drawView(const World& world, const View& view) {
       inner.flipped = view.flipped;
       inner.eye = point(p.through, view.eye);
       inner.view = view.view * exit.through;
-      finish(inner, ahead > 0 ? -exit.frame.normal : exit.frame.normal, exit.frame.center);
-      drawThrough(world, view, inner, movingVertices_, ripMasks_[i][ahead > 0]);
+      finish(inner, -exit.frame.normal, exit.frame.center);
+      drawThrough(world, view, inner, movingVertices_, ripMasks_[i]);
     }
   }
   for (size_t i = 0; i < map.mirrors.size(); ++i) {
@@ -513,6 +532,20 @@ void Renderer::drawView(const World& world, const View& view) {
     // Past the recursion limit the floor is simply opaque.
     draw(kMirrorBlend, view, staticVertices_, scene_->mirrorFloors[i], alpha);
   }
+  for (const Body& b : fires_)
+    if (b.sector == view.sector) draw(kFireBlend, view, movingVertices_, b.range, -1);
+}
+
+const Renderer::Lit& Renderer::litAt(uint32_t id, int sector, V3 at, V3 up) {
+  Lit& l = lit_[id];
+  if (l.used == 0 || length(l.at - at) > 0.6f) {
+    const Lighting& light = scene_->lighting;
+    l.at = at;
+    l.glows = light.probe(sector, at);
+    l.soft = light.ambient(sector) + light.bouncedBelow(sector, at, -up);
+  }
+  l.used = frame_;
+  return l;
 }
 
 void Renderer::buildMovingParts(const World& world) {
@@ -525,6 +558,11 @@ void Renderer::buildMovingParts(const World& world) {
   bodies_.clear();
   guards_.clear();
   sparks_.clear();
+  chunks_.clear();
+  fires_.clear();
+  doors_.clear();
+  decals_.clear();
+  ++frame_;
   auto record = [&](auto&& emit) {
     Range r{uint32_t(moving_.size()), 0};
     emit();
@@ -539,8 +577,46 @@ void Renderer::buildMovingParts(const World& world) {
       if (p.rings) appendRings(moving_, light, p.sector, p.frame, p.half, world.time);
       else appendRim(moving_, p.frame, p.half);
     }));
-    ripMasks_.push_back({record([&] { appendPortalMask(moving_, reversed(p.frame), p.half, p.rings); }),
-                         record([&] { appendPortalMask(moving_, p.frame, p.half, p.rings); })});
+    ripMasks_.push_back(record([&] { appendPortalMask(moving_, p.frame, p.half, p.rings); }));
+  }
+  const size_t looks = world.map.materials.size();
+  for (size_t i = 0; i < world.map.doors.size(); ++i) {
+    const Door& d = world.map.doors[i];
+    float a = world.doorAngle(int(i));
+    M4 place;  // turns about the hinge
+    place.at(0, 0) = place.at(1, 1) = std::cos(a);
+    place.at(1, 0) = std::sin(a);
+    place.at(0, 1) = -std::sin(a);
+    V3 back = direction(place, d.hinge);
+    for (int k = 0; k < 3; ++k) place.at(k, 3) = d.hinge[k] - back[k];
+    // Lit as seen from half a metre in front of either side, whichever gets more light.
+    V3 middle = (d.box.min + d.box.max) * 0.5f, thin = d.box.max.x - d.box.min.x < d.box.max.y - d.box.min.y ? V3{.5f, 0, 0} : V3{0, .5f, 0};
+    const Lit &one = litAt(0x80000000u + uint32_t(i) * 2, d.sector, point(place, middle + thin), {0, 0, 1}), &two = litAt(0x80000001u + uint32_t(i) * 2, d.sector, point(place, middle - thin), {0, 0, 1});
+    std::vector<Lighting::Glow> glows = one.glows;
+    for (const auto& l : two.glows)
+      if (std::none_of(glows.begin(), glows.end(), [&](const auto& o) { return length(o.position - l.position) < 1e-3f; })) glows.push_back(l);
+    doors_.push_back(record([&] { appendBox(moving_, d.box, place, scene_->looks[looks + world.map.walls.size() + i], glows, (one.soft + two.soft) * .5f); }));
+  }
+  for (const Chunk& c : world.chunks) {
+    V3 up = world.map.sectors[size_t(c.sector)].up;
+    const Lit& l = litAt(c.id, c.sector, c.position + up * .12f, up);
+    M4 place = c.turn;
+    float left = std::clamp((20 - (world.time - c.born)) / 2, 0.0f, 1.0f), high = std::min({c.size.x, c.size.y, c.size.z}) * .5f;
+    V3 at = c.position + up * high, half = c.size * (.5f * left);
+    for (int i = 0; i < 3; ++i) place.at(i, 3) = at[i];
+    chunks_.push_back({c.sector, at, record([&] { appendBox(moving_, {-half, half}, place, scene_->looks[looks + size_t(c.wall)], l.glows, l.soft); })});
+  }
+  for (const Decal& d : world.decals) {
+    const Lit& l = litAt(d.id, d.sector, d.center + d.normal * .15f, world.map.sectors[size_t(d.sector)].up);
+    decals_.push_back(record([&] { appendDecal(moving_, d, l.soft + Lighting::shine(l.glows, d.center, d.normal)); }));
+  }
+  std::erase_if(lit_, [&](const auto& l) { return l.second.used + 120 < frame_; });
+  flash_ = {};
+  for (const Blast& b : world.blasts) {
+    float t = world.time - b.at;
+    fires_.push_back({b.sector, b.position, record([&] { appendBlast(moving_, b, world.map.sectors[size_t(b.sector)].up, watcher_, t); })});
+    float bright = 1.1f * std::exp(-t * 4.0f);
+    if (bright > .02f && (flash_.sector < 0 || bright > flash_.color.x)) flash_ = {b.sector, b.position + world.map.sectors[size_t(b.sector)].up * .5f, b.radius * 2.4f, V3{1, .55f, .24f} * bright};
   }
 
   const V3 watcher = world.player.viewEye();
@@ -581,6 +657,15 @@ void Renderer::buildMovingParts(const World& world) {
     V3 along = normalize(b.velocity);
     V3 at = b.position + b.drawnOff * std::max(0.0f, 1 - (world.time - b.born) * 5);
     if (b.owner < 0 && world.time - b.born < 0.02f) continue;  // still inside the barrel
+    if (b.nuke) {
+      fires_.push_back({b.sector, at, record([&] {
+        appendGlow(moving_, at, .5f, V3{1.3f, .75f, .3f}, watcher_, world.time * 9);
+        for (int i = 1; i < 9; ++i) appendGlow(moving_, at - along * (.16f * float(i)), .34f - .03f * float(i), V3{.8f, .35f, .1f} * (1 - .11f * float(i)), watcher_, float(i));
+      })});
+      spark(b.sector, at, .09f, {1.6f, 1.4f, 1});
+      if (flash_.sector < 0) flash_ = {b.sector, at, 5, {.9f, .5f, .2f}};
+      continue;
+    }
     V3 color = b.owner < 0 ? V3{.35f, .95f, 1.2f} : V3{.4f, 1, .5f};
     float size = b.owner < 0 ? 0.05f : 0.09f;
     for (int i = 0; i < 5; ++i) spark(b.sector, at - along * (size * (b.owner < 0 ? 1.6f : 0.9f) * float(i)), size * (1 - 0.18f * float(i)), color * (1 - 0.15f * float(i)));
@@ -668,6 +753,7 @@ void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const 
   int w = std::max(1, width * h / height);
   ensureTargets(w, h);
 
+  watcher_ = options.camera ? options.camera->eye : world.player.viewEye();
   showGun_ = options.crosshair && !options.camera && !world.map.exact95;
   buildMovingParts(world);
   if (uint32_t size = uint32_t(moving_.size() * sizeof(Vertex))) {

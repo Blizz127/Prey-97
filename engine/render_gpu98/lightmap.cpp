@@ -354,7 +354,8 @@ Lighting::SurfaceHit Lighting::trace(int sector, V3 origin, V3 dir) const {
         }
       return {surface, false, at};
     }
-    if (sector == map_.sky.sector) return {-1, true, at};
+    // A room of our own under the sky still has its ground.
+    if (sector == map_.sky.sector && (sector == map_.prototypeSector || axis != 2 || dir.z > 0)) return {-1, true, at};
     const Portal* open = nullptr;
     for (const Portal& p : map_.portals) {
       V3 d = at - p.frame.center;

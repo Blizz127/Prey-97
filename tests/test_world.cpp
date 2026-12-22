@@ -384,10 +384,10 @@ static void testDocumentedMovement() {
   w.player.pitch = -0.45f;
   w.step(1 / 60.f, {1, 0, false, false, true});
   w.fire();
-  CHECK(w.wallHealth[0] == kWallHealth);  // no firing while sprinting
+  CHECK(w.wallHealth[0] == w.map.walls[0].health);  // no firing while sprinting
   w.step(1 / 60.f, {});
   w.fire();
-  CHECK(w.wallHealth[0] == kWallHealth - 1);
+  CHECK(w.wallHealth[0] == w.map.walls[0].health - 1);
 
   const std::string turned = "sector a green 0 0 0 10 10 4\nsector b blue 20 0 0 30 10 4\nspawn a 5 5 1.7\n"
                              "portal p a b 10 5 1 0 1 0 0 0 1 0 2\nportal q b a 25 1 0 0 1 0 1 0 0 0 2\n";
@@ -414,12 +414,17 @@ static void testRips() {
   CHECK(near(w.player.forward(), {0, -1, 0}, 1e-3f) && w.player.eye.y < 5);
   CHECK_NEAR(w.player.eye.x, 26 + 0.4, 1e-3);  // 0.4 to the left stays 0.4 to the left
   CHECK(w.player.velocity.y < -3.5f);
-  run(w, 1.5f, {-1, 0, false});  // and backwards through the same side
-  CHECK(w.player.sector == 0 && near(w.player.forward(), {1, 0, 0}, 1e-3f));
-  // The other face works too: walking -x comes out along +y.
+  // Straight back in: out of p again, against its normal.
+  w.player.yaw += 3.1415927f;
+  run(w, 1.5f, {1, 0, false});
+  CHECK(w.player.sector == 0 && near(w.player.forward(), {-1, 0, 0}, 1e-3f));
+  // From behind there is nothing: walking -x goes straight past it, and shots do too.
+  int before = w.portalCrossings;
   place(w, "a", {7, 5, 0}, 3.1415927f);
-  run(w, 1, {1, 0, false});
-  CHECK(w.player.sector == 1 && near(w.player.forward(), {0, 1, 0}, 1e-3f));
+  CHECK(w.trace(0, w.player.eye, {-1, 0, 0}).portalsCrossed == 0);
+  CHECK(w.trace(0, {3, 5, 1.7f}, {1, 0, 0}).portalsCrossed == 1);
+  run(w, 2, {1, 0, false});
+  CHECK(w.player.sector == 0 && w.portalCrossings == before && w.player.eye.x < 4);
   // Beside the opening nothing happens.
   int crossings = w.portalCrossings;
   place(w, "a", {3, 7, 0}, 0);
@@ -438,13 +443,13 @@ static void testRips() {
   CHECK(ledge.player.sector == 1);
   CHECK_NEAR(ledge.player.feet().z, 0.3, 3e-3);
 
-  // A drifting rip carries a standing player along, from either direction.
-  QuickWorld drift(parse(rooms + pair + "rip_motion p 5 0 0 4 0\n"));
+  // A drifting rip carries a standing player along when it meets them with its open side.
+  QuickWorld drift(parse(rooms + "rip p q a 5 5 0 180 2\nrip q p b 26 5 0 90 2\nrip_motion p 5 0 0 4 0\n"));
   place(drift, "a", {8, 5, 0}, 0);
   run(drift, 1.9f, {});
   CHECK(drift.portalCrossings == 1 && drift.player.sector == 1);
   // A spinning one sweeps over a player beside its axis.
-  QuickWorld spin(parse(rooms + pair + "rip_motion p 0 0 0 0 90\n"));
+  QuickWorld spin(parse(rooms + "rip p q a 5 5 0 180 2\nrip q p b 26 5 0 90 2\nrip_motion p 0 0 0 0 90\n"));
   place(spin, "a", {5.6f, 5, 0}, 0);
   run(spin, 0.9f, {});
   CHECK(spin.portalCrossings == 0);
@@ -472,6 +477,9 @@ static void testMines() {
   toss(w, 0, -0.4f);
   CHECK(w.mines.size() == 1 && w.mines[0].armed && w.rips.empty() && saw(w, "mine armed"));
   toss(w, 3.1415927f, -0.4f);
+  CHECK(w.mines.size() == 2 && w.mines[1].armed && w.rips.empty() && !w.minesOpen());  // they wait
+  w.throwMine();
+  run(w, 0.5f, {});
   CHECK(w.mines.size() == 2 && w.rips.size() == 2 && saw(w, "mines opened"));
   CHECK_NEAR(w.rips[0].half, 1, 1e-4);
   CHECK_NEAR(w.rips[0].frame.center.z, 1, 1e-3);
@@ -488,7 +496,7 @@ static void testMines() {
   run(w, 3, {1, 0, false});
   CHECK(w.portalCrossings >= 1 && w.player.sector == 0);
 
-  // A third mine closes the pair.
+  // The next throw closes the pair.
   place(w, "a", {10, 3, 0}, 0);
   toss(w, 1.5707963f, -0.6f);
   CHECK(w.mines.size() == 1 && w.rips.empty() && saw(w, "mines closed"));
@@ -576,6 +584,8 @@ static void testShooting() {
     m.throwMine();
     run(m, 1.5f, {});
   }
+  m.throwMine();
+  run(m, 0.5f, {});
   m.player.yaw = m.player.pitch = 0;
   CHECK(m.fire().self);
   CHECK_NEAR(m.player.health, kPlayerHealth - kShotDamage, 1e-3);
@@ -674,6 +684,103 @@ static void testGuards() {
   CHECK_NEAR(stair.guards[0].feet.z, 0.4, 5e-3);
 }
 
+static void testDestruction() {
+  const std::string room = "sector a green 0 0 0 20 12 5\nspawn a 4 6 1.7\n";
+  auto nuke = [](World& w) {
+    w.takeWeapon(Player::kBlaster);
+    run(w, 1, {});
+    w.launchNuke();
+    run(w, 1.5f, {});
+  };
+  // Shots break a thing into pieces of its own, which come to rest on the floor and go away.
+  World w(parse(room + "breakable a jar 8 5.8 0 8.4 6.2 1.8 crate 2 panel\n"));
+  w.fire();
+  CHECK(w.wallHealth[0] == 1 && w.chunks.empty() && w.decals.size() == 1 && w.decals[0].kind == Decal::kHole);
+  w.fire();
+  CHECK(w.wallHealth[0] == 0 && saw(w, "destroyed jar") && w.chunks.size() > 8 && w.chunks.size() <= 41);
+  CHECK(w.decals.empty());  // the hole went with it
+  run(w, 6, {});
+  for (const Chunk& c : w.chunks) CHECK(c.resting && c.position.z > 0 && c.position.z < 0.1f && std::isfinite(c.turn.at(0, 0)));
+  CHECK(w.trace(0, w.player.eye, {1, 0, 0}).wall == -1);
+  run(w, 16, {});
+  CHECK(w.chunks.empty());
+
+  // The nuke breaks and kills what is near and in the open, and hurts its owner when close.
+  const std::string yard = room + "breakable a near 13 7 0 13.5 7.5 1 crate 5 crate\nbreakable a far 19 0.5 0 19.5 1 1 crate 2 crate\nguard a 14 6 0 0\n"
+                                  "box a 15.5 2 0 15.7 11 5 panel\nbreakable a behind 16.5 6 0 17 6.5 1 crate 1 crate\n";
+  World n(parse(yard));
+  nuke(n);
+  CHECK(saw(n, "explosion") && saw(n, "destroyed near") && !saw(n, "destroyed far") && !saw(n, "destroyed behind"));
+  CHECK(!n.guards[0].alive() && n.player.health > 60);
+  CHECK(std::any_of(n.decals.begin(), n.decals.end(), [](const Decal& d) { return d.kind == Decal::kScorch; }));
+  CHECK(n.player.battery < 0.3f);
+  World close(parse(room));
+  place(close, "a", {17.5f, 6, 0}, 0);
+  nuke(close);
+  CHECK(close.playerDead());
+  // It also reaches through a doorway into the next room, and one tank sets off another.
+  World chain(parse(room + "breakable a one 12 5 0 13 7 2 crate 1 crate blast 3\nbreakable a two 14 5 0 14.5 7 2 crate 2 crate blast 3\nbreakable a three 16.5 5 0 17 7 2 crate 1 crate\n"));
+  chain.fire();
+  run(chain, 0.5f, {});
+  CHECK(saw(chain, "destroyed one") && saw(chain, "destroyed two") && saw(chain, "destroyed three"));
+  World door(parse(room + "sector b blue 20 0 0 30 12 5\nportal p a b 20 6 1 0 1 0 0 0 1 0 2\nportal q b a 20 6 1 0 -1 0 0 0 1 0 2\nbreakable b pot 21 6 0 21.5 6.5 1 crate 1 crate\n"));
+  door.explode(0, {19, 6, 1}, 5, 100);
+  CHECK(saw(door, "destroyed pot"));
+
+  // Blood lands on the wall behind whoever is hit, and every stain lies flat on its surface.
+  World b(parse(room + "guard a 17.5 6 0 90\n"));
+  b.player.pitch = -0.03f;
+  CHECK(b.fire().guard == 0);
+  int onWall = 0;
+  for (const Decal& d : b.decals) {
+    onWall += d.kind == Decal::kBlood && std::abs(d.center.x - 20) < 1e-3f;
+    CHECK(d.rim.size() == 22);
+    for (V3 p : d.rim) CHECK(std::abs(dot(p - d.center, d.normal)) < 1e-3f && p.y > 0 && p.y < 12 && p.z >= 0 && p.z < 5);
+  }
+  CHECK(onWall >= 1);
+}
+
+static void testHouseParts() {
+  const std::string room = "sector a green 0 0 0 20 12 5\nspawn a 4 6 1.7\n";
+  CHECK_THROWS(parse(room + "box a 1 1 0 2 2 1 marble\n"), "unknown material");
+  CHECK_THROWS(parse(room + "material x y.bmp 1 1 1 marble 1 1 1\n"), "unknown stand-in");
+  CHECK_THROWS(parse(room + "box a 1 1 0 2 2 1 crate q+ crate\n"), "a side is one of");
+  CHECK_THROWS(parse(room + "prop a lamp 3 3 0 0 vase\n"), "unknown breakable");
+  CHECK_THROWS(parse(room + "exit a 1 1 0 2 2 2 ../x\n"), "without folder");
+  CHECK_THROWS(parse(room + "door a d 8 5 0 8.1 6 2 8 5 up crate\n"), "left or right");
+  Map m = parse(room + "material brick Brick.bmp 1 1 1.2 panel .6 .3 .2\nlook a brick floor none\nbox a 1 1 0 2 2 1 brick z+ crate\n");
+  CHECK(m.sectors[0].wall == "brick" && m.brushes[0].materials.size() == 6);
+  CHECK(std::count(m.brushes[0].materials.begin(), m.brushes[0].materials.end(), "crate") == 1);
+
+  // A door in a wall: shut it stops you, opened it lets you through and stands at a right angle.
+  const std::string wall = room + "box a 8 0 0 8.1 5.5 5 panel\nbox a 8 6.5 0 8.1 12 5 panel\ndoor a front 8 5.5 0 8.05 6.5 2.1 8 6.5 left crate\n";
+  QuickWorld d(parse(wall));
+  place(d, "a", {5, 6, 0}, 0);
+  run(d, 2, {1, 0, false});
+  CHECK(d.player.eye.x < 7.7f);
+  d.use();
+  CHECK(saw(d, "opened front"));
+  run(d, 1, {});
+  Box open = d.doorBox(0, true);
+  CHECK(near(open.min, {8, 6.5f, 0}, 1e-3f) && near(open.max, {9, 6.55f, 2.1f}, 1e-3f));
+  run(d, 1, {1, 0, false});
+  CHECK(d.player.eye.x > 9);
+  // It will not close on somebody standing in the doorway.
+  place(d, "a", {8.05f, 6, 0}, 1.5707963f);
+  d.doors[0].opening = false;
+  run(d, 1, {});
+  CHECK(d.doors[0].open > 0);
+  place(d, "a", {12, 6, 0}, 0);
+  run(d, 1, {});
+  CHECK(d.doors[0].open == 0);
+
+  World e(parse(room + "exit a 9 5 0 10 7 3 demo\n"));
+  run(e, 1, {1, 0, false});
+  CHECK(e.leaveFor.empty());
+  run(e, 3, {1, 0, false});
+  CHECK(e.leaveFor == "demo");
+}
+
 static void testInteraction() {
   QuickWorld w(loadMap(maps + "/ch01_earth_opening.p98map"));
   // Shoot the holding-chamber bulkhead from the opening room, through the portal.
@@ -701,6 +808,8 @@ int main() {
   testRips();
   testMines();
   testShooting();
+  testDestruction();
+  testHouseParts();
   testGuards();
   testInteraction();
   {  // The energy gun: slow pulses that push, hurt through portals, and drain a battery.

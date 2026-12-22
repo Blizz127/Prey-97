@@ -1,5 +1,6 @@
 // .p98map loader. The format is documented in docs/P98MAP.md.
 #pragma once
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -16,6 +17,7 @@ struct Sector {
   std::string name, theme;
   Box box;
   V3 up{0, 0, 1};  // gravity pulls the other way; one direction per room
+  std::string wall{}, floor{}, ceiling{};  // materials; empty: as the theme has it
 };
 struct Portal {
   std::string name;
@@ -59,12 +61,48 @@ struct DestructibleWall {
   std::string name;
   int sector{};
   Box box;
+  std::string material{"crate"};  // "none": the props that go with it are what is seen
+  std::string pieces;             // material of what is left of it; empty: its own
+  int health{3};                  // shots it takes
+  float blast{};                  // explodes this far around when it breaks
+  std::array<std::string, 6> sides{};  // x- x+ y- y+ z- z+ where they differ
+};
+// A surface for levels of our own: a picture of 1998, or a drawn stand-in without the files.
+struct Material {
+  std::string name, file;  // file "-": only the stand-in
+  float wide{}, high{};    // metres that one picture covers; 0: fitted to every face
+  float gain{1};
+  std::string standIn;
+  V3 tint;                 // of the stand-in
+};
+// A model that stands in a room.
+struct Prop {
+  int sector{};
+  std::string model;
+  V3 foot;
+  float yaw{};
+  int wall{-1};  // gone when this breaks
+};
+// Turns a quarter about a vertical edge.
+struct Door {
+  std::string name;
+  int sector{};
+  Box box;       // closed
+  V3 hinge;
+  bool leftwards{};  // counter-clockwise from above when it opens
+  std::string material;
+};
+// Walking in here ends the level.
+struct Exit {
+  int sector{};
+  Box box;
+  std::string map;
 };
 // Solid level geometry inside a sector.
 struct Brush {
   int sector{};
   Solid solid;
-  std::vector<std::string> materials;  // per face; "auto" follows the sector theme
+  std::vector<std::string> materials;  // per face; "auto" follows the sector theme, "none" is not drawn
 };
 struct CreatureSpawn {
   int sector{};
@@ -76,7 +114,8 @@ struct GuardSpawn {
   V3 feet;
   float yaw{};
 };
-// A free-standing portal, open from both sides, that may drift and spin.
+// A free-standing portal that may drift and spin. It is open from one side only: yaw is the way
+// one walks into it.
 struct RipSpawn {
   std::string name, target;
   int sector{}, link{-1};
@@ -135,6 +174,10 @@ struct Map {
   std::vector<DestructibleWall> walls;
   std::vector<Brush> brushes;
   std::vector<CreatureSpawn> creatures;
+  std::vector<Material> materials;
+  std::vector<Prop> props;
+  std::vector<Door> doors;
+  std::vector<Exit> exits;
   std::shared_ptr<const Prototype95> prototype;  // the 1995 map, if this one contains it
   int prototypeSector{-1};                       // which room it is
   // The 1995 map in the manner of 1998: smooth textures and coloured light. `tint` multiplies
@@ -152,6 +195,7 @@ struct Map {
   float spawnYaw{}, spawnPitch{};
 
   int findSector(const std::string& name) const;
+  int findMaterial(const std::string& name) const;
 };
 
 // Both throw std::runtime_error with "<source>:<line>: message".

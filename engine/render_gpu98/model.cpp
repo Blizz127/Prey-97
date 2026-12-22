@@ -12,9 +12,9 @@ const std::array<const char*, kBoneCount> kBoneNames = {
     "root", "pelvis", "chest", "head", "arm_r", "arm_l", "forearm_r", "forearm_l", "hand_r", "hand_l",
     "thigh_r", "thigh_l", "shin_r", "shin_l", "foot_r", "foot_l", "weapon"};
 
-struct Material { const char* name; Layer layer; float shine; };
-const Material kMaterials[] = {{"armor", kArmor, .5f}, {"cloth", kCloth, 0}, {"leather", kLeather, .12f}, {"metal", kMetal, .9f},
-                               {"skin", kFlesh, .06f}, {"wood", kLeather, .3f}, {"glow", kGlow, 0}, {"grown", kOrganic, .1f}};
+struct Stuff { const char* name; Layer layer; float shine; };
+const Stuff kMaterials[] = {{"armor", kArmor, .5f}, {"cloth", kCloth, 0}, {"leather", kLeather, .12f}, {"metal", kMetal, .9f},
+                               {"skin", kFlesh, .06f}, {"wood", kWood, .2f}, {"glow", kGlow, 0}, {"grown", kOrganic, .1f}, {"china", kPlaster, .5f}};
 
 M4 frameOf(V3 origin, V3 z, V3 hint) {
   z = normalize(z);
@@ -47,7 +47,16 @@ V3 Model::at(const std::string& name) const {
   throw std::runtime_error("model has no point " + name);
 }
 
-Model parseModel(std::istream& in, const std::string& source) {
+V3 Model::lightFrom() const {
+  float top = 0;
+  for (const auto& p : points)
+    if (p.first == "light") return p.second;
+  for (const Part& p : parts)
+    for (const Ring& r : p.rings) top = std::max(top, r.center.z + (p.alongX ? r.deep : 0));
+  return {0, 0, top + .12f};
+}
+
+Model parseModel(std::istream& in, const std::string& source, const FindLook& materials) {
   Model model;
   std::string line;
   bool both = false, open = false;
@@ -97,13 +106,22 @@ Model parseModel(std::istream& in, const std::string& source) {
       if (b == kBoneNames.end()) throw std::runtime_error(where + ": unknown bone " + bone);
       part.bone = int(b - kBoneNames.begin());
       bool known = false;
-      for (const Material& m : kMaterials)
+      for (const Stuff& m : kMaterials)
         if (material == m.name) { part.layer = m.layer; part.shine = m.shine; part.glows = m.layer == kGlow; known = true; }
-      if (!known) throw std::runtime_error(where + ": unknown material " + material);
+      const Look* look = known || !materials ? nullptr : materials(material);
+      if (!known && !look) throw std::runtime_error(where + ": unknown material " + material);
       for (int i = 0; i < 3; ++i) part.tint[i] = number_("color");
+      if (look) {
+        part.layer = look->layer;
+        part.tint = mul(part.tint, look->tint);
+        part.acrossU = part.alongV = 1;
+      }
       while (words >> option) {
         if (option == "hard") part.hard = true;
         else if (option == "x") part.alongX = true;
+        else if (option == "turn") part.turn = number_("degrees") * 0.01745329252f;
+        else if (option == "lit") part.glows = true;
+        else if (option == "wrap") { part.acrossU = number_("pictures around"); part.alongV = number_("pictures along"); }
         else if (option == "sides") part.sides = int(number_("number of sides"));
         else throw std::runtime_error(where + ": unknown option " + option);
       }
@@ -126,10 +144,10 @@ Model parseModel(std::istream& in, const std::string& source) {
   return model;
 }
 
-Model loadModel(const std::string& path) {
+Model loadModel(const std::string& path, const FindLook& materials) {
   std::ifstream in(path);
   if (!in) throw std::runtime_error("cannot open model " + path);
-  return parseModel(in, path);
+  return parseModel(in, path, materials);
 }
 
 void appendModel(std::vector<Vertex>& out, const Model& model, const Bones& bones, const Shine& light) {
@@ -146,7 +164,9 @@ void appendModel(std::vector<Vertex>& out, const Model& model, const Bones& bone
         float power = 2 / ring.square;
         float u = std::copysign(std::pow(std::abs(c), power), c), v = std::copysign(std::pow(std::abs(i), power), i);
         V3 p = part.alongX ? V3{0, u * ring.wide, v * ring.deep} : V3{u * ring.deep, v * ring.wide, 0};
-        at[size_t(r * n + s)] = point(bone, ring.center + p);
+        p = ring.center + p;
+        if (part.turn != 0) p = {p.x * std::cos(part.turn) - p.y * std::sin(part.turn), p.x * std::sin(part.turn) + p.y * std::cos(part.turn), p.z};
+        at[size_t(r * n + s)] = point(bone, p);
       }
     }
     auto pos = [&](int r, int s) { return at[size_t(r * n + (s % n + n) % n)]; };
@@ -157,7 +177,7 @@ void appendModel(std::vector<Vertex>& out, const Model& model, const Bones& bone
         for (int k : {r * n + s, r * n + (s + 1) % n, (r + 1) * n + s, (r + 1) * n + (s + 1) % n}) normal[size_t(k)] = normal[size_t(k)] + face;
       }
     auto vertex = [&](V3 p, V3 nrm, float u, float v) {
-      if (part.glows) return Vertex{p, {u, .5f, float(part.layer)}, part.tint, Lighting::kFullyLit};
+      if (part.glows) return Vertex{p, {u, part.layer == kGlow ? .5f : v, float(part.layer)}, part.tint, Lighting::kFullyLit};
       V3 lit = mul(light.soft * (.8f + .2f * nrm.z) + Lighting::shine(light.glows, p, nrm), part.tint);
       if (part.shine > 0) {
         V3 away = normalize(p - light.eye), mirrored = away - nrm * (2 * dot(away, nrm));
@@ -172,11 +192,13 @@ void appendModel(std::vector<Vertex>& out, const Model& model, const Bones& bone
       return Vertex{p, {u, v, float(part.layer)}, lit, Lighting::kFullyLit};
     };
     auto push = [&](std::initializer_list<Vertex> v) { out.insert(out.end(), v); };
-    float along = 0;
+    float along = 0, whole = 0;
+    for (int r = 0; r + 1 < rows; ++r) whole += length(part.rings[size_t(r + 1)].center - part.rings[size_t(r)].center);
     for (int r = 0; r + 1 < rows; ++r) {
       const Model::Ring &a = part.rings[size_t(r)], &b = part.rings[size_t(r + 1)];
       float next = along + std::max(length(b.center - a.center), std::abs(a.wide - b.wide)) * model.tiles;
-      float round = 4 * std::max(a.wide + a.deep, b.wide + b.deep) * model.tiles / 1.2f;
+      if (part.alongV > 0) next = along + length(b.center - a.center) / std::max(whole, 1e-4f) * part.alongV;
+      float round = part.acrossU > 0 ? part.acrossU : 4 * std::max(a.wide + a.deep, b.wide + b.deep) * model.tiles / 1.2f;
       for (int s = 0; s < n; ++s) {
         V3 p[4] = {pos(r, s), pos(r, s + 1), pos(r + 1, s + 1), pos(r + 1, s)};
         V3 flat = normalize(cross(p[2] - p[0], p[3] - p[1]));
@@ -185,7 +207,7 @@ void appendModel(std::vector<Vertex>& out, const Model& model, const Bones& bone
         for (int k = 0; k < 4; ++k) {
           int row = r + (k > 1), side = s + (k == 1 || k == 2);
           V3 nrm = part.hard ? flat : normalize(normal[size_t(row * n + side % n)]);
-          q[k] = vertex(p[k], nrm, float(side) / float(n) * round, k > 1 ? next : along);
+          q[k] = vertex(p[k], nrm, float(side) / float(n) * round, part.alongV > 0 ? 1 - (k > 1 ? next : along) : k > 1 ? next : along);
         }
         push({q[0], q[1], q[2], q[0], q[2], q[3]});
       }
@@ -194,7 +216,9 @@ void appendModel(std::vector<Vertex>& out, const Model& model, const Bones& bone
     for (int end : {0, rows - 1}) {  // lids
       const Model::Ring& ring = part.rings[size_t(end)];
       if (ring.wide < 1e-4f || ring.deep < 1e-4f) continue;
-      V3 middle = point(bone, ring.center), nrm = normalize(cross(pos(end, 1) - middle, pos(end, 0) - middle)) * (end ? -1.0f : 1.0f);
+      V3 centre = ring.center;
+      if (part.turn != 0) centre = {centre.x * std::cos(part.turn) - centre.y * std::sin(part.turn), centre.x * std::sin(part.turn) + centre.y * std::cos(part.turn), centre.z};
+      V3 middle = point(bone, centre), nrm = normalize(cross(pos(end, 1) - middle, pos(end, 0) - middle)) * (end ? -1.0f : 1.0f);
       for (int s = 0; s < n; ++s) {
         auto rim = [&](int k) {
           float a = (float(k) + .5f) / float(n) * 6.283185307f;

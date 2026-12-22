@@ -5,12 +5,12 @@ version 1
 sector hall blue 0 0 0 16 12 5
 sector vault amber 30 0 0 42 12 5
 mirror_floor vault 30 0 0 42 12 0.35
-rip gate_hall gate_vault hall 9 6 0 180 2.6
+rip gate_hall gate_vault hall 9 6 0 0 2.6
 rip_motion gate_hall 0 0 0 0 30
-rip gate_vault gate_hall vault 34 6 0 0 2.6
-rip drift_a drift_b hall 13 2.5 0 180 2
+rip gate_vault gate_hall vault 34 6 0 180 2.6
+rip drift_a drift_b hall 13 2.5 0 0 2
 rip_motion drift_a 0 7 0 12 0
-rip drift_b drift_a hall 3 10 0 -60 2
+rip drift_b drift_a hall 3 10 0 120 2
 light hall 4 6 4 0.7 0.85 1 10
 light hall 12 6 4 0.45 0.65 1 9
 light vault 36 3 4 1 0.7 0.35 10

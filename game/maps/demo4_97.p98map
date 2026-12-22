@@ -5,8 +5,8 @@ version 1
 base demo4
 
 # A pair of round portals in turning rings, from the start room to the far lower deck.
-rip start deck demo4 28.0 22.6 3.10 200 2.8
-rip deck start demo4 8.6 -12.0 -3.38 180 2.8
+rip start deck demo4 28.0 22.6 3.10 20 2.8
+rip deck start demo4 8.6 -12.0 -3.38 0 2.8
 rip_rings start
 rip_rings deck
 

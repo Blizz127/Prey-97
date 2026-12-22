@@ -1,0 +1,8 @@
+# An empty can.
+# Our own shapes, after the kinds of furniture in the 1997 pictures of the house.
+tiles 6
+part root metal .55 .12 .10 sides 12
+ring 0.000 0.000 0.000 0.0240 0.0240
+ring 0.000 0.000 0.008 0.0320 0.0320
+ring 0.000 0.000 0.110 0.0320 0.0320
+ring 0.000 0.000 0.120 0.0270 0.0270

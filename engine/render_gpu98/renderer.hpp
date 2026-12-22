@@ -5,6 +5,7 @@
 
 #include <array>
 #include <optional>
+#include <unordered_map>
 #include <vector>
 
 #include "model.hpp"
@@ -44,7 +45,7 @@ class Renderer {
     bool flipped{};
     Rect bounds;
   };
-  enum Pass { kOpaque, kMaskPush, kDepthReset, kMaskPop, kMirrorBlend, kPassCount };
+  enum Pass { kOpaque, kMaskPush, kDepthReset, kMaskPop, kMirrorBlend, kFireBlend, kPassCount };
 
   void release();
   void createResources(const World& world, LightOptions light);
@@ -65,6 +66,9 @@ class Renderer {
   void draw95(const View& view, Range range, bool sky);
   void drawSky(const View& view, const Sky& sky, float time);
   void draw(Pass pass, const View& view, SDL_GPUBuffer* buffer, Range range, float alpha = 1, float brightness = 1);
+  // Light on small things that hardly move, looked up again only when they have.
+  struct Lit { V3 at; std::vector<Lighting::Glow> glows; V3 soft; uint64_t used{}; };
+  const Lit& litAt(uint32_t id, int sector, V3 at, V3 up);
   void setScissor(const Rect& r);
   static bool projectBounds(const View& view, const V3 (&corners)[4], Rect& out);
 
@@ -89,10 +93,15 @@ class Renderer {
   };
   std::vector<Vertex> moving_;
   std::vector<Range> creatures_, rims_, mines_, guards_;
-  std::vector<Body> sparks_;
+  std::vector<Body> sparks_, chunks_, fires_;
+  std::vector<Range> doors_, decals_;
+  std::unordered_map<uint32_t, Lit> lit_;
+  uint64_t frame_{};
+  struct Flash { int sector{-1}; V3 at; float radius{1}; V3 color; } flash_;
+  V3 watcher_;
   Range gun_;
   bool showGun_{};
-  std::vector<std::array<Range, 2>> ripMasks_;  // for a viewer behind and in front of the normal
+  std::vector<Range> ripMasks_;
   std::vector<Body> bodies_;
   uint32_t movingCapacity_{};
   int targetWidth_{}, targetHeight_{};

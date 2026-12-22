@@ -33,8 +33,13 @@ World::World(Map m) : map(std::move(m)) {
   player.eye.z = std::max(player.eye.z, map.sectors[player.sector].box.min.z + kEyeHeight);
   player.yaw = map.spawnYaw;
   player.pitch = map.spawnPitch;
-  wallHealth.assign(map.walls.size(), kWallHealth);
-  for (const DestructibleWall& w : map.walls) wallSolids_.push_back(makeSolid(w.box));
+  for (const DestructibleWall& w : map.walls) {
+    wallHealth.push_back(w.health);
+    wallSolids_.push_back(makeSolid(w.box));
+  }
+  doors.resize(map.doors.size());
+  for (size_t i = 0; i < doors.size(); ++i)
+    for (bool open : {false, true}) doorSolids_.push_back(makeSolid(doorBox(int(i), open)));
   triggerFired.assign(map.triggers.size(), false);
   for (const GuardSpawn& p : map.guards) {
     Guard g;
@@ -55,7 +60,7 @@ void World::updateRips() {
     V3 normal = direction(standingFrame(up), forwardFrom(p.yaw + p.spin * time, 0));
     rips.push_back({p.sector, p.link, uprightFrame(foot, up, normal, p.half), p.half, {}, p.rings});
   }
-  if (mines.size() == 2 && mines[1].armed) {
+  if (minesOpen()) {
     float grown = std::clamp((time - minesOpened_) / kMineOpening, 0.02f, 1.0f);
     float half = kMineHalf * (1 - (1 - grown) * (1 - grown));
     int first = int(rips.size());
@@ -76,9 +81,9 @@ bool World::roomFor(const Player& p, float tolerance) const {
   Box shape{b.min - p.eye, b.max - p.eye};
   for (const Brush& brush : map.brushes)
     if (brush.sector == p.sector && penetrates(brush.solid, shape, p.eye, tolerance)) return false;
-  for (size_t i = 0; i < map.walls.size(); ++i)
-    if (map.walls[i].sector == p.sector && wallHealth[i] > 0 && penetrates(wallSolids_[i], shape, p.eye, tolerance)) return false;
-  return true;
+  bool clear = true;
+  loose(p.sector, [&](const Solid& s, int, int) { clear = clear && !penetrates(s, shape, p.eye, tolerance); });
+  return clear;
 }
 
 bool World::enterRip(const Rip& rip) {
@@ -117,7 +122,7 @@ void World::crossRips(V3 oldEye, const std::vector<Rip>& before) {
     if (now.sector != player.sector || was.sector != now.sector) continue;
     V3 a = oldEye - was.frame.center, b = player.eye - now.frame.center;
     float sa = dot(a, was.frame.normal), sb = dot(b, now.frame.normal);
-    if ((sa > 0) == (sb > 0)) continue;
+    if (sa > 0 || sb <= 0) continue;  // only from the front
     float f = sa / (sa - sb);
     float side = dot(a, was.frame.right) * (1 - f) + dot(b, now.frame.right) * f;
     float high = dot(a, was.frame.up) * (1 - f) + dot(b, now.frame.up) * f;
@@ -134,7 +139,16 @@ void World::throwMine() {
   if (player.sprinting || playerDead()) return;
   for (const Mine& m : mines)
     if (!m.armed) return;  // one in the air at a time
-  if (mines.size() == 2) {
+  if (mines.size() == 2 && !minesOpen()) {
+    minesOpened_ = time;
+    events.push_back("mines opened");
+    cues.push_back(Cue::kMines);
+    for (const Mine& o : mines) emit(Sound::kRipOpen, o.sector, o.position + map.sectors[size_t(o.sector)].up);
+    updateRips();
+    return;
+  }
+  if (minesOpen()) {
+    minesOpened_ = -1;
     mines.clear();
     events.push_back("mines closed");
     emitOwn(Sound::kRipClose, 0.7f);
@@ -174,12 +188,6 @@ void World::moveMine(Mine& m, float dt) {
     m.velocity = {};
     events.push_back("mine armed");
     emit(Sound::kMineLand, m.sector, m.position + up * 0.2f);
-    if (mines.size() == 2) {
-      minesOpened_ = time;
-      events.push_back("mines opened");
-      cues.push_back(Cue::kMines);
-      for (const Mine& o : mines) emit(Sound::kRipOpen, o.sector, o.position + map.sectors[size_t(o.sector)].up);
-    }
   } else {
     events.push_back("mine fizzled");
   }
@@ -271,8 +279,7 @@ Hit World::sweepSolids(V3 motion, const Portal* doorway) const {
     };
     for (const Brush& b : map.brushes)
       if (b.sector == sector) test(b.solid);
-    for (size_t i = 0; i < map.walls.size(); ++i)
-      if (map.walls[i].sector == sector && wallHealth[i] > 0) test(wallSolids_[i]);
+    loose(sector, [&](const Solid& s, int, int) { test(s); });
     for (size_t i = 0; i < guardBoxes_.size(); ++i)
       if (guardSectors_[i] == sector) test(guardBoxes_[i]);
   };
@@ -483,6 +490,7 @@ void World::substep(float dt, const Input& input) {
 
   for (size_t i = 0; i < guards.size(); ++i) updateGuard(int(i), dt);
   updateBolts(dt);
+  updateDoors(dt);
 
   for (size_t i = 0; i < map.triggers.size(); ++i) {
     const Trigger& t = map.triggers[i];
@@ -490,6 +498,11 @@ void World::substep(float dt, const Input& input) {
     triggerFired[i] = true;
     events.push_back("trigger " + t.name);
   }
+  for (const Exit& e : map.exits)
+    if (leaveFor.empty() && !playerDead() && e.sector == player.sector && overlaps(player.body(), e.box)) {
+      leaveFor = e.map;
+      events.push_back("leaving for " + e.map);
+    }
 }
 
 // [1995-verified] The program's own movement, apart from `ghost95`.
@@ -521,6 +534,7 @@ void World::step(float dt, const Input& input) {
   if (map.exact95) return step95(dt, input);
   int n = std::max(1, int(std::ceil(dt / kMaxStep)));
   for (int i = 0; i < n; ++i) substep(dt / float(n), input);
+  updateChunks(dt);
 }
 
 RayHit World::trace(int sector, V3 origin, V3 dir, float range, Targets targets) const {
@@ -537,22 +551,21 @@ RayHit World::trace(int sector, V3 origin, V3 dir, float range, Targets targets)
       if (t < exit) { exit = std::max(t, 0.0f); axis = i; }
     }
     Hit nearest;
-    int wall = -1;
-    auto test = [&](const Solid& solid, int index) {
+    int wall = -1, door = -1;
+    auto test = [&](const Solid& solid, int index, int leaf) {
       Hit h = sweep(solid, {}, origin, dir * exit);
-      if (h.t < nearest.t) { nearest = h; wall = index; }
+      if (h.t < nearest.t) { nearest = h; wall = index; door = leaf; }
     };
     for (const Brush& b : map.brushes)
-      if (b.sector == sector) test(b.solid, -1);
-    for (size_t w = 0; w < map.walls.size(); ++w)
-      if (map.walls[w].sector == sector && wallHealth[w] > 0) test(wallSolids_[w], int(w));
+      if (b.sector == sector) test(b.solid, -1, -1);
+    loose(sector, test);
 
     float reach = exit * nearest.t;
     int rip = -1;
     for (size_t i = 0; i < rips.size(); ++i) {
       const Rip& r = rips[i];
       float along = dot(dir, r.frame.normal);
-      if (r.sector != sector || int(i) == skip || std::abs(along) < 1e-6f) continue;
+      if (r.sector != sector || int(i) == skip || along < 1e-6f) continue;
       float t = dot(r.frame.center - origin, r.frame.normal) / along;
       V3 d = origin + dir * t - r.frame.center;
       if (t < 0 || t >= reach || !r.opensAt(r.frame.center + d)) continue;
@@ -617,6 +630,7 @@ RayHit World::trace(int sector, V3 origin, V3 dir, float range, Targets targets)
     }
     if (rip < 0) {
       hit.wall = wall;
+      hit.door = door;
       hit.normal = nearest.normal;
       if (nearest.t < 1) return hit;
       hit.normal = {};

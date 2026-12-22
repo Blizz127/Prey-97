@@ -23,6 +23,8 @@
   "rip_open": {"seconds": 1.4, "text": "A rip in space tearing open, long groaning sub-bass swell that rises into an energy beam, deep, bass-heavy and sustained, 1990s science fiction game"},
   "rip_close": {"seconds": 0.9, "text": "A powerful energy beam being pulled back and collapsing, falling sub-bass drone that dies away, deep, bass-heavy and sustained, 1990s science fiction game"},
   "break": {"seconds": 1.2, "text": "Steel wall panel bursting apart, one dense low explosion with a long rumbling body and falling metal, deep, bass-heavy and sustained, 1990s science fiction game"},
+  "explosion": {"seconds": 3, "text": "Huge deep explosion close by, a hard crack, then a long rolling bass rumble and falling debris, 1990s first person shooter game"},
+  "door": {"seconds": 1, "text": "Old wooden house door swings on slightly creaking hinges, latch click, close, dry, no music"},
   "rip_hum": {"seconds": 6, "loop": true, "text": "Steady hum of a huge alien machine hovering, almost only sub-bass with a slow throb, seamless loop, 1990s science fiction game"},
   "ambience": {"seconds": 20, "loop": true, "text": "Dark interior of a vast alien ship, distant machinery, low rumble, faint air vents, uneasy, no melody, no voices"}
 }
