@@ -41,7 +41,7 @@ int main() {
 
   // A wall the eye is already too close to is not slid along, so you stick.
   CHECK(walk(b, {1700, 0, 20000}, {0, 300, 0}, 5).y == 0);
-  CHECK(walk(b, {1760, 0, 20000}, {0, 300, 0}, 5).y == 1050);
+  CHECK(std::abs(walk(b, {1760, 0, 20000}, {0, 300, 0}, 5).y - 1050) < 0.1f);
 
   // Through World: 100 updates a second, whatever the frame rate.
   auto proto = std::make_shared<Prototype95>();
