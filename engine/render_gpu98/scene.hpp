@@ -47,6 +47,11 @@ void appendBox(std::vector<Vertex>& out, const Box& box, const M4& place, const 
 void appendDecal(std::vector<Vertex>& out, const Decal& d, V3 light);
 // Fire, seen from `eye`: bright parts of a picture, to be added to what is behind.
 void appendBlast(std::vector<Vertex>& out, const Blast& b, V3 up, V3 eye, float age);
+// A fire that burns on, `t` seconds in.
+void appendFlames(std::vector<Vertex>& out, V3 foot, V3 up, float size, V3 eye, float t);
+// Letters over the finished picture. Positions are those of the screen, -1 to 1; `high` is a letter's height.
+void appendText(std::vector<Vertex>& out, const std::string& text, float left, float top, float high, float aspect, V3 color);
+float textWidth(const std::string& text, float high, float aspect);
 void appendGlow(std::vector<Vertex>& out, V3 center, float radius, V3 color, V3 eye, float turn = 0);
 
 // Appends the animated, Gouraud-lit creature at time t.
@@ -63,7 +68,7 @@ struct HeldGun {
   float bob{}, stride{}; // walking
   int turned{};          // chambers the cylinder has moved on
   float raised{1};       // 0..1 while it is drawn
-  bool blaster{};        // else the revolver
+  bool blaster{}, melee{};  // else the revolver
   float side{};          // blaster: which barrel fired, -1 or 1
 };
 // Gun space (forward +x, left +y, up +z) to the world, with the kick, sway and so on in it.
@@ -81,7 +86,7 @@ void appendPortalMask(std::vector<Vertex>& out, const PortalFrame& frame, float 
 
 constexpr int kTextureSize = 256;
 enum Layer { kPanel, kFloor, kCeiling, kOrganic, kCrate, kTrim, kSkin, kGlow, kArmor, kCloth, kLeather, kMetal, kFlesh,
-             kPlaster, kPlanks, kTiles, kDirt, kRug, kRock, kStone, kWood, kFire, kShock, kLayerCount };
+             kPlaster, kPlanks, kTiles, kDirt, kRug, kRock, kStone, kWood, kFire, kShock, kFont, kLayerCount };
 std::vector<uint8_t> buildTexture(int layer);  // RGBA8, kTextureSize squared
 // A 64x64 picture made four times as large: smooth, crisp again, with relief and grain.
 std::vector<uint8_t> enlarge(const std::vector<uint8_t>& rgba, float relief, int seed);

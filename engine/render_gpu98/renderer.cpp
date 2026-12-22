@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <sstream>
 #include <stdexcept>
 
 #include "shaders/generated.hpp"
@@ -204,6 +205,10 @@ void Renderer::createResources(const World& world, LightOptions light) {
     playerModel_ = loadModel(folder + "player.p98model");
     handModel_ = loadModel(folder + "hand.p98model");
     blasterModel_ = loadModel(folder + "blaster.p98model");
+    if (std::any_of(world.map.guards.begin(), world.map.guards.end(), [](const GuardSpawn& g) { return g.beast; })) beastModel_ = loadModel(folder + "beast.p98model");
+    wrenchModel_ = loadModel(folder + "wrench.p98model");
+    crowbarModel_ = loadModel(folder + "crowbar.p98model");
+    for (const Item& t : world.map.items) itemModels_.push_back(loadModel(folder + t.model + ".p98model"));
   }
   SDL_GPUBufferCreateInfo buffer{};
   buffer.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
@@ -448,6 +453,10 @@ void Renderer::drawView(const World& world, const View& view) {
   }
   for (size_t i = 0; i < map.doors.size(); ++i)
     if (map.doors[i].sector == view.sector) draw(kOpaque, view, movingVertices_, doors_[i]);
+  for (size_t i = 0; i < map.items.size(); ++i)
+    if (map.items[i].sector == view.sector && !world.itemTaken[i]) draw(kOpaque, view, movingVertices_, items_[i]);
+  for (size_t i = 0; i < map.stations.size(); ++i)
+    if (map.stations[i].sector == view.sector) draw(kOpaque, view, movingVertices_, stations_[i]);
   for (const Body& b : chunks_)
     if (b.sector == view.sector) draw(kOpaque, view, movingVertices_, b.range);
   for (size_t i = 0; i < world.decals.size(); ++i)
@@ -580,6 +589,49 @@ void Renderer::buildMovingParts(const World& world) {
     ripMasks_.push_back(record([&] { appendPortalMask(moving_, p.frame, p.half, p.rings); }));
   }
   const size_t looks = world.map.materials.size();
+  items_.clear();
+  stations_.clear();
+  auto standing = [&](V3 foot, float yaw, int sector) {
+    M4 turn;
+    turn.at(0, 0) = turn.at(1, 1) = std::cos(yaw);
+    turn.at(1, 0) = std::sin(yaw);
+    turn.at(0, 1) = -std::sin(yaw);
+    M4 place = standingFrame(world.map.sectors[size_t(sector)].up) * turn;
+    for (int k = 0; k < 3; ++k) place.at(k, 3) = foot[k];
+    return place;
+  };
+  for (size_t i = 0; i < world.map.items.size(); ++i) {
+    const Item& t = world.map.items[i];
+    V3 up = world.map.sectors[size_t(t.sector)].up;
+    const Lit& l = litAt(0x90000000u + uint32_t(i), t.sector, t.foot + up * .3f, up);
+    // A slow gleam, so that it is not overlooked.
+    float gleam = .10f + .22f * std::pow(std::max(0.0f, std::sin(world.time * 2.4f)), 6.0f);
+    Bones bones;
+    bones[kRoot] = standing(t.foot, t.yaw, t.sector);
+    items_.push_back(record([&] { if (!world.itemTaken[i]) appendModel(moving_, itemModels_[i], bones, {l.glows, l.soft + V3{gleam, gleam, gleam}, watcher_}); }));
+  }
+  for (size_t i = 0; i < world.map.stations.size(); ++i) {
+    const HealthStation& s = world.map.stations[i];
+    V3 up = world.map.sectors[size_t(s.sector)].up;
+    const Lit& l = litAt(0xa0000000u + uint32_t(i), s.sector, s.position + s.out * .4f, up);
+    M4 place;  // x out of the wall
+    V3 y = cross(up, s.out), axes[3] = {s.out, y, up};
+    for (int a = 0; a < 3; ++a) {
+      for (int k = 0; k < 3; ++k) place.at(a, k) = axes[k][a];
+      place.at(a, 3) = s.position[a];
+    }
+    float left = world.stationCharge[i] / kStationCharge;
+    Look shell{kArmor, {.75f, .77f, .8f}, {}, 2, 2}, dark{kMetal, {.16f, .17f, .19f}, {}, 2, 2}, red{kGlow, V3{1.5f, .16f, .12f} * (left > 0 ? 1.0f : .15f), {}, 1, 1}, green{kGlow, {.25f, 1.5f, .45f}, {}, 1, 1};
+    stations_.push_back(record([&] {
+      appendBox(moving_, {{0, -.20f, -.28f}, {.12f, .20f, .28f}}, place, shell, l.glows, l.soft);
+      appendBox(moving_, {{.12f, -.15f, -.24f}, {.125f, -.05f, .06f}}, place, dark, l.glows, l.soft);
+      const std::vector<Lighting::Glow> none;
+      const V3 lit{1, 1, 1};
+      if (left > 0) appendBox(moving_, {{.12f, -.14f, -.23f}, {.13f, -.06f, -.23f + .28f * left}}, place, green, none, lit * .6f);
+      appendBox(moving_, {{.12f, .035f, -.02f}, {.128f, .085f, .18f}}, place, red, none, lit * .6f);  // a cross
+      appendBox(moving_, {{.12f, -.04f, .055f}, {.128f, .16f, .105f}}, place, red, none, lit * .6f);
+    }));
+  }
   for (size_t i = 0; i < world.map.doors.size(); ++i) {
     const Door& d = world.map.doors[i];
     float a = world.doorAngle(int(i));
@@ -612,6 +664,10 @@ void Renderer::buildMovingParts(const World& world) {
   }
   std::erase_if(lit_, [&](const auto& l) { return l.second.used + 120 < frame_; });
   flash_ = {};
+  for (const Fire& f : world.map.fires) {
+    V3 up = world.map.sectors[size_t(f.sector)].up;
+    fires_.push_back({f.sector, f.foot, record([&] { appendFlames(moving_, f.foot, up, f.size, watcher_, world.time); })});
+  }
   for (const Blast& b : world.blasts) {
     float t = world.time - b.at;
     fires_.push_back({b.sector, b.position, record([&] { appendBlast(moving_, b, world.map.sectors[size_t(b.sector)].up, watcher_, t); })});
@@ -635,6 +691,25 @@ void Renderer::buildMovingParts(const World& world) {
   };
   for (const Guard& g : world.guards) {
     Pose p;
+    if (!g.present) {
+      guards_.push_back({});
+      continue;
+    }
+    if (g.beast) {
+      p.walked = g.walked;
+      p.stride = std::min(length(g.velocity) / 2.2f, 1.0f);
+      p.breath = world.time + float(guards_.size()) * 1.7f;
+      p.ready = g.charge >= 0 ? g.charge : 0;
+      float bit = world.time - (g.nextShot - 1.0f);
+      p.hurt = g.charge < 0 && bit > -.2f && bit < .25f ? 1 - std::abs(bit) * 4 : 0;
+      p.aimPitch = g.state == Guard::kAlert ? 1 : g.state == Guard::kPain ? .8f : 0;
+      p.fallen = g.state == Guard::kDead ? 1 : g.state == Guard::kDying ? std::min((world.time - g.since) / 0.8f, 1.0f) : 0;
+      M4 place = world.guardPlace(g);
+      Shine shine{light.probe(g.sector, point(place, {0, 0, 1.3f})), light.ambient(g.sector) + light.bouncedBelow(g.sector, point(place, {0, 0, 1}), -direction(place, {0, 0, 1})), watcher};
+      shine.soft = shine.soft * 1.6f + V3{.03f, .03f, .035f} + V3{.7f, .2f, .12f} * std::max(0.0f, 1 - (world.time - g.hurtAt) * 5);
+      guards_.push_back(record([&] { appendModel(moving_, beastModel_, poseBeast(p, place), shine); }));
+      continue;
+    }
     p.armed = true;
     p.walked = g.walked;
     p.stride = std::min(length(g.velocity) / 1.5f, 1.0f);
@@ -675,6 +750,29 @@ void Renderer::buildMovingParts(const World& world) {
     spark(h.sector, h.position + h.normal * (0.03f + 0.1f * age), 0.09f * (1 - age), h.flesh ? V3{1, .15f, .1f} : h.pulse ? V3{.5f, 1, 1.1f} : V3{1, .8f, .4f});
   }
 
+  text_ = textBack_ = {};
+  if (showGun_ && !world.message.empty() && world.time - world.messageAt < 5) {
+    float aspect = screenAspect_, high = .062f;
+    // As many lines as it takes, broken between words.
+    std::vector<std::string> lines(1);
+    size_t most = size_t(1.7f / (high * (6 / 7.0f) / aspect));
+    std::istringstream words(world.message);
+    for (std::string word; words >> word;) {
+      if (!lines.back().empty() && lines.back().size() + 1 + word.size() > most) lines.emplace_back();
+      lines.back() += (lines.back().empty() ? "" : " ") + word;
+    }
+    float fade = std::clamp((5 - (world.time - world.messageAt)) * 2, 0.0f, 1.0f), top = -.42f, wide = 0;
+    for (const auto& l : lines) wide = std::max(wide, textWidth(l, high, aspect));
+    textBack_ = record([&] {
+      float x = wide / 2 + .04f, y1 = top + .04f, y0 = top - high * (1.5f * float(lines.size()) - .5f) - .04f;
+      auto at = [&](float px, float py) { return Vertex{{px, py, 0}, {0, 0, float(kPlaster)}, {0, 0, 0}, Lighting::kFullyLit}; };
+      for (const Vertex& v : {at(-x, y0), at(x, y0), at(x, y1), at(-x, y0), at(x, y1), at(-x, y1)}) moving_.push_back(v);
+    });
+    text_ = record([&] {
+      for (size_t i = 0; i < lines.size(); ++i) appendText(moving_, lines[i], -textWidth(lines[i], high, aspect) / 2, top - high * 1.5f * float(i), high, aspect, V3{1, .95f, .8f} * fade);
+    });
+  }
+
   gun_ = {};
   if (showGun_ && !world.playerDead()) gun_ = record([&] {
     const Player& p = world.player;
@@ -690,12 +788,16 @@ void Renderer::buildMovingParts(const World& world) {
     g.stride = p.grounded ? std::min(length(p.velocity) / 1.8f, 1.5f) : 0.0f;
     g.turned = kCylinder - p.rounds;
     g.blaster = p.weapon == Player::kBlaster;
+    g.melee = p.weapon == Player::kWrench;
     g.side = p.pulses % 2 ? 1.0f : -1.0f;
     g.raised = (world.time - p.switchedAt) / kSwitchTime;
     M4 place = gunPlace(g);
     GunLight shine = gunLight(light, g);
     Bones hold;
-    if (g.blaster) {
+    if (g.melee) {
+      hold[kRoot] = place;
+      appendModel(moving_, p.crowbar ? crowbarModel_ : wrenchModel_, hold, {shine.glows, shine.soft, g.eye});
+    } else if (g.blaster) {
       hold[kRoot] = place;
       appendModel(moving_, blasterModel_, hold, {shine.glows, shine.soft, g.eye});
       if (g.sinceShot < 0.05f) appendSpark(moving_, point(place, blasterModel_.at(g.side > 0 ? "muzzle_a" : "muzzle_b") + V3{.02f, 0, 0}), 0.03f * (1 - 0.6f * g.sinceShot / 0.05f), {.5f, 1.2f, 1.5f});
@@ -755,6 +857,7 @@ void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const 
 
   watcher_ = options.camera ? options.camera->eye : world.player.viewEye();
   showGun_ = options.crosshair && !options.camera && !world.map.exact95;
+  screenAspect_ = float(width) / float(height);
   buildMovingParts(world);
   if (uint32_t size = uint32_t(moving_.size() * sizeof(Vertex))) {
     if (size > movingCapacity_) {
@@ -807,6 +910,14 @@ void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const 
     draw(kDepthReset, View{}, staticVertices_, scene_->fullscreen);
     draw(kOpaque, view, movingVertices_, gun_);
   }
+  if (text_.count) {
+    setScissor(view.bounds);
+    draw(kDepthReset, View{}, staticVertices_, scene_->fullscreen);
+    View flat;
+    flat.view = flat.viewProj = M4{};
+    draw(kMirrorBlend, flat, movingVertices_, textBack_, .5f);
+    draw(kFireBlend, flat, movingVertices_, text_, -1);
+  }
   SDL_EndGPURenderPass(pass_);
 
   SDL_GPUColorTargetInfo target{};
@@ -830,7 +941,7 @@ void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const 
                       options.crosshair && world.playerDead() ? std::clamp(world.time - world.diedTime, 0.0f, 1.0f) : 0.0f,
                       std::exp(-world.heart * 5) * (health > 0 ? 1.0f : 0.0f),
                       world.reloading() ? std::clamp(1 - (p.readyAt - world.time) / kReloadTime, 0.0f, 1.0f) : 0.0f,
-                      p.weapon == Player::kBlaster ? p.battery : -1.0f, world.time};
+                      p.weapon == Player::kBlaster ? p.battery : p.weapon == Player::kWrench ? 2.0f : -1.0f, world.time};
   SDL_PushGPUFragmentUniformData(cmd, 0, params, sizeof params);
   SDL_DrawGPUPrimitives(pass_, 3, 1, 0, 0);
   SDL_EndGPURenderPass(pass_);

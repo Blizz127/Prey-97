@@ -1,0 +1,18 @@
+# A round medallion on a cord.
+tiles 8
+point light 0 0 .4
+part root metal .72 .58 .30 sides 18
+ring 0 0 .002 .052 .052
+ring 0 0 .010 .056 .056
+ring 0 0 .013 .046 .046
+part root glow .10 .55 .50 sides 8
+ring 0 0 .0131 .018 .018
+ring 0 0 .020 .006 .006
+part root leather .22 .14 .09 x sides 5
+ring -.19 .06 .005 .004 .004
+ring -.12 .05 .005 .004 .004
+ring -.04 .02 .008 .004 .004
+part root leather .22 .14 .09 x sides 5
+ring -.19 .05 .005 .004 .004
+ring -.12 -.03 .005 .004 .004
+ring -.04 -.01 .008 .004 .004

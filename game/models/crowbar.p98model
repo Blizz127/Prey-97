@@ -1,0 +1,12 @@
+# A crowbar, held in the fist. Origin: the middle of the grip, z along the bar.
+tiles 6
+part root metal .50 .13 .10 sides 6 hard
+ring 0 0 -.16 .006 .012 3
+ring 0 0 -.13 .010 .010 3
+ring 0 0 .36 .010 .010 3
+ring .012 0 .40 .011 .012 3
+ring .045 0 .425 .012 .012 3
+part root metal .52 .15 .12 x sides 6 hard
+ring .035 0 .425 .012 .013 3
+ring .075 0 .418 .014 .010 3
+ring .110 0 .398 .016 .004 3

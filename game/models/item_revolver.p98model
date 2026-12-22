@@ -1,0 +1,16 @@
+# The revolver, lying on its side. Barrel along x.
+tiles 8
+point light 0 0 .4
+part root metal .42 .43 .48 x sides 8
+ring .02 0 .022 .010 .010
+ring .17 0 .022 .009 .009
+part root metal .34 .35 .39 x sides 10
+ring -.045 -.004 .022 .021 .021
+ring .005 -.004 .022 .021 .021
+part root metal .28 .29 .33 x sides 6 hard
+ring -.075 -.004 .022 .010 .012 3
+ring .01 .004 .022 .012 .011 3
+part root wood .40 .22 .13 x sides 8
+ring -.150 -.105 .020 .014 .015
+ring -.105 -.055 .021 .016 .014
+ring -.068 -.015 .022 .013 .012

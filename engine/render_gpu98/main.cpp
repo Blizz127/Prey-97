@@ -62,13 +62,15 @@ const char* kUsage = R"(usage: prey_gpu98 [options]
     --weapon=N        hold weapon 1 (revolver) or 2 (energy gun)
     --nuke=MS         launch the energy gun's nuke, then wait so many milliseconds
     --use             open the door in front, then wait 1 s
+    --continue        go on from the latest saved game
+    --saves=DIR       where saved games are, instead of the usual place
     --shots=N         fire N times, one after another
     --walk=SECONDS    simulate holding forward before the capture
-controls: 1 and 2 or the mouse wheel change weapons,
+controls: 1, 2, 3 or the mouse wheel change weapons, F5 saves, F9 loads,
           WASD run, shift sprint (no firing), alt walk, mouse look, space jump,
           left mouse fire (or restart when dead),
           right mouse throw a portal mine, throw the second, switch them on,
-          middle mouse or F launch the energy gun's nuke, E open doors,
+          middle mouse or F launch the energy gun's nuke, E use (doors, switches; hold at a health station),
           F1 dither, Esc quit
 )";
 
@@ -76,7 +78,8 @@ struct Options {
   std::string game, voices, voiceSet{"1998"}, scene, map, prototypeRoot, assets95, textures, demo, capture, pose, push, mines, sounds;
   bool check{}, dither{true}, hud{};
   int demoFrame{0}, portalDepth{3}, bounces{3}, internalHeight{0}, width{1280}, height{720}, volume{70}, shots{}, weapon{1}, nuke{-1};
-  bool use{};
+  bool use{}, resume{};
+  std::string saves;
   float walk{}, wait{};
 };
 
@@ -118,9 +121,11 @@ Options parseArgs(int argc, char** argv) {
     else if (a == "--wait") o.wait = float(integer(value, 0, 600, "--wait"));
     else if (a == "--voices") o.voices = value;
     else if (a == "--voice-set") o.voiceSet = value;
-    else if (a == "--weapon") o.weapon = integer(value, 1, 2, "--weapon");
+    else if (a == "--weapon") o.weapon = integer(value, 1, 3, "--weapon");
     else if (a == "--nuke") o.nuke = integer(value, 0, 20000, "--nuke");
     else if (a == "--use") o.use = true;
+    else if (a == "--continue") o.resume = true;
+    else if (a == "--saves") o.saves = value;
     else if (a == "--shots") o.shots = integer(value, 0, 60, "--shots");
     else if (a == "--walk") o.walk = float(integer(value, 0, 600, "--walk"));
     else if (a == "--portal-depth") o.portalDepth = integer(value, 0, 8, "--portal-depth");
@@ -290,6 +295,50 @@ std::vector<std::string> voiceFolders(const Options& o, const Game& game) {
 
 using Level = std::unique_ptr<prey::World>;
 
+// Two saved games: the one the player makes, and one from the start of the latest level.
+constexpr const char *kQuick = "quick.save", *kAuto = "level.save";
+class Saves {
+ public:
+  explicit Saves(const std::string& folder) : folder_(folder) {
+    if (!folder_.empty()) {
+      std::error_code ignored;
+      std::filesystem::create_directories(folder_, ignored);
+    } else if (char* own = SDL_GetPrefPath("Prey97", "Prey97")) {
+      folder_ = own;
+      SDL_free(own);
+    }
+  }
+  bool write(const char* name, const std::string& scene, const prey::World& world) const {
+    if (folder_.empty()) return false;
+    // First beside the old one, so that a failure never costs a saved game.
+    const std::filesystem::path to = folder_ / name, part = folder_ / (std::string(name) + ".part");
+    {
+      std::ofstream out(part, std::ios::binary);
+      out << scene << "\n" << world.save();
+      if (!out.flush()) return false;
+    }
+    std::error_code failed;
+    std::filesystem::rename(part, to, failed);
+    return !failed;
+  }
+  // Returns the level's name, or nothing.
+  std::string read(const char* name, std::string& saved) const {
+    std::ifstream in(folder_ / name, std::ios::binary);
+    std::string scene;
+    if (!in || !std::getline(in, scene) || scene.find_first_of("/\\.") != std::string::npos) return {};
+    saved.assign(std::istreambuf_iterator<char>(in), {});
+    return scene;
+  }
+  const char* newer() const {
+    std::error_code a, b;
+    auto quick = std::filesystem::last_write_time(folder_ / kQuick, a), level = std::filesystem::last_write_time(folder_ / kAuto, b);
+    return a ? kAuto : b || quick >= level ? kQuick : kAuto;
+  }
+
+ private:
+  std::filesystem::path folder_;
+};
+
 int play(Level level, const Options& o, const Game& game, prey::RenderOptions render, const std::vector<prey::CameraPose>& demo,
          const std::function<Level(const std::string&)>& open) {
   SdlSession sdl(false);
@@ -319,9 +368,20 @@ int play(Level level, const Options& o, const Game& game, prey::RenderOptions re
     std::cout << "sound: off (" << SDL_GetError() << ")\n";
   SDL_SetWindowRelativeMouseMode(window.w, true);
 
+  Saves saves(o.saves);
+  std::string scene = o.scene;
+  const char* wanted = nullptr;  // a saved game to load
+  if (o.resume) wanted = saves.newer();
+  else if (!viewer && o.map.empty()) saves.write(kAuto, scene, *level);
   Uint64 last = SDL_GetTicksNS(), frames = 0, played = 0, slowest = 0;
   for (bool running = true; running;) {
     prey::World& world = *level;
+    // After a death: back to the player's own save if it is from this level, else to its start.
+    bool diedWithSave = false;
+    if (world.playerDead()) {
+      std::string ignored;
+      diedWithSave = saves.read(kQuick, ignored) == scene && std::string(saves.newer()) == kQuick;
+    }
     prey::Input input;
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
@@ -330,12 +390,20 @@ int play(Level level, const Options& o, const Game& game, prey::RenderOptions re
       if (viewer && e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) continue;
       if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT) {
         if (!world.playerDead()) world.pullTrigger();
-        else if (world.time - world.diedTime > 1) world.restart();
+        else if (world.time - world.diedTime > 1) {
+          if (diedWithSave) wanted = kQuick;
+          else world.restart();
+        }
       }
       if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_RIGHT) world.throwMine();
       if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_MIDDLE) world.launchNuke();
       if (e.type == SDL_EVENT_MOUSE_WHEEL && !viewer && e.wheel.y != 0)
-        world.takeWeapon(world.player.weapon == prey::Player::kRevolver ? prey::Player::kBlaster : prey::Player::kRevolver);
+        for (int i = 1; i < 3; ++i) {  // the next one that the player has
+          auto next = prey::Player::Weapon((int(world.player.weapon) + (e.wheel.y < 0 ? i : 3 - i)) % 3);
+          if (!world.player.has[next]) continue;
+          world.takeWeapon(next);
+          break;
+        }
       if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
         if (e.key.key == SDLK_ESCAPE) running = false;
         if (viewer) {
@@ -348,12 +416,19 @@ int play(Level level, const Options& o, const Game& game, prey::RenderOptions re
         if (e.key.key == SDLK_E) world.use();
         if (e.key.key == SDLK_1) world.takeWeapon(prey::Player::kRevolver);
         if (e.key.key == SDLK_2) world.takeWeapon(prey::Player::kBlaster);
+        if (e.key.key == SDLK_3) world.takeWeapon(prey::Player::kWrench);
+        if (e.key.key == SDLK_F5 && !world.playerDead()) {
+          bool ok = saves.write(kQuick, scene, world);
+          world.say(ok ? "Saved." : "The game could not be saved.");
+        }
+        if (e.key.key == SDLK_F9) wanted = kQuick;
         if (e.key.key == SDLK_F1) render.dither16 = !render.dither16;
         if (e.key.key == SDLK_F2) { world.player.fastFire = !world.player.fastFire; world.events.push_back(world.player.fastFire ? "fast fire on" : "fast fire off"); }
       }
     }
     const bool* k = SDL_GetKeyboardState(nullptr);
     // The energy gun keeps firing while the button is down.
+    if (!viewer && k[SDL_SCANCODE_E]) world.keepUsing(float(double(SDL_GetTicksNS() - last) * 1e-9));
     if (!viewer && world.player.weapon == prey::Player::kBlaster && (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK)) world.pullTrigger();
     input.forward = float(k[SDL_SCANCODE_W]) - float(k[SDL_SCANCODE_S]);
     input.strafe = float(k[SDL_SCANCODE_D]) - float(k[SDL_SCANCODE_A]);
@@ -371,16 +446,32 @@ int play(Level level, const Options& o, const Game& game, prey::RenderOptions re
     ++frames;
     if (frames > 5) slowest = std::max(slowest, SDL_GetTicksNS() - now);
     played += SDL_GetTicksNS() - now;
-    if (!world.leaveFor.empty()) {
-      const prey::Player was = world.player;
-      Level next = open(world.leaveFor);
-      prey::Player& p = next->player;
-      p.health = was.health;
-      p.weapon = was.weapon;
-      p.rounds = was.rounds;
-      p.battery = was.battery;
+    if (!world.leaveFor.empty() || wanted) {
+      std::string to = world.leaveFor, saved;
+      const prey::Kit kit = world.kit();
+      if (wanted) {
+        to = saves.read(wanted, saved);
+        wanted = nullptr;
+        if (to.empty()) {
+          world.say("There is no saved game.");
+          continue;
+        }
+      }
+      Level next = open(to);
+      if (saved.empty()) next->arrive(kit);
+      else {
+        try {
+          next->load(saved);
+        } catch (const std::exception& e) {
+          std::cout << "load: " << e.what() << "\n";
+          world.say("That game was saved by another version.");
+          continue;
+        }
+      }
       renderer.reset();  // before the level that it refers to
       level = std::move(next);
+      scene = to;
+      if (saved.empty()) saves.write(kAuto, scene, *level);
       renderer.emplace(window.w, *level, lightOptions(o));
       printLighting(*renderer);
       last = SDL_GetTicksNS();
@@ -454,8 +545,8 @@ int main(int argc, char** argv) {
       if (!(in >> d.x >> c1 >> d.y >> c2 >> d.z)) throw std::runtime_error("--push needs X,Y,Z");
       world.push(d);
     }
-    if (o.weapon == 2) {
-      world.takeWeapon(prey::Player::kBlaster);
+    if (o.weapon != 1) {
+      world.takeWeapon(o.weapon == 2 ? prey::Player::kBlaster : prey::Player::kWrench);
       for (int i = 0; i < 40; ++i) world.step(1 / 60.f, {});
     }
     if (o.use) {

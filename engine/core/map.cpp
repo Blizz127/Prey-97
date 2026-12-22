@@ -1,5 +1,7 @@
 #include "map.hpp"
 
+#include "sound.hpp"
+
 #include <algorithm>
 #include <fstream>
 #include <sstream>
@@ -23,6 +25,12 @@ struct LineReader {
   std::string word(const char* what) {
     std::string s;
     if (!(in >> s)) fail(std::string("expected ") + what);
+    return s;
+  }
+  std::string rest() {
+    std::string s;
+    std::getline(in >> std::ws, s);
+    while (!s.empty() && (s.back() == ' ' || s.back() == '\r')) s.pop_back();
     return s;
   }
   float number(const char* what) {
@@ -212,6 +220,12 @@ Map parseMap(std::istream& in, const std::string& source, const Base95& base95) 
     auto sideOf = [&](const std::string& s) {
       if (s.size() != 2 || s[0] < 'x' || s[0] > 'z' || (s[1] != '-' && s[1] != '+')) r.fail("a side is one of x- x+ y- y+ z- z+, not " + s);
       return (s[0] - 'x') * 2 + (s[1] == '+');
+    };
+    auto group = [&] {
+      std::string name = r.word("group");
+      for (size_t i = 0; i < map.groups.size(); ++i)
+        if (map.groups[i].name == name) return int(i);
+      r.fail("unknown group " + name);
     };
     auto within = [&](int s, V3 p, const char* what) {
       if (!inside(map.sectors[s].box, p)) r.fail(std::string(what) + " is outside its sector");
@@ -497,7 +511,117 @@ Map parseMap(std::istream& in, const std::string& source, const Base95& base95) 
       g.feet = r.vec("guard feet");
       g.yaw = r.number("guard yaw") * 0.01745329252f;
       within(g.sector, g.feet, "guard");
+      if (r.more()) g.group = group();
       map.guards.push_back(g);
+    } else if (kind == "beast" || kind == "group") {
+      if (kind == "group") {
+        Group g;
+        g.name = r.word("group name");
+        if (r.more()) {
+          if (r.word("waits") != "waits") r.fail("a group can only be told that it waits");
+          g.waits = true;
+        }
+        map.groups.push_back(g);
+      } else {
+        GuardSpawn g;
+        g.sector = sector();
+        g.feet = r.vec("beast feet");
+        g.yaw = r.number("beast yaw") * 0.01745329252f;
+        g.beast = true;
+        within(g.sector, g.feet, "beast");
+        if (r.more()) g.group = group();
+        map.guards.push_back(g);
+      }
+    } else if (kind == "item") {
+      Item t;
+      t.sector = sector();
+      t.name = r.word("item name");
+      std::string k = r.word("item kind");
+      if (k != "revolver" && k != "blaster" && k != "crowbar" && k != "thing") r.fail("an item is a revolver, blaster, crowbar or thing");
+      t.kind = k == "revolver" ? Item::kRevolver : k == "blaster" ? Item::kBlaster : k == "crowbar" ? Item::kCrowbar : Item::kThing;
+      t.foot = r.vec("item place");
+      t.yaw = r.number("item yaw") * 0.01745329252f;
+      t.model = r.word("item model");
+      within(t.sector, t.foot, "item");
+      map.items.push_back(t);
+    } else if (kind == "switch") {
+      Switch w;
+      w.sector = sector();
+      w.name = r.word("switch name");
+      w.box = r.box("switch");
+      while (r.more()) {
+        std::string word = r.word("needs or again");
+        if (word == "needs") w.needs = r.word("item");
+        else if (word == "again") w.again = true;
+        else r.fail("a switch can have 'needs ITEM' and 'again'");
+      }
+      map.switches.push_back(w);
+    } else if (kind == "health") {
+      HealthStation h;
+      h.sector = sector();
+      h.position = r.vec("station middle");
+      h.out = normalize(r.vec("station facing"));
+      within(h.sector, h.position, "health station");
+      map.stations.push_back(h);
+    } else if (kind == "fire") {
+      Fire f;
+      f.sector = sector();
+      f.foot = r.vec("fire foot");
+      f.size = r.number("fire size");
+      if (f.size <= 0) r.fail("fire needs a size");
+      within(f.sector, f.foot, "fire");
+      map.fires.push_back(f);
+      Light l{f.sector, f.foot + V3{0, 0, f.size * 0.8f}, V3{1.5f, .62f, .2f} * std::min(f.size, 1.6f), 5 + 4 * f.size};
+      within(l.sector, l.position, "fire");
+      map.lights.push_back(l);
+    } else if (kind == "unarmed") {
+      map.unarmed = true;
+    } else if (kind == "lock") {
+      std::string name = r.word("door");
+      bool found = false;
+      for (Door& d : map.doors)
+        if (d.name == name) {
+          d.locked = found = true;
+          if (r.more()) d.key = r.word("item");
+        }
+      if (!found) r.fail("unknown door " + name);
+    } else if (kind == "on") {
+      Script s;
+      s.event = r.word("event");
+      if (s.event == "broken" || s.event == "dead") s.event += " " + r.word("name");
+      s.action = r.word("action");
+      auto must = [&](bool known, const char* what) {
+        if (!known) r.fail(std::string("unknown ") + what + " " + s.a);
+      };
+      if (s.action == "open" || s.action == "shut" || s.action == "lock") {
+        s.a = r.word("door");
+        must(std::any_of(map.doors.begin(), map.doors.end(), [&](const Door& d) { return d.name == s.a; }), "door");
+      } else if (s.action == "bring") {
+        s.a = r.word("group");
+        must(std::any_of(map.groups.begin(), map.groups.end(), [&](const Group& g) { return g.name == s.a; }), "group");
+      } else if (s.action == "break") {
+        s.a = r.word("breakable");
+        must(std::any_of(map.walls.begin(), map.walls.end(), [&](const DestructibleWall& w) { return w.name == s.a; }), "breakable");
+        s.position = r.vec("way the pieces fly");
+      } else if (s.action == "blast") {
+        s.sector = sector();
+        s.position = r.vec("blast middle");
+        s.number = r.number("blast radius");
+      } else if (s.action == "text") {
+        s.b = r.rest();
+        if (s.b.empty()) r.fail("expected a text");
+      } else if (s.action == "after") {
+        s.number = r.number("seconds");
+        s.a = r.word("event");
+      } else if (s.action == "leave") {
+        s.a = r.word("map");
+      } else if (s.action == "say") {
+        s.a = r.word("moment");
+        must(std::find(kCueNames.begin(), kCueNames.end(), s.a) != kCueNames.end(), "moment");
+      } else {
+        r.fail("unknown action " + s.action);
+      }
+      map.scripts.push_back(s);
     } else if (kind == "creature") {
       CreatureSpawn c;
       c.sector = sector();

@@ -91,6 +91,14 @@ Samples synthesize(Sound sound) {
     case Sound::kBreak: return make(0.9f, [&](float t) { float s = a.low(1600) * 3 * fade(t, 9); for (int i = 0; i < 7; ++i) s += click(t, .06f * float(i * i % 11), 55) * .6f; return s; });
     case Sound::kExplosion: return make(2.6f, [&](float t) { return b.low(420) * 9 * rise(t, .004f) * fade(t, 2.2f) + a.white() * fade(t, 18) + tone(glide(t, 95, 24, 5)) * 2 * fade(t, 2.6f) + a.low(1400) * 2 * fade(t, 5); });
     case Sound::kDoor: return make(0.75f, [&](float t) { return click(t, .01f, 70) + tone(glide(t, 330, 520, 3) + .3f * tone(17 * t)) * std::sin(t / .75f * 3.14159f) * .18f + a.low(260) * 2 * fade(t, 6); });
+    case Sound::kSwing: return make(0.28f, [&](float t) { return a.low(1300) * 2 * std::sin(t / .28f * 3.14159f); });
+    case Sound::kPickup: return make(0.35f, [&](float t) { return click(t, .0f, 90) + (tone(660 * t) + .5f * tone(990 * t)) * fade(t, 13) * .5f; });
+    case Sound::kHeal: return make(0.3f, [&](float t) { return tone(glide(t, 420, 560, 6)) * std::sin(t / .3f * 3.14159f) * .5f + b.low(900) * fade(t, 10); });
+    case Sound::kLocked: return make(0.3f, [&](float t) { return click(t, .0f, 80) + click(t, .11f, 90) * .8f + a.low(500) * 2 * fade(t, 30); });
+    case Sound::kBeastRoar: return make(1.1f, [&](float t) { float p = glide(t, 150, 72, 1.8f); return (tone(p) + .7f * tone(1.51f * p) + .5f * tone(2.02f * p)) * (1 + .6f * tone(38 * t)) * rise(t, .06f) * fade(t, 2.6f) + a.low(800) * 3 * rise(t, .05f) * fade(t, 3.5f); });
+    case Sound::kBeastBite: return make(0.4f, [&](float t) { float p = glide(t, 190, 90, 6); return tone(p) * (1 + tone(47 * t)) * fade(t, 9) + click(t, .13f, 60) * 1.4f + a.low(1500) * fade(t, 14); });
+    case Sound::kBeastPain: return make(0.45f, [&](float t) { float p = glide(t, 420, 160, 5); return (tone(p) + .5f * tone(1.5f * p) + a.low(1700)) * rise(t, .01f) * fade(t, 7); });
+    case Sound::kBeastDeath: return make(1.4f, [&](float t) { float p = glide(t, 260, 45, 1.9f); return (tone(p) + .6f * tone(1.5f * p)) * (1 + .5f * tone(29 * t)) * fade(t, 2.4f) + a.low(600) * 2 * fade(t, 3); });
     case Sound::kRipHum: return makeLoop(3, [&](float t) { return tone(55 * t) + .6f * tone(82.6f * t) + .35f * tone(165.4f * t + .3f * tone(.7f * t)) + a.low(500) * .5f; });
     case Sound::kAmbience: return makeLoop(8, [&](float t) { return a.low(110) * 5 * (1 + .4f * tone(.13f * t)) + .22f * tone(41 * t) + .12f * tone(61.7f * t) * (1 + tone(.21f * t)); });
     case Sound::kCount: break;

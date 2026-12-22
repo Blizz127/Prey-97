@@ -1,0 +1,15 @@
+# A bunch of keys on a ring.
+tiles 8
+point light 0 0 .4
+part root metal .70 .60 .28 sides 12 hard
+ring 0 0 .004 .034 .034
+ring 0 0 .009 .034 .034
+part root metal .62 .63 .66 x sides 4 hard
+ring .03 .01 .006 .010 .003 9
+ring .10 .03 .006 .009 .003 9
+part root metal .72 .62 .30 x sides 4 hard
+ring .03 -.012 .012 .009 .003 9
+ring .095 -.045 .012 .008 .003 9
+part root leather .45 .10 .08 x sides 4 hard
+ring -.10 0 .008 .018 .006 9
+ring -.03 0 .008 .018 .006 9

@@ -91,6 +91,8 @@ struct Door {
   V3 hinge;
   bool leftwards{};  // counter-clockwise from above when it opens
   std::string material;
+  bool locked{};
+  std::string key;  // item that opens it
 };
 // Walking in here ends the level.
 struct Exit {
@@ -113,6 +115,48 @@ struct GuardSpawn {
   int sector{};
   V3 feet;
   float yaw{};
+  bool beast{};
+  int group{-1};  // see Map::groups
+};
+// Enemies that belong together. Those that wait are not there until something brings them.
+struct Group {
+  std::string name;
+  bool waits{};
+};
+// Lies about until the player touches it.
+struct Item {
+  std::string name;
+  enum Kind { kRevolver, kBlaster, kCrowbar, kThing } kind{};  // kThing: only carried, such as a key
+  int sector{};
+  V3 foot;
+  float yaw{};
+  std::string model;
+};
+// Something to use: a button, a bus. Seen only if a box or prop stands there too.
+struct Switch {
+  std::string name;
+  int sector{};
+  Box box;
+  std::string needs;   // an item
+  bool again{};        // works more than once
+};
+// Heals whoever uses it until it is empty.
+struct HealthStation {
+  int sector{};
+  V3 position, out;
+};
+struct Fire {
+  int sector{};
+  V3 foot;
+  float size{};
+};
+// When `event` happens, do something. Events are the names of triggers, switches, items and
+// timers, "start", "broken X" and "dead GROUP".
+struct Script {
+  std::string event, action, a, b;  // what a and b mean depends on the action
+  int sector{};
+  V3 position;
+  float number{};
 };
 // A free-standing portal that may drift and spin. It is open from one side only: yaw is the way
 // one walks into it.
@@ -178,6 +222,13 @@ struct Map {
   std::vector<Prop> props;
   std::vector<Door> doors;
   std::vector<Exit> exits;
+  std::vector<Group> groups;
+  std::vector<Item> items;
+  std::vector<Switch> switches;
+  std::vector<HealthStation> stations;
+  std::vector<Fire> fires;
+  std::vector<Script> scripts;
+  bool unarmed{};  // the player starts with nothing but a wrench
   std::shared_ptr<const Prototype95> prototype;  // the 1995 map, if this one contains it
   int prototypeSector{-1};                       // which room it is
   // The 1995 map in the manner of 1998: smooth textures and coloured light. `tint` multiplies

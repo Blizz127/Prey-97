@@ -492,6 +492,19 @@ M4 gunPlace(const HeldGun& g) {
   float kick = g.sinceShot < 0.03f ? g.sinceShot / 0.03f : std::exp(-(g.sinceShot - 0.03f) * (g.blaster ? 16 : 9));
   float down = g.reload < 0 ? 0 : smooth(g.reload * 5) * smooth((1 - g.reload) * 5);  // lowered and tipped to load
   float away = 1 - smooth(g.raised), swing = g.bob * 4.2f;
+  if (g.melee) {  // drawn back, then across from the right, then back to rest
+    float t = g.sinceShot / .42f, hit = t < 1 ? std::sin(std::min(t * 1.9f, 1.0f) * 3.14159f) * (t < .53f ? 1 : 0) : 0;
+    float across = t < 1 ? smooth(t * 2.4f) * smooth((1 - t) * 1.8f) : 0;
+    V3 at = g.eye + g.forward * (.40f + .12f * hit) + g.right * (.20f - .30f * across + std::sin(swing) * .008f * g.stride) - up * (.24f - .08f * across + std::abs(std::cos(swing)) * .009f * g.stride + .35f * away);
+    V3 z = normalize(up * (1 - .75f * across) + g.forward * (.25f + 1.1f * across) - g.right * (.12f + .55f * across)), y = normalize(cross(z, g.forward + g.right * .3f)), x = cross(y, z);
+    M4 tool;
+    V3 frame[3] = {x, y, z};
+    for (int i = 0; i < 3; ++i) {
+      for (int k = 0; k < 3; ++k) tool.at(i, k) = frame[k][i];
+      tool.at(i, 3) = at[i];
+    }
+    return tool;
+  }
   V3 at = g.eye + g.forward * ((g.blaster ? 0.38f : 0.36f) - (g.blaster ? 0.035f : 0.05f) * kick - 0.04f * down) +
           g.right * ((g.blaster ? 0.125f : 0.115f) - 0.05f * down + std::sin(swing) * 0.006f * g.stride) -
           up * ((g.blaster ? 0.215f : 0.105f) + 0.03f * down - 0.012f * kick + std::abs(std::cos(swing)) * 0.007f * g.stride + 0.28f * away);
@@ -744,6 +757,31 @@ void appendGlow(std::vector<Vertex>& out, V3 center, float radius, V3 color, V3 
   quad(out, at(-1, -1), at(1, -1), at(1, 1), at(-1, 1));
 }
 
+void appendFlames(std::vector<Vertex>& out, V3 foot, V3 up, float size, V3 eye, float t) {
+  M4 stand = standingFrame(up);
+  for (int i = 0; i < 11; ++i) {
+    float offset = hash(i, int(foot.x * 7 + foot.y * 13), 95), life = t * (.75f + .3f * hash(i, 1, 96)) + offset, a = life - std::floor(life);
+    float around = hash(i, int(std::floor(life)), 97) * 6.283f, off = hash(i, int(std::floor(life)), 98) * size * .3f * (1 - .6f * a);
+    V3 at = foot + direction(stand, {std::cos(around) * off, std::sin(around) * off, 0}) + up * (size * (.08f + 1.15f * a));
+    float heat = 1 - a;
+    appendGlow(out, at, size * (.36f * std::sqrt(heat) + .05f), V3{1.6f, .38f + .8f * heat * heat, .05f + .4f * heat * heat * heat} * (std::min(a * 8, 1.0f) * heat * .9f), eye, around + a);
+  }
+}
+
+float textWidth(const std::string& text, float high, float aspect) { return float(text.size()) * high * (6 / 7.0f) / aspect; }
+void appendText(std::vector<Vertex>& out, const std::string& text, float left, float top, float high, float aspect, V3 color) {
+  // A letter's field is 12 dots high and 8 wide, its own 7 and 5. Letters stand 6 apart.
+  float dot = high / 7, x = left;
+  for (char ch : text) {
+    int letter = ch >= 32 && ch < 127 ? ch - 32 : 31;
+    float u = float(letter % 16) * 16 / kTextureSize, v = float(letter / 16) * 24 / kTextureSize;
+    float x0 = x - dot / aspect, x1 = x0 + 8 * dot / aspect, y1 = top + 2 * dot, y0 = y1 - 12 * dot;
+    auto at = [&](float px, float py, float pu, float pv) { return Vertex{{px, py, 0}, {u + pu * 16 / kTextureSize, v + pv * 24 / kTextureSize, float(kFont)}, color * .5f, Lighting::kFullyLit}; };
+    if (ch != ' ') quad(out, at(x0, y0, 0, 1), at(x1, y0, 1, 1), at(x1, y1, 1, 0), at(x0, y1, 0, 0));
+    x += 6 * dot / aspect;
+  }
+}
+
 // After an explosion in a screenshot of E3 1997: balls of fire inside a flat, white-edged ring.
 void appendBlast(std::vector<Vertex>& out, const Blast& b, V3 up, V3 eye, float t) {
   auto ease = [](float x) { x = std::clamp(x, 0.0f, 1.0f); return 1 - (1 - x) * (1 - x) * (1 - x); };
@@ -861,6 +899,21 @@ std::vector<uint8_t> enlarge(const std::vector<uint8_t>& rgba, float relief, int
   return out;
 }
 
+// Five columns of seven dots for each character from the space on, the lowest bit at the top.
+const char* const kLetters =
+    "000000000000005F00000007000700147F147F14242A7F2A12231308646236495522500005030000"
+    "001C2241000041221C0014083E081408083E08080050300000080808080800606000002010080402"
+    "3E5149453E00427F400042615149462141454B311814127F1027454545393C4A4949300171090503"
+    "3649494936064949291E003636000000563600000814224100141414141400412214080201510906"
+    "324979413E7E1111117E7F494949363E414141227F4141221C7F494949417F090909013E4149497A"
+    "7F0808087F00417F41002040413F017F081422417F404040407F020C027F7F0408107F3E4141413E"
+    "7F090909063E4151215E7F09192946464949493101017F01013F4040403F1F2040201F3F4038403F"
+    "631408146307087008076151494543007F41410002040810200041417F0004020102044040404040"
+    "000102040020545454787F484444383844444420384444487F3854545418087E0901020C5252523E"
+    "7F0804047800447D40002040443D007F1028440000417F40007C041804787C080404783844444438"
+    "7C14141408081414187C7C080404084854545420043F4440203C4040207C1C2040201C3C4030403C"
+    "44281028440C5050503C4464544C44000836410000007F0000004136080010080810080000000000";
+
 // Pictures that need their own colours or all of their size.
 std::vector<uint8_t> paintLarge(int layer) {
   std::vector<uint8_t> px(size_t(kTextureSize) * kTextureSize * 4, 255);
@@ -890,6 +943,15 @@ std::vector<uint8_t> paintLarge(int layer) {
           c = c * (.8f + .3f * rough + grain * .3f) * ((x % 4) < 2 ? 1.05f : .92f);
           break;
         }
+        case kFont: {  // 16 letters across, each in a field of 16 by 24, dots of 2 by 2
+          int letter = y / 24 * 16 + x / 16, column = (x % 16 - 2) / 2, row = (y % 24 - 4) / 2;
+          if (letter < 96 && x % 16 >= 2 && column < 5 && y % 24 >= 4 && row < 7) {
+            auto digit = [](char h) { return h <= '9' ? h - '0' : h - 'A' + 10; };
+            const char* at = kLetters + letter * 10 + column * 2;
+            if ((digit(at[0]) * 16 + digit(at[1])) >> row & 1) c = {1, 1, 1};
+          }
+          break;
+        }
         default: break;
       }
       for (int i = 0; i < 3; ++i) px[size_t(y * kTextureSize + x) * 4 + size_t(i)] = uint8_t(std::clamp(c[i], 0.0f, 1.0f) * 255 + .5f);
@@ -898,7 +960,7 @@ std::vector<uint8_t> paintLarge(int layer) {
 }
 
 std::vector<uint8_t> buildTexture(int layer) {
-  if (layer == kFire || layer == kShock || layer == kRug) return paintLarge(layer);
+  if (layer == kFire || layer == kShock || layer == kRug || layer == kFont) return paintLarge(layer);
   std::vector<uint8_t> px(size_t(kDrawn * kDrawn * 4));
   for (int y = 0; y < kDrawn; ++y)
     for (int x = 0; x < kDrawn; ++x) {

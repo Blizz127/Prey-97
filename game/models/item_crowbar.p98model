@@ -1,0 +1,9 @@
+# The crowbar, lying on the floor along x.
+tiles 6
+point light 0 0 .4
+part root metal .55 .15 .12 x sides 6 hard
+ring -.30 0 .012 .012 .006 3
+ring -.26 0 .012 .010 .010 3
+ring .24 0 .012 .010 .010 3
+ring .29 .02 .014 .011 .011 3
+ring .32 .06 .016 .014 .006 3

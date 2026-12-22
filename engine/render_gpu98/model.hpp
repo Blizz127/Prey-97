@@ -57,5 +57,7 @@ struct Pose {
   bool armed{};
 };
 Bones poseBones(const Pose& p, const M4& place);
+// Something on four legs; its front legs are the arm bones. `ready` is how far it crouches to bite.
+Bones poseBeast(const Pose& p, const M4& place);
 
 }  // namespace prey

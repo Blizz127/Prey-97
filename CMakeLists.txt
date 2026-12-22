@@ -16,7 +16,7 @@ if(NOT SDL3_FOUND AND PREY_FETCH_DEPS)
   FetchContent_MakeAvailable(SDL3)
 endif()
 
-add_library(prey_core STATIC engine/core/blocks95.cpp engine/core/brush.cpp engine/core/combat.cpp engine/core/map.cpp engine/core/world.cpp)
+add_library(prey_core STATIC engine/core/blocks95.cpp engine/core/brush.cpp engine/core/combat.cpp engine/core/map.cpp engine/core/save.cpp engine/core/world.cpp)
 
 find_package(Threads REQUIRED)
 add_library(prey_scene STATIC engine/render_gpu98/lightmap.cpp engine/render_gpu98/picture.cpp engine/render_gpu98/model.cpp engine/render_gpu98/scene.cpp)

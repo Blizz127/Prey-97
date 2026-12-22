@@ -2,6 +2,7 @@
 // Has no rendering or platform dependency, so all of it is unit-testable.
 #pragma once
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -22,6 +23,12 @@ enum class Zone { kHead, kTorso, kArm, kLeg };
 constexpr float zoneFactor(Zone z) { return z == Zone::kHead ? 2.0f : z == Zone::kTorso ? 1.0f : 0.65f; }
 constexpr float kPlayerHealth = 100;
 constexpr float kGuardHealth = 70;
+// The beasts of the reservation: only that they are there is documented.
+constexpr float kBeastHealth = 55;
+constexpr float kBeastBite = 13;
+constexpr float kBeastSpeed = 2.7f;      // faster than running, slower than sprinting
+constexpr float kWrenchDamage = 20, kCrowbarDamage = 34, kSwingTime = 0.55f, kSwingReach = 1.7f;
+constexpr float kStationCharge = 60, kStationRate = 22;  // points, and per second
 constexpr float kShotDamage = 25;
 constexpr float kBoltDamage = 12;
 constexpr int kCylinder = 6;             // documented: six shots, then it reloads by itself
@@ -68,7 +75,9 @@ struct Player {
   float yaw{}, pitch{};
   bool grounded{}, sprinting{}, fastFire{};
   float health{kPlayerHealth};
-  enum Weapon { kRevolver, kBlaster } weapon{kRevolver};
+  enum Weapon { kRevolver, kBlaster, kWrench } weapon{kRevolver};
+  bool has[3]{true, true, true};
+  bool crowbar{};  // hits harder than the wrench that it replaces
   int rounds{kCylinder};
   float battery{1};
   int pulses{};     // fired so far; the barrels take turns
@@ -127,7 +136,10 @@ struct Guard {
   float seenAt{-100};
   float weave{1}, nextWeave{};  // side to side, as it closes in
   float hurtAt{-100};
-  bool alive() const { return state != kDying && state != kDead; }
+  bool beast{};
+  bool present{true};  // false: waits to be brought
+  int group{-1};
+  bool alive() const { return present && state != kDying && state != kDead; }
 };
 
 struct Bolt {
@@ -175,7 +187,7 @@ struct Chunk {
 
 struct DoorState {
   float open{};  // 0..1
-  bool opening{};
+  bool opening{}, locked{};
 };
 
 // A free-standing portal as it is right now.
@@ -201,6 +213,15 @@ struct Mine {
   bool armed{};
 };
 
+// What the player brings from one level to the next.
+struct Kit {
+  float health{kPlayerHealth}, battery{1};
+  Player::Weapon weapon{Player::kRevolver};
+  int rounds{kCylinder};
+  bool has[3]{true, true, true}, crowbar{};
+  std::vector<std::string> carried;
+};
+
 class World {
  public:
   explicit World(Map map);
@@ -216,8 +237,14 @@ class World {
   // The trigger: fire() limited by the revolver's six rounds and rate of fire.
   void pullTrigger();
   void takeWeapon(Player::Weapon w);
-  // Starts the level over, after a death.
+  // Starts the level over, after a death, with what the player came with.
   void restart();
+  Kit kit() const;
+  void arrive(const Kit& kit);
+  // Everything that has changed since the level began. Only for the same map and version of the
+  // game: load() throws std::runtime_error for anything else, and then changes nothing.
+  std::string save() const;
+  void load(const std::string& saved);
   bool playerDead() const { return player.health <= 0; }
   bool reloading() const { return player.weapon == Player::kRevolver && player.rounds == 0; }
   void hurtPlayer(float amount, V3 push, bool viaPortal);
@@ -234,8 +261,13 @@ class World {
   bool minesOpen() const { return minesOpened_ >= 0; }
   // The second mode of the energy gun.
   void launchNuke();
-  // Opens or closes the door in front of the player.
+  // Uses what is in front of the player: a door or a switch.
   void use();
+  // While the key is held: a health station gives what it has.
+  void keepUsing(float dt);
+  // Makes everything happen that the map ties to this event.
+  void happen(const std::string& event);
+  bool carries(const std::string& item) const;
   // Hurts everyone and breaks everything around, also through portals nearby.
   void explode(int sector, V3 position, float radius, float damage);
   Box doorBox(int door, bool open) const;
@@ -250,6 +282,12 @@ class World {
   std::vector<Decal> decals;
   std::vector<Chunk> chunks;
   std::vector<DoorState> doors;
+  std::vector<bool> itemTaken, switchUsed;
+  std::vector<float> stationCharge;
+  std::vector<std::string> carried;  // names of items, also of those from earlier levels
+  std::string message;               // on screen
+  float messageAt{-100};
+  void say(const std::string& text);
   std::string leaveFor;  // the next map, once the player has walked into an exit
   // For the crosshair and screen: when the last shot landed, and when it hurt.
   float hitTime{-100}, hurtTime{-100}, diedTime{-100}, shotTime{-100};
@@ -285,6 +323,7 @@ class World {
   void updateBolts(float dt);
   void updateChunks(float dt);
   void updateDoors(float dt);
+  void updateEvents(float dt);
   void hitWall(int wall, int shots, V3 position, V3 along);
   void breakWall(int wall, V3 along);
   void blastRoom(int sector, V3 position, float reach, float radius, float damage, int portals);
@@ -325,10 +364,18 @@ class World {
   std::vector<Pending> pending_;  // things that blow up in the next step
   std::vector<Solid> doorSolids_;  // closed, open, for each door
   uint32_t made_{};
+  std::vector<std::pair<float, std::string>> timers_;
+  bool started_{};
+  void swing();
+  float updateBeast(int index, float dt, float distance, float facing);
+  void happenLater(const std::string& event);
+  void take(int item);
   std::vector<Solid> wallSolids_;
   std::vector<Box> guardBoxes_;  // living guards, as the player bumps into them
   std::vector<int> guardSectors_;
   uint32_t seed_{1};
+  std::optional<Kit> arrived_;
+  template <class A> void everything(A& a);
 };
 
 }  // namespace prey

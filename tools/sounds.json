@@ -25,6 +25,14 @@
   "break": {"seconds": 1.2, "text": "Steel wall panel bursting apart, one dense low explosion with a long rumbling body and falling metal, deep, bass-heavy and sustained, 1990s science fiction game"},
   "explosion": {"seconds": 3, "text": "Huge deep explosion close by, a hard crack, then a long rolling bass rumble and falling debris, 1990s first person shooter game"},
   "door": {"seconds": 1, "text": "Old wooden house door swings on slightly creaking hinges, latch click, close, dry, no music"},
+  "swing": {"seconds": 0.5, "influence": 0.6, "text": "One fast swing of a heavy steel wrench through the air, short whoosh, no impact"},
+  "pickup": {"seconds": 0.6, "text": "Picking up a small metal object from a table, short, close, dry"},
+  "heal": {"seconds": 0.5, "text": "Short soft medical device pulse, a warm low hum with a gentle hiss"},
+  "locked": {"seconds": 0.5, "text": "Rattling a locked wooden door handle twice, close, dry"},
+  "beast_roar": {"seconds": 1.5, "text": "Large alien predator roars, deep guttural growl with a rough throat rattle, close, no music"},
+  "beast_bite": {"seconds": 0.6, "text": "Large alien animal snaps its jaws with a short snarl, close"},
+  "beast_pain": {"seconds": 0.6, "text": "Large alien animal yelps in pain, rough and short"},
+  "beast_death": {"seconds": 1.8, "text": "Large alien animal dies, a falling groan and last breath, heavy body drops"},
   "rip_hum": {"seconds": 6, "loop": true, "text": "Steady hum of a huge alien machine hovering, almost only sub-bass with a slow throb, seamless loop, 1990s science fiction game"},
   "ambience": {"seconds": 20, "loop": true, "text": "Dark interior of a vast alien ship, distant machinery, low rumble, faint air vents, uneasy, no melody, no voices"}
 }

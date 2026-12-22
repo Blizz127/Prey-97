@@ -781,6 +781,106 @@ static void testHouseParts() {
   CHECK(e.leaveFor == "demo");
 }
 
+static void testCampaignParts() {
+  const std::string room = "sector a green 0 0 0 20 12 5\nspawn a 4 6 1.7\n";
+  // A beast runs up and bites; a wrench stops it, a crowbar sooner.
+  World w(parse(room + "beast a 12 6 0 180\n"));
+  run(w, 6, {});
+  CHECK(saw(w, "beast alerted") && saw(w, "bitten") && w.player.health < kPlayerHealth && w.bolts.empty());
+  auto blows = [&](bool crowbar) {
+    World m(parse(room + "beast a 5.4 6 0 180\n"));
+    m.player.crowbar = crowbar;
+    m.takeWeapon(Player::kWrench);
+    int n = 0;
+    for (; n < 20 && m.guards[0].alive(); ++n) {
+      m.player.health = kPlayerHealth;
+      V3 to = m.guards[0].feet + V3{0, 0, .8f} - m.player.eye;
+      m.player.yaw = std::atan2(to.y, to.x);
+      m.player.pitch = std::asin(to.z / length(to));
+      run(m, kSwingTime + 0.05f, {});
+      m.pullTrigger();
+    }
+    CHECK(saw(m, "beast killed"));
+    return n;
+  };
+  int wrench = blows(false), bar = blows(true);
+  CHECK(bar < wrench && wrench <= 8);
+  // Out of reach nothing happens.
+  World far(parse(room + "beast a 9 6 0 0\n"));
+  far.takeWeapon(Player::kWrench);
+  run(far, 1, {});
+  far.pullTrigger();
+  CHECK(far.guards[0].health == kBeastHealth);
+
+  // A small story: a locked door, its key, a switch that needs it, enemies that wait, a chain of events.
+  const std::string story = room + "unarmed\ngroup pack waits\nbeast a 16 2 0 180 pack\nguard a 17 10 0 180 pack\n"
+      "door a gate 8 5.5 0 8.05 6.5 2.1 8 6.5 left crate\nlock gate old_key\nitem a old_key thing 4 8 0.5 0 item_keys\n"
+      "item a gun revolver 4 9.5 0.5 0 item_revolver\nswitch a lever 5.5 9 1 6 10 2 needs old_key\ntrigger corner a 0 0 0 2 2 3\nbreakable a pane 10 1 0 10.1 3 2 crate 3 crate\n"
+      "on start text Find the key.\non lever bring pack\non lever after 1.5 later\non later break pane 1 0 0\non broken pane text It is open now.\non dead pack leave next_map\non corner blast a 18 1 1 2\n";
+  CHECK_THROWS(parse(room + "on x open nothing\n"), "unknown door");
+  CHECK_THROWS(parse(room + "on x dance\n"), "unknown action");
+  CHECK_THROWS(parse(room + "beast a 9 6 0 0 pack\n"), "unknown group");
+  World s(parse(story));
+  run(s, 0.1f, {});
+  CHECK(s.message == "Find the key." && s.player.weapon == Player::kWrench && !s.player.has[Player::kRevolver]);
+  s.takeWeapon(Player::kRevolver);
+  CHECK(s.player.weapon == Player::kWrench);
+  CHECK(!s.guards[0].present && !s.trace(0, {4, 2, 0.8f}, {1, 0, 0}, 50, {true}).normal.y && s.trace(0, {4, 2, 0.8f}, {1, 0, 0}, 50, {true}).guard < 0);
+  place(s, "a", {7, 6, 0}, 0);
+  s.use();
+  CHECK(!s.doors[0].opening && s.message == "Locked. You need the old key.");
+  place(s, "a", {5, 9.5f, 0}, 0);
+  s.use();
+  CHECK(s.message == "You need the old key." && !s.switchUsed[0]);
+  place(s, "a", {4, 8, 0}, 0);
+  run(s, 0.1f, {});
+  CHECK(s.carries("old_key") && s.itemTaken[0] && saw(s, "took old_key"));
+  place(s, "a", {4, 9.5f, 0}, 0);
+  run(s, 0.1f, {});
+  CHECK(s.player.weapon == Player::kRevolver);
+
+  // Saved here, and later loaded into a new world: everything is as it was.
+  const std::string saved = s.save();
+  place(s, "a", {5, 9.5f, 0}, 0);
+  s.use();
+  CHECK(s.guards[0].present && s.guards[1].present && s.guards[0].alive());
+  run(s, 1.7f, {});
+  CHECK(s.wallHealth[0] == 0 && s.message == "It is open now.");
+  for (int i = 0; i < 2; ++i) s.hurtGuard(i, 1000, {});
+  run(s, 0.1f, {});
+  CHECK(s.leaveFor == "next_map");
+  World again(parse(story));
+  again.load(saved);
+  CHECK(again.carries("old_key") && again.wallHealth[0] == 3 && !again.guards[0].present && again.player.has[Player::kRevolver] && again.time > 0.2f);
+  CHECK(near(again.player.eye, {4, 9.5f, kEyeHeight}, 1e-2f) && again.save().size() == saved.size());
+  place(again, "a", {7, 6, 0}, 0);
+  again.use();
+  CHECK(again.doors[0].opening);
+  CHECK_THROWS(World(parse(room)).load(saved), "another version");
+  CHECK_THROWS(again.load(saved.substr(0, saved.size() / 2)), "cut short");
+  CHECK(again.doors[0].opening);  // a bad file changes nothing
+
+  // What is carried comes along to the next level, and back after a death.
+  World next(parse(room + "unarmed\n"));
+  next.arrive(again.kit());
+  next.hurtPlayer(1000, {}, false);
+  next.restart();
+  CHECK(next.carries("old_key") && next.player.has[Player::kRevolver] && !next.player.has[Player::kBlaster] && !next.playerDead());
+
+  // A health station gives until it is empty; fire burns.
+  World h(parse(room + "health a 6 6 1.5 -1 0 0\nfire a 10 6 0 1.2\n"));
+  h.player.health = 20;
+  place(h, "a", {5, 6, 0}, 0);
+  for (int i = 0; i < 60 * 2; ++i) h.keepUsing(1 / 60.f);
+  CHECK_NEAR(h.player.health, 20 + 2 * kStationRate, 0.5);
+  for (int i = 0; i < 60 * 9; ++i) h.keepUsing(1 / 60.f);
+  CHECK_NEAR(h.player.health, 20 + kStationCharge, 0.5);
+  place(h, "a", {10, 6, 0}, 0);
+  float before = h.player.health;
+  run(h, 1.2f, {});
+  CHECK(h.player.health < before);
+}
+
 // The first level can be played through: every door on the way opens, and the exit is reached on foot.
 static void testHouse() {
   Map m = loadMap(maps + "/talon_house.p98map");
@@ -853,6 +953,7 @@ int main() {
   testDestruction();
   testHouseParts();
   testGuards();
+  testCampaignParts();
   testHouse();
   testInteraction();
   {  // The energy gun: slow pulses that push, hurt through portals, and drain a battery.

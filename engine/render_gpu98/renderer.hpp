@@ -81,7 +81,8 @@ class Renderer {
   SDL_GPUTexture *textures_{}, *lightMap_{}, *textures95_{}, *light95_{}, *colors95_{}, *color_{}, *depth_{};
   SDL_GPUBuffer *staticVertices_{}, *movingVertices_{};
   std::optional<SceneGeometry> scene_;
-  Model guardModel_, playerModel_, handModel_, blasterModel_;
+  Model guardModel_, playerModel_, handModel_, blasterModel_, beastModel_, wrenchModel_, crowbarModel_;
+  std::vector<Model> itemModels_;  // per item
   int sky95_{};
   int sector95_{-1};  // the room that is the 1995 map
   float fullSize95_{};  // depth to which its full-size textures are used
@@ -94,11 +95,13 @@ class Renderer {
   std::vector<Vertex> moving_;
   std::vector<Range> creatures_, rims_, mines_, guards_;
   std::vector<Body> sparks_, chunks_, fires_;
-  std::vector<Range> doors_, decals_;
+  std::vector<Range> doors_, decals_, items_, stations_;
+  Range text_, textBack_;
   std::unordered_map<uint32_t, Lit> lit_;
   uint64_t frame_{};
   struct Flash { int sector{-1}; V3 at; float radius{1}; V3 color; } flash_;
   V3 watcher_;
+  float screenAspect_{1};
   Range gun_;
   bool showGun_{};
   std::vector<Range> ripMasks_;

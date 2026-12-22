@@ -38,6 +38,14 @@ World::World(Map m) : map(std::move(m)) {
     wallSolids_.push_back(makeSolid(w.box));
   }
   doors.resize(map.doors.size());
+  for (size_t i = 0; i < doors.size(); ++i) doors[i].locked = map.doors[i].locked;
+  itemTaken.assign(map.items.size(), false);
+  switchUsed.assign(map.switches.size(), false);
+  stationCharge.assign(map.stations.size(), kStationCharge);
+  if (map.unarmed) {
+    player.has[Player::kRevolver] = player.has[Player::kBlaster] = false;
+    player.weapon = Player::kWrench;
+  }
   for (size_t i = 0; i < doors.size(); ++i)
     for (bool open : {false, true}) doorSolids_.push_back(makeSolid(doorBox(int(i), open)));
   triggerFired.assign(map.triggers.size(), false);
@@ -46,6 +54,10 @@ World::World(Map m) : map(std::move(m)) {
     g.sector = p.sector;
     g.feet = p.feet;
     g.yaw = p.yaw;
+    g.beast = p.beast;
+    if (p.beast) g.health = kBeastHealth;
+    g.group = p.group;
+    g.present = p.group < 0 || !map.groups[size_t(p.group)].waits;
     guards.push_back(g);
   }
   if (!map.exact95) cues.push_back(Cue::kStart);
@@ -491,12 +503,14 @@ void World::substep(float dt, const Input& input) {
   for (size_t i = 0; i < guards.size(); ++i) updateGuard(int(i), dt);
   updateBolts(dt);
   updateDoors(dt);
+  updateEvents(dt);
 
   for (size_t i = 0; i < map.triggers.size(); ++i) {
     const Trigger& t = map.triggers[i];
     if (triggerFired[i] || t.sector != player.sector || !overlaps(player.body(), t.box)) continue;
     triggerFired[i] = true;
     events.push_back("trigger " + t.name);
+    happen(t.name);
   }
   for (const Exit& e : map.exits)
     if (leaveFor.empty() && !playerDead() && e.sector == player.sector && overlaps(player.body(), e.box)) {
@@ -608,6 +622,15 @@ RayHit World::trace(int sector, V3 origin, V3 dir, float range, Targets targets)
             {Zone::kLeg, {{-.22f, -.2f, 0}, {.26f, .2f, .88f}}}};
         M4 local = rigidInverse(guardPlace(g));
         V3 o = point(local, origin), d = direction(local, dir);
+        static const std::pair<Zone, Box> beast[] = {
+            {Zone::kHead, {{.42f, -.17f, .62f}, {.98f, .17f, 1.08f}}},
+            {Zone::kTorso, {{-.72f, -.24f, .45f}, {.46f, .24f, 1.12f}}},
+            {Zone::kLeg, {{-.70f, -.3f, 0}, {.45f, .3f, .5f}}}};
+        if (g.beast) {
+          for (const auto& [part, box] : beast)
+            if (testBox(box, o, d)) { guard = int(i); zone = part; self = false; }
+          continue;
+        }
         for (const auto& [part, box] : zones)
           if (testBox(box, o, d)) { guard = int(i); zone = part; self = false; }
       }

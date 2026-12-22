@@ -34,8 +34,13 @@ float World::random() {
 
 void World::restart() {
   Movement keep = movement;
+  std::optional<Kit> with = arrived_;
   *this = World(std::move(map));
   movement = keep;
+  if (with) {
+    with->health = std::max(with->health, kPlayerHealth * 0.5f);  // no use in coming back half dead
+    arrive(*with);
+  }
   events.push_back("restarted");
   cues = {Cue::kReturn};
 }
@@ -126,7 +131,7 @@ RayHit World::fire() {
 }
 
 void World::takeWeapon(Player::Weapon w) {
-  if (playerDead() || w == player.weapon) return;
+  if (playerDead() || w == player.weapon || !player.has[w]) return;
   player.weapon = w;
   player.switchedAt = time;
   player.readyAt = time + kSwitchTime;
@@ -139,6 +144,7 @@ void World::takeWeapon(Player::Weapon w) {
 
 void World::pullTrigger() {
   if (player.sprinting || playerDead() || time < player.readyAt) return;
+  if (player.weapon == Player::kWrench) return swing();
   if (player.weapon == Player::kBlaster) {
     if (player.battery < kPulseCost) return;
     player.battery -= kPulseCost;
@@ -182,10 +188,11 @@ void World::hurtGuard(int index, float amount, V3 from) {
   g.hurtAt = time;
   if (g.health <= 0) {
     setState(g, Guard::kDying);
-    events.push_back("guard killed");
+    events.push_back(g.beast ? "beast killed" : "guard killed");
     cues.push_back(std::none_of(guards.begin(), guards.end(), [](const Guard& o) { return o.alive(); }) ? Cue::kClear : Cue::kKill);
     V3 up = map.sectors[size_t(g.sector)].up;
-    emit(Sound::kGuardDeath, g.sector, g.feet + up * kChest);
+    emit(g.beast ? Sound::kBeastDeath : Sound::kGuardDeath, g.sector, g.feet + up * kChest);
+    if (g.group >= 0 && std::none_of(guards.begin(), guards.end(), [&](const Guard& o) { return o.group == g.group && o.alive(); })) happenLater("dead " + map.groups[size_t(g.group)].name);
     stain(Decal::kBlood, g.sector, g.feet + up * 0.3f, -up, 0.6f, 0.55f);
     return;
   }
@@ -194,7 +201,7 @@ void World::hurtGuard(int index, float amount, V3 from) {
     g.seenAt = time;
   }
   if (time >= g.painFreeUntil) {
-    emit(Sound::kGuardPain, g.sector, g.feet + map.sectors[size_t(g.sector)].up * kChest);
+    emit(g.beast ? Sound::kBeastPain : Sound::kGuardPain, g.sector, g.feet + map.sectors[size_t(g.sector)].up * kChest);
     setState(g, Guard::kPain);
     g.painFreeUntil = time + 1.2f;  // so quick shots cannot hold it still for good
   } else if (g.state == Guard::kStasis) {
@@ -205,7 +212,7 @@ void World::hurtGuard(int index, float amount, V3 from) {
 // A shot wakes the guards in the room who can hear it. Walls take much of it away.
 void World::soundAlarm(int sector) {
   for (Guard& g : guards) {
-    if (g.sector != sector || g.state != Guard::kStasis) continue;
+    if (g.sector != sector || g.state != Guard::kStasis || !g.present) continue;
     if (player.sector == sector) {
       V3 ear = g.feet + map.sectors[size_t(sector)].up * kChest;
       if (length(player.eye - ear) * (clearLine(sector, player.eye, ear) ? 1.0f : 2.5f) > kHearShot) continue;
@@ -222,7 +229,15 @@ Box World::guardBody(const Guard& g) const {
   Player p;
   p.frame = standingFrame(map.sectors[size_t(g.sector)].up);
   p.eye = g.feet + p.up() * kEyeHeight;
-  return p.body();
+  Box b = p.body();
+  if (g.beast) {  // lower and wider than a person
+    V3 up = p.up();
+    for (int i = 0; i < 3; ++i) {
+      if (std::abs(up[i]) < 0.5f) { b.min[i] -= 0.08f; b.max[i] += 0.08f; }
+      else (up[i] > 0 ? b.max[i] : b.min[i]) -= up[i] * 0.65f;
+    }
+  }
+  return b;
 }
 
 M4 World::guardPlace(const Guard& g) const {
@@ -237,9 +252,9 @@ M4 World::guardPlace(const Guard& g) const {
 
 void World::setState(Guard& g, Guard::State s) {
   if (g.state == Guard::kStasis && s != Guard::kStasis && s != Guard::kDying) {
-    events.push_back("guard alerted");
+    events.push_back(g.beast ? "beast alerted" : "guard alerted");
     cues.push_back(Cue::kSpotted);
-    emit(Sound::kGuardAlert, g.sector, g.feet + map.sectors[size_t(g.sector)].up * kChest);
+    emit(g.beast ? Sound::kBeastRoar : Sound::kGuardAlert, g.sector, g.feet + map.sectors[size_t(g.sector)].up * kChest);
   }
   g.state = s;
   g.since = time;
@@ -346,7 +361,7 @@ void World::moveGuard(int index, V3 wish, float dt) {
 void World::updateGuard(int index, float dt) {
   Guard& g = guards[size_t(index)];
   float in = time - g.since;
-  if (g.state == Guard::kDead) return;
+  if (g.state == Guard::kDead || !g.present) return;
   if (g.state == Guard::kDying) {
     moveGuard(index, {}, dt);
     if (in > kDyingTime) setState(g, Guard::kDead);
@@ -395,9 +410,14 @@ void World::updateGuard(int index, float dt) {
     case Guard::kSeek:
       if (g.sees) setState(g, Guard::kAttack);
       else if (distance < 0.8f || in > 6) setState(g, Guard::kStasis);
-      else wish = to * kGuardSpeed;
+      else wish = to * (g.beast ? kBeastSpeed : kGuardSpeed);
       break;
     case Guard::kAttack: {
+      if (g.beast) {
+        if (time - g.seenAt > 1.5f) setState(g, Guard::kSeek);
+        else wish = to * updateBeast(index, dt, distance, dot(ahead, to));
+        break;
+      }
       if (time - g.seenAt > 0.6f) {
         setState(g, Guard::kSeek);
         break;
@@ -504,6 +524,7 @@ void World::hitWall(int wall, int shots, V3 position, V3 along) {
   health = std::max(health - shots, 0);
   events.push_back((health > 0 ? "hit " : "destroyed ") + map.walls[size_t(wall)].name);
   if (health > 0) return;
+  happenLater("broken " + map.walls[size_t(wall)].name);
   emit(Sound::kBreak, map.walls[size_t(wall)].sector, position);
   breakWall(wall, along);
 }
@@ -701,14 +722,213 @@ float World::doorAngle(int index) const {
   return t * t * (3 - 2 * t) * (map.doors[size_t(index)].leftwards ? 1.570796327f : -1.570796327f);
 }
 
+void World::say(const std::string& text) {
+  message = text;
+  messageAt = time;
+  events.push_back("text: " + text);
+}
+
+bool World::carries(const std::string& item) const { return std::find(carried.begin(), carried.end(), item) != carried.end(); }
+
+namespace {
+std::string plain(std::string name) {  // for people: bus_keys -> bus keys
+  std::replace(name.begin(), name.end(), '_', ' ');
+  return name;
+}
+}  // namespace
+
 void World::use() {
   if (playerDead()) return;
   RayHit h = trace(player.sector, player.eye, player.forward(), 2.2f);
+  // The nearest switch that the player looks at, unless something is in front of it.
+  int found = -1;
+  float reach = h.distance + 0.25f;
+  for (size_t i = 0; i < map.switches.size(); ++i) {
+    const Switch& w = map.switches[i];
+    if (w.sector != player.sector) continue;
+    float t = overlaps({w.box.min, w.box.max}, {player.eye - V3{.01f, .01f, .01f}, player.eye + V3{.01f, .01f, .01f}}) ? 0 : sweep(w.box, {}, player.eye, player.forward() * 2.4f).t * 2.4f;
+    if (t < std::min(reach, 2.39f)) { reach = t; found = int(i); }
+  }
+  if (found >= 0) {
+    const Switch& w = map.switches[size_t(found)];
+    if (switchUsed[size_t(found)] && !w.again) return;
+    if (!w.needs.empty() && !carries(w.needs)) {
+      say("You need the " + plain(w.needs) + ".");
+      emitOwn(Sound::kLocked, 0.6f);
+      return;
+    }
+    switchUsed[size_t(found)] = true;
+    events.push_back("used " + w.name);
+    emitOwn(Sound::kSwitch, 0.8f);
+    happen(w.name);
+    return;
+  }
   if (h.door < 0) return;
   DoorState& d = doors[size_t(h.door)];
+  const Door& door = map.doors[size_t(h.door)];
+  if (d.locked) {
+    if (door.key.empty() || !carries(door.key)) {
+      say(door.key.empty() ? "It is locked." : "Locked. You need the " + plain(door.key) + ".");
+      emit(Sound::kLocked, h.sector, h.position, 0.7f);
+      return;
+    }
+    d.locked = false;
+  }
   d.opening = !d.opening;
-  events.push_back((d.opening ? "opened " : "closed ") + map.doors[size_t(h.door)].name);
+  events.push_back((d.opening ? "opened " : "closed ") + door.name);
   emit(Sound::kDoor, h.sector, h.position);
+}
+
+void World::keepUsing(float dt) {
+  if (playerDead() || player.health >= kPlayerHealth) return;
+  for (size_t i = 0; i < map.stations.size(); ++i) {
+    const HealthStation& s = map.stations[i];
+    V3 to = s.position - player.eye;
+    if (s.sector != player.sector || stationCharge[i] <= 0 || length(to) > 1.6f || dot(normalize(to), player.forward()) < 0.75f) continue;
+    float give = std::min({kStationRate * dt, stationCharge[i], kPlayerHealth - player.health});
+    int before = int(player.health / 5);
+    player.health += give;
+    stationCharge[i] -= give;
+    if (int(player.health / 5) != before) emitOwn(Sound::kHeal, 0.5f);
+    if (stationCharge[i] <= 0) events.push_back("station empty");
+    return;
+  }
+}
+
+void World::take(int index) {
+  const Item& t = map.items[size_t(index)];
+  itemTaken[size_t(index)] = true;
+  carried.push_back(t.name);
+  events.push_back("took " + t.name);
+  emitOwn(Sound::kPickup, 0.8f);
+  if (t.kind == Item::kRevolver) { player.has[Player::kRevolver] = true; takeWeapon(Player::kRevolver); }
+  if (t.kind == Item::kBlaster) { player.has[Player::kBlaster] = true; takeWeapon(Player::kBlaster); }
+  if (t.kind == Item::kCrowbar) player.crowbar = true;
+  say("You have the " + plain(t.name) + ".");
+  happen(t.name);
+}
+
+// --- things that the map ties together ---
+
+void World::happenLater(const std::string& event) { timers_.push_back({time, event}); }
+
+void World::updateEvents(float) {
+  if (!started_) {
+    started_ = true;
+    happen("start");
+  }
+  std::vector<std::string> due;
+  std::erase_if(timers_, [&](const auto& t) {
+    if (t.first > time) return false;
+    due.push_back(t.second);
+    return true;
+  });
+  for (const std::string& e : due) happen(e);
+  if (playerDead()) return;
+  Box body = player.body();
+  for (size_t i = 0; i < map.items.size(); ++i) {
+    const Item& t = map.items[i];
+    if (!itemTaken[i] && t.sector == player.sector && overlaps(body, {t.foot - V3{.3f, .3f, .9f}, t.foot + V3{.3f, .3f, .5f}})) take(int(i));
+  }
+  for (const Fire& f : map.fires) {
+    V3 up = map.sectors[size_t(f.sector)].up, to = player.feet() - f.foot;
+    float side = length(to - up * dot(to, up));
+    if (f.sector == player.sector && side < f.size * 0.45f && std::abs(dot(to, up)) < f.size && time - hurtTime > 0.5f) hurtPlayer(7, {}, false);
+  }
+}
+
+void World::happen(const std::string& event) {
+  for (const Script& s : map.scripts) {
+    if (s.event != event) continue;
+    auto door = [&](auto&& f) {
+      for (size_t i = 0; i < map.doors.size(); ++i)
+        if (map.doors[i].name == s.a) {
+          f(doors[i]);
+          V3 at = (map.doors[i].box.min + map.doors[i].box.max) * 0.5f;
+          emit(Sound::kDoor, map.doors[i].sector, at);
+        }
+    };
+    if (s.action == "open") door([](DoorState& d) { d.locked = false; d.opening = true; });
+    else if (s.action == "shut") door([](DoorState& d) { d.opening = false; });
+    else if (s.action == "lock") door([](DoorState& d) { d.opening = false; d.locked = true; });
+    else if (s.action == "bring") {
+      for (Guard& g : guards)
+        if (g.group >= 0 && map.groups[size_t(g.group)].name == s.a && !g.present) {
+          g.present = true;
+          g.aim = player.eye;  // they know where to go
+          g.seenAt = time;
+          setState(g, Guard::kAlert);
+        }
+    } else if (s.action == "break") {
+      for (size_t i = 0; i < map.walls.size(); ++i)
+        if (map.walls[i].name == s.a) hitWall(int(i), 1000, (map.walls[i].box.min + map.walls[i].box.max) * 0.5f, s.position);
+    } else if (s.action == "blast") pending_.push_back({s.sector, s.position, s.number});
+    else if (s.action == "text") say(s.b);
+    else if (s.action == "after") timers_.push_back({time + s.number, s.a});
+    else if (s.action == "leave" && leaveFor.empty()) {
+      leaveFor = s.a;
+      events.push_back("leaving for " + s.a);
+    } else if (s.action == "say") {
+      for (size_t i = 0; i < kCueNames.size(); ++i)
+        if (s.a == kCueNames[i]) cues.push_back(Cue(i));
+    }
+  }
+}
+
+// --- the wrench, and beasts ---
+
+void World::swing() {
+  player.readyAt = time + kSwingTime;
+  shotTime = time;
+  emitOwn(Sound::kSwing, 0.6f);
+  Targets targets;
+  targets.guards = targets.byPlayer = true;
+  float damage = player.crowbar ? kCrowbarDamage : kWrenchDamage;
+  // A swing is wide: the middle first, then a little to the sides and down.
+  for (V3 off : {V3{}, V3{0, 0, -.25f}, V3{.22f, 0, 0}, V3{-.22f, 0, 0}, V3{0, 0, -.5f}}) {
+    V3 dir = normalize(player.forward() + player.right() * off.x + player.up() * off.z);
+    RayHit hit = trace(player.sector, player.eye, dir, kSwingReach, targets);
+    V3 along = direction(hit.turned, dir);
+    if (hit.guard >= 0) {
+      hitTime = time;
+      lastHitHead = hit.zone == Zone::kHead;
+      events.push_back(std::string(guards[size_t(hit.guard)].beast ? "beast hit: " : "guard hit: ") + zoneName(hit.zone));
+      emit(Sound::kHitFlesh, hit.sector, hit.position, 0.9f);
+      bleed(hit.sector, hit.position, along);
+      Guard& g = guards[size_t(hit.guard)];
+      g.velocity = g.velocity + along * 2.5f;
+      hurtGuard(hit.guard, damage * zoneFactor(hit.zone), player.eye);
+      return;
+    }
+    if (length(off) == 0 && length(hit.normal) > 0.5f) {
+      addImpact(hit);
+      emit(Sound::kHitWall, hit.sector, hit.position + hit.normal * 0.05f, 0.7f);
+      if (hit.wall >= 0) return hitWall(hit.wall, player.crowbar ? 2 : 1, hit.position, along);
+    }
+  }
+}
+
+// How fast it runs at the player. It has to come close, gathers itself for a moment, then bites.
+float World::updateBeast(int index, float dt, float distance, float facing) {
+  Guard& g = guards[size_t(index)];
+  if (g.charge >= 0) {
+    g.charge += dt / 0.28f;
+    if (g.charge < 1) return 0.4f;
+    g.charge = -1;
+    g.nextShot = time + 0.8f + 0.5f * random();
+    V3 up = map.sectors[size_t(g.sector)].up, from = g.feet + up * 0.8f;
+    emit(Sound::kBeastBite, g.sector, from);
+    if (distance < 1.75f && facing > 0.6f && g.sector == player.sector && clearLine(g.sector, from, player.eye - player.up() * 0.6f)) {
+      events.push_back("bitten");
+      hurtPlayer(kBeastBite, normalize(player.eye - from) * 1.5f, false);
+    }
+    return 0;
+  }
+  if (distance < 1.4f) {
+    if (time >= g.nextShot && facing > 0.8f) g.charge = 0;
+    return time < g.nextShot ? -0.8f : 0;
+  }
+  return kBeastSpeed;
 }
 
 void World::updateDoors(float dt) {

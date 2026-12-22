@@ -1,0 +1,95 @@
+# A beast on four legs: a heavy front, a low head, plates along its back. Our own creature: the
+# 1998 papers only say that beasts attack the reservation. engine/render_gpu98/model.cpp moves it.
+# chest, pelvis and head: x ahead, z up. Legs: z runs towards the next joint.
+tiles 2.4
+part chest grown .30 .33 .24 x sides 12            # barrel of the chest
+ring -.62 0 -.02 .13 .15 2.2
+ring -.44 0 .00 .17 .19 2.3
+ring -.20 0 .00 .20 .23 2.4
+ring .02 0 .01 .24 .27 2.5
+ring .16 0 .02 .21 .24 2.4
+ring .28 0 .03 .13 .15 2.2
+part chest leather .20 .18 .14 x sides 10 hard     # plates
+ring -.10 0 .20 .02 .02
+ring -.06 0 .22 .10 .05 3
+ring .10 0 .24 .13 .06 3
+ring .20 0 .20 .05 .03
+part chest leather .22 .20 .15 x sides 8 hard
+ring -.34 0 .17 .02 .02
+ring -.30 0 .19 .09 .05 3
+ring -.16 0 .22 .10 .05 3
+ring -.12 0 .20 .03 .02
+part pelvis grown .29 .32 .23 x sides 10            # hips
+ring -.20 0 .01 .08 .09
+ring -.10 0 .00 .15 .16 2.3
+ring .06 0 -.01 .17 .18 2.3
+ring .18 0 -.01 .14 .15 2.2
+part pelvis grown .24 .26 .19 x sides 8             # tail
+ring -.72 0 -.22 .008 .008
+ring -.50 0 -.12 .030 .032
+ring -.30 0 -.02 .055 .060
+ring -.12 0 .02 .090 .095
+part head grown .31 .34 .25 x sides 10              # neck
+ring -.26 0 -.03 .12 .14
+ring -.06 0 .00 .10 .115
+ring .06 0 .01 .10 .10
+part head grown .33 .35 .26 x sides 12              # skull and snout
+ring .00 0 .03 .10 .10 2.4
+ring .10 0 .05 .115 .10 2.8
+ring .20 0 .045 .095 .075 2.8
+ring .34 0 .025 .065 .045 3
+ring .42 0 .015 .040 .025 3
+part head leather .26 .12 .10 x sides 10            # lower jaw
+ring .04 0 -.055 .080 .030 2.6
+ring .20 0 -.060 .075 .026 3
+ring .36 0 -.050 .045 .016 3
+ring .40 0 -.045 .020 .010
+both head china .75 .70 .55 sides 5 hard            # teeth
+ring .37 -.030 -.045 .001 .001
+ring .37 -.030 .005 .008 .008
+both head china .75 .70 .55 sides 5 hard
+ring .31 -.048 -.045 .001 .001
+ring .31 -.048 .000 .008 .008
+both head china .75 .70 .55 sides 5 hard
+ring .25 -.060 -.040 .001 .001
+ring .25 -.060 .000 .008 .008
+both head glow .95 .42 .06 sides 8                  # eyes
+ring .175 -.082 .070 .004 .004
+ring .180 -.088 .080 .017 .022
+ring .178 -.084 .090 .004 .004
+both head leather .62 .55 .42 x sides 7             # horns, swept back
+ring -.24 -.15 .17 .003 .003
+ring -.12 -.13 .15 .016 .016
+ring .04 -.09 .11 .028 .028
+both arm_r grown .28 .31 .22 sides 9                # front legs
+ring 0 0 -.10 .085 .10
+ring 0 0 .04 .095 .115
+ring 0 0 .22 .065 .075
+ring 0 0 .40 .048 .052
+both forearm_r grown .24 .26 .19 sides 9
+ring 0 0 -.02 .050 .055
+ring .01 0 .12 .056 .062
+ring 0 0 .40 .038 .042
+both hand_r leather .18 .16 .13 sides 10
+ring .03 0 -.058 .070 .095 3
+ring .03 0 -.02 .066 .085 2.8
+ring .00 0 .05 .040 .045
+both hand_r china .16 .14 .12 x sides 5 hard        # claws
+ring .10 -.035 -.030 .016 .016
+ring .19 -.040 -.052 .001 .001
+both hand_r china .16 .14 .12 x sides 5 hard
+ring .10 .030 -.030 .016 .016
+ring .19 .035 -.052 .001 .001
+both thigh_r grown .28 .31 .22 sides 9              # hind legs
+ring 0 0 -.09 .080 .12
+ring .01 0 .06 .090 .135
+ring 0 0 .24 .062 .080
+ring 0 0 .40 .045 .050
+both shin_r grown .24 .26 .19 sides 8
+ring 0 0 -.02 .046 .052
+ring -.01 0 .10 .046 .056
+ring 0 0 .40 .030 .034
+both foot_r leather .18 .16 .13 sides 10
+ring .04 0 -.098 .058 .10 3
+ring .04 0 -.06 .054 .09 2.8
+ring .00 0 .02 .034 .038

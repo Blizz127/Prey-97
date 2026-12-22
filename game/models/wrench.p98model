@@ -1,0 +1,12 @@
+# A long open-ended wrench, held in the fist. Origin: the middle of the grip, z along the handle.
+tiles 6
+part root metal .46 .47 .50 sides 8 hard
+ring 0 0 -.10 .010 .006 4
+ring 0 0 -.095 .016 .008 4
+ring 0 0 .16 .013 .007 4
+ring 0 0 .20 .024 .010 4
+ring 0 0 .23 .030 .011 4
+both root metal .50 .51 .54 sides 6 hard
+ring 0 -.022 .225 .014 .010 4
+ring 0 -.027 .27 .011 .010 4
+ring 0 -.020 .295 .008 .009 4

@@ -297,4 +297,55 @@ Bones poseBones(const Pose& p, const M4& place) {
   return b;
 }
 
+Bones poseBeast(const Pose& p, const M4& place) {
+  Bones b;
+  auto smooth = [](float t) { t = std::clamp(t, 0.0f, 1.0f); return t * t * (3 - 2 * t); };
+  const float phase = p.walked * 3.6f, fall = smooth(p.fallen), breathe = std::sin(p.breath * 2.6f) * .008f;
+  M4 stand = place;
+  if (fall > 0) {  // over onto its side
+    float a = fall * fall * 1.45f;
+    M4 tilt;
+    tilt.at(1, 1) = tilt.at(2, 2) = std::cos(a);
+    tilt.at(1, 2) = -std::sin(a);
+    tilt.at(2, 1) = std::sin(a);
+    tilt.at(2, 3) = .2f * fall;
+    stand = stand * tilt;
+  }
+  float bound = std::sin(phase * 2) * p.stride, crouch = .14f * smooth(p.ready), sink = .18f * fall;
+  V3 hips{-.42f - .05f * crouch, 0, .80f + .035f * bound - crouch * .5f - sink}, chest{.18f, 0, .84f - .04f * bound - crouch - sink + breathe};
+  V3 spine = normalize(chest - hips);
+  auto level = [&](V3 at, V3 ahead, float yaw) {  // x ahead, z up
+    ahead = normalize(V3{ahead.x * std::cos(yaw) - ahead.y * std::sin(yaw), ahead.x * std::sin(yaw) + ahead.y * std::cos(yaw), ahead.z});
+    V3 y = normalize(cross({0, 0, 1}, ahead)), z = cross(ahead, y), axes[3] = {ahead, y, z};
+    M4 m;
+    for (int i = 0; i < 3; ++i) {
+      for (int k = 0; k < 3; ++k) m.at(i, k) = axes[k][i];
+      m.at(i, 3) = at[i];
+    }
+    return m;
+  };
+  float swing = std::sin(phase) * .06f * p.stride;
+  b[kPelvis] = level(hips, spine, -swing);
+  b[kChest] = level(chest, spine, swing);
+  // The head stays low, lifts when it roars and darts forward when it bites.
+  float dart = p.hurt, lift = p.aimPitch;
+  b[kHeadBone] = level(point(b[kChest], {.30f + .16f * dart, 0, .05f - .05f * crouch}), normalize(V3{1, 0, -.22f + .5f * lift + .2f * dart}), std::sin(p.breath * .7f) * .12f * (1 - p.stride));
+  for (int side = 0; side < 2; ++side) {
+    float y = side ? 1.0f : -1.0f;
+    float front = phase + (side ? 0 : 3.14159f), back = front + 2.2f;
+    V3 shoulder = point(b[kChest], {.06f, y * .19f, -.04f}), hip = point(b[kPelvis], {0, y * .17f, -.03f});
+    V3 paw{.26f + std::sin(front) * .30f * p.stride + .1f * crouch, y * (.23f + .2f * fall), .06f + std::max(0.0f, std::cos(front)) * .15f * p.stride};
+    V3 heel{-.46f + std::sin(back) * .32f * p.stride, y * (.22f + .2f * fall), .10f + std::max(0.0f, std::cos(back)) * .16f * p.stride};
+    V3 elbow = joint(shoulder, paw, .40f, .42f, {-1, y * .25f, 0}), knee = joint(hip, heel, .40f, .42f, {1, y * .2f, 0});
+    b[size_t(kArmR + side)] = frameOf(shoulder, elbow - shoulder, {1, 0, 0});
+    b[size_t(kForearmR + side)] = frameOf(elbow, paw - elbow, {1, 0, 0});
+    b[size_t(kHandR + side)] = level(paw, {1, y * .1f, 0}, 0);
+    b[size_t(kThighR + side)] = frameOf(hip, knee - hip, {1, 0, 0});
+    b[size_t(kShinR + side)] = frameOf(knee, heel - knee, {1, 0, 0});
+    b[size_t(kFootR + side)] = level(heel, {1, y * .1f, 0}, 0);
+  }
+  for (M4& m : b) m = stand * m;
+  return b;
+}
+
 }  // namespace prey
