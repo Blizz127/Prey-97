@@ -5,7 +5,7 @@ sector foundry rust 32 0 0 52 16 7
 portal block_out block foundry 18 6 1 0 1 0 0 0 1 0 2
 portal foundry_in foundry block 32 3 1 0 -1 0 0 0 1 0 2
 mirror_floor foundry 32 0 0 52 16 0.12
-spawn block 1.5 2 1.7 30
+spawn block 1.5 2 1.7 45
 light block 3 3 3.9 0.9 1.02 1.2 8.125
 light block 9.3 6.2 2.3 1 0.75 0.4 5.9375
 light block 16.8 6 3.6 0.6 0.8 1 6.25
@@ -19,7 +19,7 @@ light foundry 36 14.5 2.5 0.8 0.28 0.16 5.3125
 rip short_cut way_back foundry 49 3.2 0 180 2
 rip_motion short_cut 0 0 0 8 20
 rip way_back short_cut block 2 10 0 -60 2
-guard block 12.5 8.5 0 0
+guard block 15.6 2 0 90
 guard foundry 43 8.8 0 200
 guard foundry 49 13 2.5 225
 brush block 0 0 1 4.5 auto 0 0 -1 0 auto 0 -1 0 0 auto 1 0 0 9.6 auto 0 1 0 5 auto -1 0 0 -9 auto
