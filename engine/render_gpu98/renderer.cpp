@@ -44,7 +44,7 @@ void Renderer::release() {
   SDL_WaitForGPUIdle(device_);
   for (auto& pair : pipelines_)
     for (auto* p : pair) SDL_ReleaseGPUGraphicsPipeline(device_, p);
-  for (auto* p : pipelines95_) SDL_ReleaseGPUGraphicsPipeline(device_, p);
+  for (auto* p : {pipelines95_[0], pipelines95_[1], sky98_}) SDL_ReleaseGPUGraphicsPipeline(device_, p);
   SDL_ReleaseGPUGraphicsPipeline(device_, windowPost_);
   SDL_ReleaseGPUGraphicsPipeline(device_, capturePost_);
   SDL_ReleaseGPUSampler(device_, textureSampler_);
@@ -80,11 +80,13 @@ SDL_GPUShader* Renderer::shader(SDL_GPUShaderStage stage, const uint32_t* spirv,
   return need(SDL_CreateGPUShader(device_, &info), "create shader");
 }
 
-SDL_GPUGraphicsPipeline* Renderer::worldPipeline(Pass pass, bool flipped, bool prototype) {
+SDL_GPUGraphicsPipeline* Renderer::worldPipeline(Pass pass, bool flipped, Surface surface) {
   SDL_GPUGraphicsPipelineCreateInfo info{};
   info.vertex_shader = shader(SDL_GPU_SHADERSTAGE_VERTEX, shaders::world_vert_spv, sizeof shaders::world_vert_spv,
                               shaders::world_vert_msl, 0, 1);
-  info.fragment_shader = prototype
+  info.fragment_shader = surface == kClouds
+      ? shader(SDL_GPU_SHADERSTAGE_FRAGMENT, shaders::sky98_frag_spv, sizeof shaders::sky98_frag_spv, shaders::sky98_frag_msl, 0, 1)
+      : surface == kPrototype
       ? shader(SDL_GPU_SHADERSTAGE_FRAGMENT, shaders::proto95_frag_spv, sizeof shaders::proto95_frag_spv,
                shaders::proto95_frag_msl, 3, 1)
       : shader(SDL_GPU_SHADERSTAGE_FRAGMENT, shaders::world_frag_spv, sizeof shaders::world_frag_spv,
@@ -175,9 +177,10 @@ void Renderer::createResources(const World& world, LightOptions light) {
     depthFormat_ = SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT;
 
   for (int p = 0; p < kPassCount; ++p)
-    for (int f = 0; f < 2; ++f) pipelines_[p][f] = worldPipeline(Pass(p), f, false);
+    for (int f = 0; f < 2; ++f) pipelines_[p][f] = worldPipeline(Pass(p), f, kNew);
   if (proto)
-    for (int f = 0; f < 2; ++f) pipelines95_[f] = worldPipeline(kOpaque, f, true);
+    for (int f = 0; f < 2; ++f) pipelines95_[f] = worldPipeline(kOpaque, f, kPrototype);
+  if (world.map.sky.sector >= 0) sky98_ = worldPipeline(kOpaque, false, kClouds);
   capturePost_ = postPipeline(kColorFormat);
   if (window_) windowPost_ = postPipeline(SDL_GetGPUSwapchainTextureFormat(device_, window_));
 
@@ -207,10 +210,15 @@ void Renderer::createResources(const World& world, LightOptions light) {
   texture.format = kColorFormat;
   texture.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER | SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;  // target: for mipmaps
   texture.width = texture.height = kTextureSize;
-  texture.layer_count_or_depth = Uint32(kLayerCount);
+  texture.layer_count_or_depth = Uint32(scene_->textures.size());
   texture.num_levels = Uint32(levels);
   textures_ = need(SDL_CreateGPUTexture(device_, &texture), "create texture array");
+  constexpr int kSize95 = Prototype95::kTextureSize;
+  int levels95 = 1;
+  while ((kSize95 >> levels95) > 0) ++levels95;
   if (proto) {
+    texture.width = texture.height = kSize95;
+    texture.num_levels = Uint32(levels95);
     texture.layer_count_or_depth = Uint32(proto->textures.size());
     textures95_ = need(SDL_CreateGPUTexture(device_, &texture), "create 1995 textures");
   }
@@ -237,17 +245,17 @@ void Renderer::createResources(const World& world, LightOptions light) {
   struct Picture { SDL_GPUTexture* to; Uint32 layer, level, w, h; std::vector<uint8_t> rgba; };
   std::vector<Picture> pictures;
   if (proto) {
-    static_assert(Prototype95::kTextureSize == kTextureSize);
     for (size_t i = 0; i < proto->textures.size(); ++i)
-      for (size_t level = 0; level < size_t(levels); ++level) {
+      for (size_t level = 0; level < size_t(levels95); ++level) {
         std::vector<uint8_t> rgba;
         for (uint8_t index : proto->textures[i][level]) rgba.insert(rgba.end(), {index, index, index, 255});
-        pictures.push_back({textures95_, Uint32(i), Uint32(level), Uint32(kTextureSize >> level), Uint32(kTextureSize >> level), std::move(rgba)});
+        pictures.push_back({textures95_, Uint32(i), Uint32(level), Uint32(kSize95 >> level), Uint32(kSize95 >> level), std::move(rgba)});
       }
     pictures.push_back({light95_, 0, 0, Uint32(Prototype95::kLightWidth), Uint32(proto->lightHeight), proto->light});
     pictures.push_back({colors95_, 0, 0, 256, 32, proto->colors});
   }
-  for (int i = 0; i < kLayerCount; ++i) pictures.push_back({textures_, Uint32(i), 0, kTextureSize, kTextureSize, buildTexture(i)});
+  for (size_t i = 0; i < scene_->textures.size(); ++i) pictures.push_back({textures_, Uint32(i), 0, kTextureSize, kTextureSize, std::move(scene_->textures[i])});
+  scene_->textures.clear();
   pictures.push_back({lightMap_, 0, 0, Uint32(baked.width()), Uint32(baked.height()), baked.pixels()});
   uint32_t bytes = 0;
   for (const Picture& p : pictures) bytes += uint32_t(p.rgba.size());
@@ -372,6 +380,23 @@ void Renderer::draw95(const View& view, Range range, bool sky) {
   SDL_DrawGPUPrimitives(pass_, range.count, 1, range.first, 0);
 }
 
+void Renderer::drawSky(const View& view, const Sky& sky, float time) {
+  SDL_BindGPUGraphicsPipeline(pass_, sky98_);
+  SDL_GPUBufferBinding vertices{staticVertices_, 0};
+  SDL_BindGPUVertexBuffers(pass_, 0, &vertices, 1);
+  SDL_SetGPUStencilReference(pass_, Uint8(view.level));
+  CameraUniform camera{M4{}, view.view};
+  SDL_PushGPUVertexUniformData(cmd_, 0, &camera, sizeof camera);
+  const M4& v = view.view;
+  float surface[7][4] = {{v.at(0, 0), v.at(0, 1), v.at(0, 2), 0}, {-v.at(1, 0), -v.at(1, 1), -v.at(1, 2), 0},
+                         {v.at(2, 0), v.at(2, 1), v.at(2, 2), 0},
+                         {float(targetWidth_), float(targetHeight_), projection_.at(0, 0), time},
+                         {sky.high.x, sky.high.y, sky.high.z, 0}, {sky.low.x, sky.low.y, sky.low.z, 0},
+                         {sky.cloud.x, sky.cloud.y, sky.cloud.z, 0}};
+  SDL_PushGPUFragmentUniformData(cmd_, 0, surface, sizeof surface);
+  SDL_DrawGPUPrimitives(pass_, scene_->fullscreen.count, 1, scene_->fullscreen.first, 0);
+}
+
 // Draws `inner` inside the pixels of `mask`, then seals the hole: afterwards
 // stencil is back at the outer level and depth holds the mask surface.
 void Renderer::drawThrough(const World& world, const View& outer, const View& inner, SDL_GPUBuffer* buffer, Range mask) {
@@ -392,8 +417,9 @@ void Renderer::drawView(const World& world, const View& view) {
   ++views_;
   const Map& map = world.map;
   setScissor(view.bounds);
-  if (view.sector == sector95_) {
-    draw95(view, scene_->fullscreen, true);
+  if (view.sector == map.sky.sector) drawSky(view, map.sky, world.time);
+  if (view.sector == sector95_ && !map.relit) {
+    if (view.sector != map.sky.sector) draw95(view, scene_->fullscreen, true);
     draw95(view, scene_->rooms[size_t(view.sector)], false);
   } else {
     draw(kOpaque, view, staticVertices_, scene_->rooms[view.sector]);
@@ -460,7 +486,7 @@ void Renderer::drawView(const World& world, const View& view) {
   }
   for (size_t i = 0; i < map.mirrors.size(); ++i) {
     const MirrorFloor& m = map.mirrors[i];
-    const Box& b = map.sectors[m.sector].box;
+    const Box& b = m.area;
     if (m.sector != view.sector || view.eye.z <= b.min.z) continue;
     View inner;
     inner.bounds = view.bounds;
@@ -502,9 +528,12 @@ void Renderer::buildMovingParts(const World& world) {
   for (const Mine& m : world.mines)
     mines_.push_back(record([&] { appendMine(moving_, m.position, world.map.sectors[size_t(m.sector)].up, m.armed, world.time); }));
   for (const Rip& p : world.rips) {
-    rims_.push_back(record([&] { appendRim(moving_, p.frame, p.half); }));
-    ripMasks_.push_back({record([&] { appendPortalMask(moving_, reversed(p.frame), p.half); }),
-                         record([&] { appendPortalMask(moving_, p.frame, p.half); })});
+    rims_.push_back(record([&] {
+      if (p.rings) appendRings(moving_, light, p.sector, p.frame, p.half, world.time);
+      else appendRim(moving_, p.frame, p.half);
+    }));
+    ripMasks_.push_back({record([&] { appendPortalMask(moving_, reversed(p.frame), p.half, p.rings); }),
+                         record([&] { appendPortalMask(moving_, p.frame, p.half, p.rings); })});
   }
 
   for (const Guard& g : world.guards) {
@@ -660,7 +689,7 @@ void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const 
                       options.crosshair ? std::clamp(1 - (world.time - world.hurtTime) * 2.5f, 0.0f, 1.0f) : 0.0f,
                       options.crosshair && world.playerDead() ? std::clamp(world.time - world.diedTime, 0.0f, 1.0f) : 0.0f,
                       std::exp(-world.heart * 5) * (health > 0 ? 1.0f : 0.0f),
-                      world.reloading() ? std::clamp(1 - (p.readyAt - world.time) / kReloadTime, 0.0f, 1.0f) : 0.0f, 1.0f, 0};
+                      world.reloading() ? std::clamp(1 - (p.readyAt - world.time) / kReloadTime, 0.0f, 1.0f) : 0.0f, 1.0f, world.time};
   SDL_PushGPUFragmentUniformData(cmd, 0, params, sizeof params);
   SDL_DrawGPUPrimitives(pass_, 3, 1, 0, 0);
   SDL_EndGPURenderPass(pass_);

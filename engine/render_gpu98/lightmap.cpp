@@ -85,10 +85,12 @@ Lighting::Lighting(const Map& map, std::vector<V3> ambient, LightOptions options
   shell_.assign(n, none);
   brushesIn_.resize(n);
   lamps_.resize(n);
+  trees_.resize(n);
   for (size_t b = 0; b < map.brushes.size(); ++b) {
     brushesIn_[size_t(map.brushes[b].sector)].push_back(int(b));
     brushFaces_.emplace_back(map.brushes[b].solid.faces.size(), -1);
   }
+  for (size_t s = 0; s < n; ++s) buildTree(int(s));
   shelfX_ = shelfHeight_ = 4;  // the corner holds the fully lit luxels
 
   // Mirror every lamp's position back through each portal chain that leads to it.
@@ -105,6 +107,69 @@ Lighting::Lighting(const Map& map, std::vector<V3> ambient, LightOptions options
     }
   };
   for (const Light& l : map.lights) spread(l.sector, {l.position, l.color, l.radius, {}});
+}
+
+void Lighting::buildTree(int sector) {
+  Tree& t = trees_[size_t(sector)];
+  t.brushes = brushesIn_[size_t(sector)];
+  if (t.brushes.empty()) return;
+  auto bounds = [&](int b) -> const Box& { return map_.brushes[size_t(b)].solid.bounds; };
+  std::function<void(int, int, int)> split = [&](int at, int first, int count) {
+    Box box = bounds(t.brushes[size_t(first)]);
+    for (int i = first; i < first + count; ++i)
+      for (int k = 0; k < 3; ++k) {
+        box.min[k] = std::min(box.min[k], bounds(t.brushes[size_t(i)]).min[k] - 1e-3f);
+        box.max[k] = std::max(box.max[k], bounds(t.brushes[size_t(i)]).max[k] + 1e-3f);
+      }
+    t.nodes[size_t(at)] = {box, -1, first, count};
+    if (count <= 4) return;
+    int axis = 0;
+    for (int k = 1; k < 3; ++k)
+      if (box.max[k] - box.min[k] > box.max[axis] - box.min[axis]) axis = k;
+    auto from = t.brushes.begin() + first;
+    std::nth_element(from, from + count / 2, from + count, [&](int a, int b) {
+      return bounds(a).min[axis] + bounds(a).max[axis] < bounds(b).min[axis] + bounds(b).max[axis];
+    });
+    int left = int(t.nodes.size());
+    t.nodes.resize(t.nodes.size() + 2);
+    t.nodes[size_t(at)].left = left;
+    split(left, first, count / 2);
+    split(left + 1, first + count / 2, count - count / 2);
+  };
+  t.nodes.resize(1);
+  split(0, 0, int(t.brushes.size()));
+}
+
+// Calls visit(brush) for brushes near the segment a..a+d*limit, until it returns true.
+// visit may lower `limit` as it finds nearer things.
+template <class F>
+bool Lighting::along(int sector, V3 a, V3 d, const float& limit, F&& visit) const {
+  const Tree& t = trees_[size_t(sector)];
+  if (t.nodes.empty()) return false;
+  int stack[64], top = 0;
+  stack[top++] = 0;
+  while (top) {
+    const Tree::Node& n = t.nodes[size_t(stack[--top])];
+    float in = 0, out = limit;
+    for (int i = 0; i < 3 && in <= out; ++i) {
+      if (std::abs(d[i]) < 1e-9f) {
+        if (a[i] < n.box.min[i] || a[i] > n.box.max[i]) in = 1e30f;
+        continue;
+      }
+      float p = (n.box.min[i] - a[i]) / d[i], q = (n.box.max[i] - a[i]) / d[i];
+      in = std::max(in, std::min(p, q));
+      out = std::min(out, std::max(p, q));
+    }
+    if (in > out) continue;
+    if (n.left >= 0) {
+      stack[top++] = n.left;
+      stack[top++] = n.left + 1;
+      continue;
+    }
+    for (int i = n.first; i < n.first + n.count; ++i)
+      if (visit(t.brushes[size_t(i)])) return true;
+  }
+  return false;
 }
 
 int Lighting::add(LightSurface surface) {
@@ -158,6 +223,10 @@ int Lighting::addBrushFace(LightSurface s, int brush, int face) {
   return brushFaces_[size_t(brush)][size_t(face)] = add(std::move(s));
 }
 int Lighting::addOther(LightSurface s) { return add(std::move(s)); }
+int Lighting::addSkin(LightSurface s) {
+  skins_.push_back(add(std::move(s)));
+  return skins_.back();
+}
 
 LightUv Lighting::uv(int surface, V3 p) const {
   const Baked& s = surfaces_[size_t(surface)];
@@ -196,15 +265,11 @@ bool Lighting::buried(int sector, V3 p) const {
   const Box& room = map_.sectors[size_t(sector)].box;
   for (int i = 0; i < 3; ++i)
     if (p[i] < room.min[i] || p[i] > room.max[i]) return true;
-  for (int b : brushesIn_[size_t(sector)])
-    if (penetrates(map_.brushes[size_t(b)].solid, {}, p, 0)) return true;
-  return false;
+  return along(sector, p, {}, 1.0f, [&](int b) { return penetrates(map_.brushes[size_t(b)].solid, {}, p, 0); });
 }
 
 bool Lighting::blocked(int sector, V3 a, V3 b) const {
-  for (int i : brushesIn_[size_t(sector)])
-    if (enters(map_.brushes[size_t(i)].solid, a, b - a) < 1) return true;
-  return false;
+  return along(sector, a, b - a, 1.0f, [&](int i) { return enters(map_.brushes[size_t(i)].solid, a, b - a) < 1; });
 }
 
 bool Lighting::reaches(const Lamp& lamp, int sector, V3 from) const {
@@ -234,6 +299,23 @@ V3 Lighting::direct(int sector, V3 p, V3 n) const {
   return sum;
 }
 
+std::vector<Lighting::Glow> Lighting::probe(int sector, V3 middle) const {
+  std::vector<Glow> out;
+  for (const Lamp& l : lamps_[size_t(sector)])
+    if (length(l.position - middle) < l.radius && reaches(l, sector, middle)) out.push_back({l.position, l.color, l.radius});
+  return out;
+}
+
+V3 Lighting::shine(const std::vector<Glow>& glows, V3 p, V3 n) {
+  V3 sum;
+  for (const Glow& l : glows) {
+    V3 d = l.position - p;
+    float r = length(d), facing = dot(d, n) / std::max(r, 1e-4f);
+    if (r < l.radius && facing > 0) sum = sum + l.color * ((1 - r * r / (l.radius * l.radius)) * facing * kLampGain);
+  }
+  return sum;
+}
+
 Lighting::SurfaceHit Lighting::trace(int sector, V3 origin, V3 dir) const {
   for (int hop = 0; hop <= kBouncePortals; ++hop) {
     const Box& room = map_.sectors[size_t(sector)].box;
@@ -246,17 +328,33 @@ Lighting::SurfaceHit Lighting::trace(int sector, V3 origin, V3 dir) const {
     }
     V3 reach = dir * exit;
     float nearest = 1;
-    int surface = -1;
-    for (int b : brushesIn_[size_t(sector)]) {
+    int brush = -1, side = -1;
+    along(sector, origin, reach, nearest, [&](int b) {
       int face = -1;
       float t = enters(map_.brushes[size_t(b)].solid, origin, reach, &face);
       if (t < nearest) {
         nearest = t;
-        surface = face < 0 ? -1 : brushFaces_[size_t(b)][size_t(face)];
+        brush = b;
+        side = face;
       }
-    }
+      return false;
+    });
     V3 at = origin + reach * nearest;
-    if (nearest < 1) return {surface, at};
+    if (nearest < 1) {
+      int surface = side < 0 ? -1 : brushFaces_[size_t(brush)][size_t(side)];
+      if (side >= 0 && surface < 0 && !skinsOf_.empty())
+        for (int s : skinsOf_[size_t(brush)][size_t(side)]) {
+          const Baked& skin = surfaces_[size_t(s)];
+          bool in = true;
+          for (size_t i = 0; i < skin.polygon.size() && in; ++i) {
+            V3 a = skin.polygon[i], e = skin.polygon[(i + 1) % skin.polygon.size()] - a, c = cross(skin.normal, e);
+            in = dot(c, at - a) * dot(c, skin.middle - a) >= -1e-5f;
+          }
+          if (in) { surface = s; break; }
+        }
+      return {surface, false, at};
+    }
+    if (sector == map_.sky.sector) return {-1, true, at};
     const Portal* open = nullptr;
     for (const Portal& p : map_.portals) {
       V3 d = at - p.frame.center;
@@ -264,7 +362,7 @@ Lighting::SurfaceHit Lighting::trace(int sector, V3 origin, V3 dir) const {
           std::abs(dot(d, p.frame.right)) < p.half && std::abs(dot(d, p.frame.up)) < p.half)
         open = &p;
     }
-    if (!open) return {shell_[size_t(sector)][size_t(axis * 2 + (dir[axis] > 0))], at};
+    if (!open) return {shell_[size_t(sector)][size_t(axis * 2 + (dir[axis] > 0))], false, at};
     origin = point(open->through, at);
     dir = direction(open->through, dir);
     sector = open->to;
@@ -283,6 +381,7 @@ V3 Lighting::sample(const Grid& g, float fu, float fv) {
 V3 Lighting::lightAt(const Baked& s, V3 p, bool withDirect) const {
   float fu = (dot(p, s.u) - s.u0) / s.sizeU, fv = (dot(p, s.v) - s.v0) / s.sizeV;
   V3 sum = sample(s.bounced, fu, fv);
+  if (!s.own.light.empty()) sum = sum + sample(s.own, fu, fv);
   return withDirect ? sum + sample(s.direct, fu, fv) : sum;
 }
 
@@ -292,7 +391,7 @@ V3 Lighting::total(int surface, V3 p) const {
 }
 
 V3 Lighting::bouncedBelow(int sector, V3 p, V3 down) const {
-  if (sector == map_.prototypeSector) {  // the light baked in 1995 is all there is
+  if (sector == map_.prototypeSector && !map_.relit) {  // the light baked in 1995 is all there is
     float b = map_.prototype->lightBelow(p, down);
     return {b, b, b};
   }
@@ -310,6 +409,7 @@ V3 Lighting::gather(const Baked& s, V3 p, uint32_t seed) const {
     float r = std::sqrt(a), angle = b * 6.283185307f, up = std::sqrt(std::max(1e-4f, 1 - a));
     V3 dir = normalize(s.u * (r * std::cos(angle)) + s.v * (r * std::sin(angle)) + s.normal * up);
     SurfaceHit h = trace(s.sector, p, dir);
+    if (h.sky) sum = sum + map_.sky.light * (0.35f + 0.65f * std::max(dir.z, 0.0f));
     if (h.surface < 0) continue;
     const Baked& from = surfaces_[size_t(h.surface)];
     sum = sum + mul(from.reflect, lightAt(from, h.position, true));
@@ -342,8 +442,30 @@ void Lighting::fillInvalid(Grid& g) {
 
 void Lighting::bake() {
   auto start = std::chrono::steady_clock::now();
+  if (!skins_.empty()) {
+    skinsOf_.resize(map_.brushes.size());
+    parallelFor(map_.brushes.size(), [&](size_t b) {
+      const Solid& solid = map_.brushes[b].solid;
+      skinsOf_[b].resize(solid.faces.size());
+      for (int id : skins_) {
+        const Baked& s = surfaces_[size_t(id)];
+        if (s.sector != map_.brushes[b].sector) continue;
+        for (size_t f = 0; f < solid.faces.size(); ++f)
+          if (dot(solid.faces[f].n, s.normal) > 0.999f && std::abs(dot(solid.faces[f].n, s.middle) - solid.faces[f].d) < 0.02f)
+            skinsOf_[b][f].push_back(id);
+      }
+    });
+  }
   parallelFor(surfaces_.size(), [&](size_t i) {
     Baked& s = surfaces_[i];
+    if (s.start) {
+      s.own = s.direct;
+      for (int y = 0; y < s.own.h; ++y)
+        for (int x = 0; x < s.own.w; ++x)
+          s.own.light[size_t(y * s.own.w + x)] =
+              s.start(s.u * (s.u0 + float(x) / float(s.own.w - 1) * s.sizeU) +
+                                  s.v * (s.v0 + float(y) / float(s.own.h - 1) * s.sizeV) + s.normal * dot(s.normal, s.middle));
+    }
     Grid& g = s.direct;
     for (int y = 0; y < g.h; ++y)
       for (int x = 0; x < g.w; ++x) {
@@ -445,7 +567,7 @@ void Lighting::bake() {
       for (int x = 0; x < s.direct.w; ++x)
         {
         size_t k = size_t(y * s.direct.w + x);
-        put(s.x + x, s.y + y, s.direct.light[k] + s.bounced.light[k] + ambient(s.sector));
+        put(s.x + x, s.y + y, s.direct.light[k] + s.bounced.light[k] + ambient(s.sector) + (s.own.light.empty() ? V3{} : s.own.light[k]));
       }
   bakeSeconds_ = std::chrono::duration<float>(std::chrono::steady_clock::now() - start).count();
 }

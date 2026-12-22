@@ -2,7 +2,7 @@
 
 Native reimplementation. The protected prototype is never copied into Git. How the 1995 rules were found, and where that stops being strictly clean-room, is in [docs/PROTOTYPE95.md](docs/PROTOTYPE95.md).
 
-- **The game** is the November 1995 prototype upgraded with the features of the 1997-98 version. With the original 1995 files (`--assets95=DIR` or `PREY_ASSET_ROOT`) it starts in the real 1995 level, with portals, mines, guards, the revolver and sound added.
+- **The game** is the November 1995 prototype upgraded with the features of the 1997-98 version. With the original 1995 files (`--assets95=DIR` or `PREY_ASSET_ROOT`) it starts in the real 1995 level, with portals, mines, guards, the revolver and sound added, lit and textured in the manner of the 1998 screenshots. `docs/ENGINE.md` says how to run another game on the engine.
 - `prey_gpu98` is the 1998-style runtime: brush levels with ramps and stairs, seamless recursive portals on walls, floors and ceilings, per-room gravity, mirror floors, light maps with bounced light, fog and 16-bit dithered output. Textures and the creature are original procedural stand-ins, not recovered assets.
 - `prey_soft95` draws the 1995 prototype map on the CPU: `prey_soft95 --asset-root=/path/to/assets/1995_original --output=frame.ppm`.
 - `prey_gpu98 --prototype95-root=/path/to/assets/1995_original` walks through the same map on the GPU, with its original textures, light and movement (G turns gravity on, V goes through walls). Add `--demo95=/path/to/MARK2.DMO` to watch a flight recorded in 1995. At 320x200 about 9 in 10 pixels match the original program exactly; `tools/compare_prey95.py` repeats that check in DOSBox.

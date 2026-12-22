@@ -56,4 +56,17 @@ Sectors are axis-aligned boxes that brushes fill in, and portals are axis-aligne
 
     base demo4
 
-Must come right after `version`. Adds the room `demo4`, which is the original 1995 map in metres with z up, read from the player's own files. `rip`, `guard`, `light`, `trigger` and more rooms can follow. Without a `spawn` line the player starts where the 1995 program does. Lights added here do not brighten the original walls, whose light is baked in.
+Must come right after `version`. Adds the room `demo4`, which is the original 1995 map in metres with z up, read from the player's own files. `rip`, `guard`, `light`, `trigger` and more rooms can follow. Without a `spawn` line the player starts where the 1995 program does. Lights added here only brighten the original walls after `relight`.
+
+| Entity | Fields |
+|---|---|
+| `relight` | `demo4`, tint rgb. Draws the 1995 map in the manner of 1998: enlarged smooth textures, and light maps that start from the light of 1995 times the tint, then add lamps, sky light and bounces |
+| `polished` | `demo4`, x0 y0 z x1 y1, reflectivity 0-1. Floor polygons of the 1995 map at that height reflect. Needs `relight` |
+
+## Lamps, sky and rings
+
+| Entity | Fields |
+|---|---|
+| `strip` | sector, end xyz, end xyz, facing xyz, width, color rgb, radius. A glowing tube on a wall, and the lamps for it |
+| `sky` | sector, color overhead rgb, color at the horizon rgb, cloud rgb, light rgb. Clouds outside a room, visible where it has no walls: today only the 1995 map |
+| `rip_rings` | rip name. Makes the opening round and puts three rings around it, two of them turning. Both rips of a pair need it |

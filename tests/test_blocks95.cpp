@@ -131,6 +131,13 @@ int main() {
   CHECK(play.guards.size() == 7 && play.rips.size() == 2 && !play.playerDead());
   for (const Guard& g : play.guards) CHECK(g.grounded && g.state == Guard::kStasis);
   const Rip in = play.rips[0], out = play.rips[1];
+  // Its opening is round: the corners of the square around it are closed.
+  CHECK(in.rings && in.opensAt(in.frame.center + in.frame.up * (in.half * 0.95f)));
+  CHECK(!in.opensAt(in.frame.center + (in.frame.up + in.frame.right) * (in.half * 0.8f)));
+  // Strips shine into the room, not from inside its walls.
+  CHECK(play.map.relit && play.map.strips.size() > 40 && play.map.mirrors.size() == 2);
+  for (const Light& l : play.map.lights)
+    for (const Brush& b : play.map.brushes) CHECK(!penetrates(b.solid, {}, l.position, 0));
   play.player.eye = in.frame.center + in.frame.normal * 1.5f;
   play.player.eye.z = in.frame.center.z - in.half + kEyeHeight + 0.05f;
   play.player.yaw = std::atan2(-in.frame.normal.y, -in.frame.normal.x);

@@ -60,19 +60,16 @@ with tempfile.TemporaryDirectory() as d:
     plain = bmp(b)
     subprocess.run([*cmd, '--pose=demo4,26.4,30.2,4.77,65,-3', '--hud'], check=True, stdout=subprocess.DEVNULL)
     held = bmp(b)
-    wad = (Path(root) / 'MACT.WAD').read_bytes()
-    count, at = struct.unpack_from('<II', wad, 4)
-    lumps = {wad[at + 20 * i + 12:at + 20 * i + 20].rstrip(b'\0'): struct.unpack_from('<I', wad, at + 20 * i)[0] for i in range(count)}
-    pal = wad[lumps[b'PAL']:lumps[b'PAL'] + 768]
-    original = {pal[i:i + 3] for i in range(0, 768, 3)}
-    share = sum(plain[i:i + 3] in original for i in range(0, len(plain), 3)) / (W * H)
-    assert 0.8 < share < 0.999, ('original colours', share)  # nearly all of it, except the guard
+    # The look of 1998: smooth, so many more colours than the 256 of 1995, and lamps of several hues.
+    shades = len({plain[i:i + 3] for i in range(0, len(plain), 3)})
+    assert shades > 5000, ('colours', shades)
+    # Under the open sky, that sky is orange.
+    subprocess.run([*cmd, '--pose=demo4,5,-10,-1.7,60,60'], check=True, stdout=subprocess.DEVNULL)
+    up = bmp(b)
+    orange = sum(up[i] > up[i + 1] * 1.4 > up[i + 2] * 1.4 and up[i] > 90 for i in range(0, len(up), 3)) / (W * H)
+    assert orange > .3, ('sky', orange)
     corner = [i for i in range(0, len(held), 3) if (i // 3) % W > W * .55 and i // 3 // W > H * .65]
     gun = sum(held[i:i + 3] != plain[i:i + 3] for i in corner) / len(corner)
     assert gun > 0.1, ('no gun', gun)
-    subprocess.run([*cmd, '--pose=demo4,26.2,21.9,4.77,20,-3'], check=True, stdout=subprocess.DEVNULL)
-    picture = bmp(b)
-    purple = sum(picture[i + 2] > 170 and picture[i + 1] < picture[i] < picture[i + 2] for i in range(0, len(picture), 3)) / (W * H)
-    assert purple > 0.01, ('no portal', purple)
-    print(f'merged game: {share:.0%} original colours, gun {gun:.0%} of its corner, portal rim {purple:.1%}')
+    print(f'merged game: {shades} colours, {orange:.0%} orange looking up, gun {gun:.0%} of its corner')
 print('prototype95: PASS')

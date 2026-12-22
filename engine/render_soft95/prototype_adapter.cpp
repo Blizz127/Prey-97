@@ -137,6 +137,7 @@ Map loadPrototypeMap(const std::string& root, bool exact) {
       fan.push_back({scaled(at, out->units), {float(u), float(v), float(layer.at(p.tex))}, float(corner[i].first), float(corner[i].second),
                      float(s.w - 1), float(s.h - 1)});
     }
+    out->polygons.push_back({int(out->vertices.size()), int(fan.size() - 2) * 3});
     for (size_t k = 1; k + 1 < fan.size(); ++k)
       for (size_t n : {size_t(0), k, k + 1}) out->vertices.push_back(fan[n]);
   }

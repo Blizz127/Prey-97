@@ -52,7 +52,7 @@ void World::updateRips() {
     V3 up = map.sectors[p.sector].up, foot = p.foot;
     if (p.period > 0) foot = foot + p.slide * (0.5f - 0.5f * std::cos(time / p.period * 6.283185307f));
     V3 normal = direction(standingFrame(up), forwardFrom(p.yaw + p.spin * time, 0));
-    rips.push_back({p.sector, p.link, uprightFrame(foot, up, normal, p.half), p.half, {}});
+    rips.push_back({p.sector, p.link, uprightFrame(foot, up, normal, p.half), p.half, {}, p.rings});
   }
   if (mines.size() == 2 && mines[1].armed) {
     float grown = std::clamp((time - minesOpened_) / kMineOpening, 0.02f, 1.0f);
@@ -60,7 +60,7 @@ void World::updateRips() {
     int first = int(rips.size());
     for (int i = 0; i < 2; ++i) {
       const Mine& m = mines[size_t(i)];
-      rips.push_back({m.sector, first + 1 - i, uprightFrame(m.position, map.sectors[m.sector].up, m.facing, half), half, {}});
+      rips.push_back({m.sector, first + 1 - i, uprightFrame(m.position, map.sectors[m.sector].up, m.facing, half), half, {}, false});
     }
   }
   for (Rip& p : rips) p.through = portalTransform(p.frame, rips[size_t(p.link)].frame);
@@ -119,7 +119,7 @@ void World::crossRips(V3 oldEye, const std::vector<Rip>& before) {
     float f = sa / (sa - sb);
     float side = dot(a, was.frame.right) * (1 - f) + dot(b, now.frame.right) * f;
     float high = dot(a, was.frame.up) * (1 - f) + dot(b, now.frame.up) * f;
-    if (std::abs(side) >= now.half || std::abs(high) >= now.half) continue;
+    if (!now.opensAt(now.frame.center + now.frame.right * side + now.frame.up * high)) continue;
     if (enterRip(now)) return;
     // No room over there: the opening acts as a wall.
     player.eye = oldEye;
@@ -551,7 +551,7 @@ RayHit World::trace(int sector, V3 origin, V3 dir, float range, Targets targets)
       if (r.sector != sector || int(i) == skip || std::abs(along) < 1e-6f) continue;
       float t = dot(r.frame.center - origin, r.frame.normal) / along;
       V3 d = origin + dir * t - r.frame.center;
-      if (t < 0 || t >= reach || std::abs(dot(d, r.frame.right)) >= r.half || std::abs(dot(d, r.frame.up)) >= r.half) continue;
+      if (t < 0 || t >= reach || !r.opensAt(r.frame.center + d)) continue;
       reach = t;
       rip = int(i);
     }

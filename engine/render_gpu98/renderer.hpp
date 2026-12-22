@@ -49,8 +49,9 @@ class Renderer {
   void createResources(const World& world, LightOptions light);
   SDL_GPUShader* shader(SDL_GPUShaderStage stage, const uint32_t* spirv, size_t bytes, const char* msl,
                         int samplers, int uniforms);
-  // `prototype`: surfaces of the 1995 map, which have their own textures and light.
-  SDL_GPUGraphicsPipeline* worldPipeline(Pass pass, bool flipped, bool prototype);
+  // kPrototype: the 1995 map as it was, which has its own textures and light.
+  enum Surface { kNew, kPrototype, kClouds };
+  SDL_GPUGraphicsPipeline* worldPipeline(Pass pass, bool flipped, Surface surface);
   SDL_GPUGraphicsPipeline* postPipeline(SDL_GPUTextureFormat format);
   void upload(SDL_GPUCommandBuffer* cmd, SDL_GPUBuffer* buffer, const void* data, uint32_t size, bool cycle);
   void ensureTargets(int width, int height);
@@ -61,6 +62,7 @@ class Renderer {
   void drawThrough(const World& world, const View& outer, const View& inner, SDL_GPUBuffer* buffer, Range mask);
   void buildMovingParts(const World& world);
   void draw95(const View& view, Range range, bool sky);
+  void drawSky(const View& view, const Sky& sky, float time);
   void draw(Pass pass, const View& view, SDL_GPUBuffer* buffer, Range range, float alpha = 1, float brightness = 1);
   void setScissor(const Rect& r);
   static bool projectBounds(const View& view, const V3 (&corners)[4], Rect& out);
@@ -68,7 +70,7 @@ class Renderer {
   SDL_Window* window_{};
   SDL_GPUDevice* device_{};
   SDL_GPUTextureFormat depthFormat_{};
-  SDL_GPUGraphicsPipeline *pipelines_[kPassCount][2]{}, *pipelines95_[2]{};
+  SDL_GPUGraphicsPipeline *pipelines_[kPassCount][2]{}, *pipelines95_[2]{}, *sky98_{};
   SDL_GPUGraphicsPipeline *windowPost_{}, *capturePost_{};
   SDL_GPUSampler *textureSampler_{}, *texelSampler_{}, *sceneSampler_{}, *lightSampler_{};
   SDL_GPUTexture *textures_{}, *lightMap_{}, *textures95_{}, *light95_{}, *colors95_{}, *color_{}, *depth_{};

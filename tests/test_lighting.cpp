@@ -119,5 +119,19 @@ int main() {
   SceneGeometry g = buildScene(deck);
   V3 at = lightAt(g, {12, 13.7f, 2.5f}), away = lightAt(g, {18, 13.7f, 2.5f});
   CHECK(at.x / at.z > 1.1f * away.x / away.z);
+  {  // A strip lights the wall across from it in its own colour, and more than the wall it hangs on.
+    Map m = parse("sector a slate 0 0 0 6 6 4\nspawn a 3 3 1.7\nstrip a 0.01 2.3 2 0.01 3.7 2 1 0 0 0.2 2 0.2 0.2 9\n");
+    CHECK(m.lights.size() == 2 && m.strips.size() == 1);
+    SceneGeometry g = buildScene(m);
+    V3 across = lightAt(g, {6, 3, 2});
+    CHECK(across.x > across.y * 2.5f && across.x > 0.1f);
+    CHECK(g.textures.size() == size_t(kLayerCount) && g.textures[0].size() == size_t(kTextureSize) * kTextureSize * 4);
+  }
+  for (const char* bad : {"strip a 0.01 2 2 0.01 2 2 1 0 0 0.2 1 1 1 9\n", "strip a 0.01 2 2 0.01 3 2 0 1 0 0.2 1 1 1 9\n",
+                          "polished a 0 0 0 1 1 0.5\n", "relight a 1 1 1\n", "rip_rings nothing\n"}) {
+    bool threw = false;
+    try { parse(std::string("sector a slate 0 0 0 6 6 4\nspawn a 3 3 1.7\n") + bad); } catch (const std::runtime_error&) { threw = true; }
+    CHECK(threw);
+  }
   return finish("lighting");
 }

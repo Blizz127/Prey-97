@@ -3,6 +3,7 @@
 #pragma once
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 #include "../core/map.hpp"
@@ -23,6 +24,7 @@ struct LightSurface {
   int sector{};
   std::vector<V3> polygon;
   V3 normal, reflect;  // reflect: how much of each colour bounces off
+  std::function<V3(V3)> start;  // light it has from the start, by position
 };
 
 class Lighting {
@@ -35,11 +37,19 @@ class Lighting {
   int addShell(LightSurface s, int axis, bool maxSide);
   int addBrushFace(LightSurface s, int brush, int face);
   int addOther(LightSurface s);  // receives light, but light rays do not see it
+  int addSkin(LightSurface s);   // like addOther, but lies on brushes and bounces light for them
   LightUv uv(int surface, V3 p) const;
   void bake();
 
   // Light arriving straight from lamps, also through portals.
   V3 direct(int sector, V3 p, V3 n) const;
+  // The same for a small thing with many normals: shadows are looked up once, for its middle.
+  struct Glow {
+    V3 position, color;
+    float radius{};
+  };
+  std::vector<Glow> probe(int sector, V3 middle) const;
+  static V3 shine(const std::vector<Glow>& glows, V3 p, V3 n);
   // Bounced light on the ground below p, a cheap stand-in for light in mid-air.
   V3 bouncedBelow(int sector, V3 p, V3 down = {0, 0, -1}) const;
   V3 ambient(int sector) const { return ambient_[size_t(sector)]; }
@@ -61,7 +71,7 @@ class Lighting {
     V3 u, v, middle;
     float u0{}, v0{}, sizeU{}, sizeV{};
     int x{}, y{};
-    Grid direct, bounced;
+    Grid direct, bounced, own;
   };
   // A lamp as seen from a sector, possibly through a chain of portals.
   struct Lamp {
@@ -71,8 +81,18 @@ class Lighting {
   };
   struct SurfaceHit {
     int surface{-1};
+    bool sky{};
     V3 position;
   };
+
+  // Brushes of a room in a tree of boxes. visit(brush) returns true to stop.
+  struct Tree {
+    struct Node { Box box; int left{-1}, first{}, count{}; };  // left < 0: a leaf
+    std::vector<Node> nodes;
+    std::vector<int> brushes;
+  };
+  void buildTree(int sector);
+  template <class F> bool along(int sector, V3 a, V3 d, const float& limit, F&& visit) const;
 
   int add(LightSurface s);
   V3 samplePoint(const Baked& s, float fu, float fv) const;
@@ -91,6 +111,9 @@ class Lighting {
   std::vector<Baked> surfaces_;
   std::vector<std::array<int, 6>> shell_;
   std::vector<std::vector<int>> brushFaces_, brushesIn_;
+  std::vector<Tree> trees_;
+  std::vector<int> skins_;
+  std::vector<std::vector<std::vector<int>>> skinsOf_;  // [brush][face]
   std::vector<std::vector<Lamp>> lamps_;
   int width_{512}, height_{}, shelfX_{}, shelfY_{}, shelfHeight_{};
   std::vector<uint8_t> pixels_;

@@ -1,5 +1,5 @@
 // CPU-side scene construction: rooms with light maps, portal masks, the
-// creature mesh and the procedural 64x64 textures. No GPU dependency.
+// creature mesh and the textures. No GPU dependency.
 #pragma once
 #include <cstdint>
 #include <vector>
@@ -27,6 +27,7 @@ struct SceneGeometry {
   std::vector<Range> walls;        // per destructible wall
   std::vector<Range> portalMasks;  // per portal
   Range fullscreen;                // clip-space triangle at far depth
+  std::vector<std::vector<uint8_t>> textures;  // RGBA8, kTextureSize squared, by layer
 };
 
 SceneGeometry buildScene(const Map& map, LightOptions options = {});
@@ -61,10 +62,13 @@ void appendRevolver(std::vector<Vertex>& out, const Lighting& lighting, const He
 void appendMine(std::vector<Vertex>& out, V3 position, V3 up, bool armed, float t);
 // The glowing edge of a free-standing portal, and the mask for one of its sides.
 void appendRim(std::vector<Vertex>& out, const PortalFrame& frame, float half);
-void appendPortalMask(std::vector<Vertex>& out, const PortalFrame& frame, float half);
+void appendRings(std::vector<Vertex>& out, const Lighting& lighting, int sector, const PortalFrame& frame, float half, float t);
+void appendPortalMask(std::vector<Vertex>& out, const PortalFrame& frame, float half, bool round = false);
 
-constexpr int kTextureSize = 64;
-enum Layer { kPanel, kFloor, kCeiling, kOrganic, kCrate, kTrim, kSkin, kLayerCount };
+constexpr int kTextureSize = 256;
+enum Layer { kPanel, kFloor, kCeiling, kOrganic, kCrate, kTrim, kSkin, kGlow, kLayerCount };
 std::vector<uint8_t> buildTexture(int layer);  // RGBA8, kTextureSize squared
+// A 64x64 picture made four times as large: smooth, crisp again, with relief and grain.
+std::vector<uint8_t> enlarge(const std::vector<uint8_t>& rgba, float relief, int seed);
 
 }  // namespace prey

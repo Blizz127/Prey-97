@@ -9,7 +9,10 @@ Sources, all read on 2026-12-21:
 - **[Interviews]** Schuytema and Scarboro interviews collected at https://duke4ever.altervista.org/prey/textdocs.html and https://tcrf.net/Prerelease:Prey_(2006)/1998
 - **[Footage]** Descriptions and still frames of the E3 1997 and 1998 videos. https://duke4ever.altervista.org/prey/videos.html
 
-These were read through a summarising tool, so check the original page before relying on fine detail. The videos themselves have not been watched.
+These were read through a summarising tool, so check the original page before relying on fine detail. Of the videos, ten frames of the E3 1998 one were looked at (a 240-line copy on YouTube).
+- **[Shots]** 17 of the 1998 screenshots at full size, seen on 2026-12-22, and the 1997 ones as small previews. https://duke4ever.altervista.org/prey/screenshots1998.html
+
+Not used yet: textures said to be from this version (`prey1998textures.zip` on the same site) and photographs from an artist's backup CD of January 1998.
 
 | Topic | Evidence | Runtime |
 |---|---|---|
@@ -28,7 +31,7 @@ These were read through a summarising tool, so check the original page before re
 | Lighting | Radiosity and ray-traced light maps, several per face, plus Gouraud dynamic lights and limited dynamic shadows [Design 5] | One light map per face: ray-traced lamps plus bounced light. Creatures are Gouraud lit. **Switchable lights (several maps per face), dynamic lights and dynamic shadows missing** |
 | Light through portals | Not found | Our choice: lamps shine through up to two portals, bounces through up to six |
 | Light map detail | Not found | Our choice: a sample every 0.25 m, three bounces, brightness set by eye |
-| Textures | 16-bit, 9 mip levels, which implies 256x256 [Design 5] | 64x64 stand-ins. The older note in this repository saying "low resolution" is not supported |
+| Textures | 16-bit, 9 mip levels, which implies 256x256 [Design 5] | 256x256, enlarged from 64x64. The older note in this repository saying "low resolution" is not supported |
 | Output | 16-bit colour on 3Dfx; up to about 800x600 [Interviews] | 16-bit with dithering by default; `--internal-height=600` |
 | Mirrors | Reflective floors [Footage] | Done |
 | Destruction | Elements tagged as destructible [Interviews] | Boxes only, no debris |
@@ -48,7 +51,12 @@ These were read through a summarising tool, so check the original page before re
 | Sound effects | No original files used | Built-in synthesized ones, or ElevenLabs ones made from our own prompts. Not recovered Prey sounds |
 | Enemies and portals | Not found | Our choice: guards see and shoot through portals, but do not walk through them |
 | Death | No single-player rule found | Our choice: the level starts over |
-| Look | The 1997 screenshots are dark, with separate pools of light [Footage] | `combat_lab` and the `slate` and `rust` themes aim for that. The place itself is our own |
+| Lamps | Bright panels and thin neon strips on walls, columns and along the foot of walls, in white, green, blue and yellow [Shots] | Strips on the walls of the 1995 level. Which wall and which colour is our choice |
+| Sky | Streaked clouds, orange or red in most shots, blue in one [Shots] | Orange streaked clouds, drawn by our own formula, that also light the level |
+| Health meter | A green outline of a body at the bottom left, with a bright bar across it [Shots] | The same idea, drawn by us. That the bar moves and the body turns yellow and red is our choice |
+| Portal shape | The E3 portal is round, inside three rings in dull red, violet and brown, with an upside-down room behind it [Shots] | Round, with three rings, two of them turning. The room behind it is not upside down |
+| Weapon on screen | A dark two-barrelled gun in several shots [Shots] | Missing. We show the revolver that [Design 5] names first |
+| Look | Dark rooms with strongly coloured pools of light, detailed worn textures with raised edges, polished floors that reflect partly [Shots]. The 1997 screenshots are dark, with separate pools of light [Footage] | The 1995 level is lit and textured to match; its 64x64 textures are enlarged to 256x256, so their fine detail is invented. | `combat_lab` and the `slate` and `rust` themes aim for that. The place itself is our own |
 
 ## Original content
 

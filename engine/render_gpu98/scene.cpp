@@ -68,7 +68,7 @@ void face(SceneGeometry& g, bool shell, int sector, const Box& b, int axis, bool
   us = gridLines(b.min[ua], b.max[ua], us);
   vs = gridLines(b.min[va], b.max[va], vs);
 
-  LightSurface surface{sector, {}, n, reflectance(tint, layer)};
+  LightSurface surface{sector, {}, n, reflectance(tint, layer), {}};
   for (auto [u, v] : {std::pair{b.min[ua], b.min[va]}, {b.max[ua], b.min[va]}, {b.max[ua], b.max[va]}, {b.min[ua], b.max[va]}}) {
     V3 p;
     p[axis] = maxSide ? b.max[axis] : b.min[axis];
@@ -156,7 +156,7 @@ void brush(SceneGeometry& g, const Map& map, int index) {
     int drop = std::abs(n.z) > 0.7f ? 2 : std::abs(n.x) > std::abs(n.y) ? 0 : 1;
     int ua = drop == 0 ? 1 : 0, va = drop == 2 ? 1 : 2;
 
-    int id = g.lighting.addBrushFace({b.sector, poly, n, reflectance(tint, layer)}, index, int(f));
+    int id = g.lighting.addBrushFace({b.sector, poly, n, reflectance(tint, layer), {}}, index, int(f));
     bool glows = layer == kTrim;
     std::vector<std::vector<V3>> cells;
     splitOnGrid(poly, 0, cells);
@@ -171,10 +171,85 @@ void brush(SceneGeometry& g, const Map& map, int index) {
   }
 }
 
+// A tube of light in a dark holder.
+void strip(SceneGeometry& g, const Strip& s) {
+  V3 x = normalize(s.to - s.from), z = s.out, y = cross(z, x), middle = (s.from + s.to) * 0.5f;
+  float along = length(s.to - s.from) / 2, across = s.width / 2;
+  float peak = std::max({s.color.x, s.color.y, s.color.z, 1e-3f});
+  V3 glow = (s.color * (.7f / peak) + V3{.3f, .3f, .3f}) * .56f;
+  auto box = [&](float a, float b, float deep, V3 color, Layer layer) {
+    auto at = [&](float i, float j, float k) {
+      return Vertex{middle + x * (i * a) + y * (j * b) + z * (k * deep), {(i + 1) * a * 2, j * .5f + .5f, float(layer)}, color, Lighting::kFullyLit};
+    };
+    quad(g.vertices, at(-1, -1, 1), at(1, -1, 1), at(1, 1, 1), at(-1, 1, 1));
+    quad(g.vertices, at(-1, -1, 0), at(1, -1, 0), at(1, -1, 1), at(-1, -1, 1));
+    quad(g.vertices, at(1, 1, 0), at(-1, 1, 0), at(-1, 1, 1), at(1, 1, 1));
+    quad(g.vertices, at(1, -1, 0), at(1, 1, 0), at(1, 1, 1), at(1, -1, 1));
+    quad(g.vertices, at(-1, 1, 0), at(-1, -1, 0), at(-1, -1, 1), at(-1, 1, 1));
+  };
+  box(along + .05f, across + .05f, .05f, V3{.12f, .12f, .13f} + s.color * (.08f / peak), kPanel);
+  box(along, across, .075f, glow, kGlow);
+}
+
+// Polygons of the 1995 map in the manner of 1998: smooth textures, and light maps that start
+// from the light of 1995, blended between its blocks, and add lamps, sky and bounces.
+void relitPolygon(SceneGeometry& g, const Map& map, size_t index, const std::vector<V3>& average, int firstLayer) {
+  const Prototype95& proto = *map.prototype;
+  const Prototype95::Polygon& poly = proto.polygons[index];
+  const Prototype95::Vertex* fan = &proto.vertices[size_t(poly.first)];
+  const Prototype95::Vertex* largest = fan;
+  float best = 0;
+  LightSurface surface{map.prototypeSector, {fan[0].position, fan[1].position}, {}, {}, {}};
+  for (int i = 0; i < poly.count; i += 3) {
+    V3 n = cross(fan[i + 1].position - fan[i].position, fan[i + 2].position - fan[i].position);
+    if (length(n) > best) { best = length(n); largest = fan + i; surface.normal = normalize(n); }
+    surface.polygon.push_back(fan[i + 2].position);
+  }
+  int texture = int(fan->uvLayer.z + .5f), id = -1;
+  if (best > 1e-6f) {
+    V3 a = largest[0].position, ab = largest[1].position - a, ac = largest[2].position - a, n = cross(ab, ac);
+    V3 ua = largest[0].uvLayer, ub = largest[1].uvLayer - ua, uc = largest[2].uvLayer - ua;
+    float over = 1 / dot(n, n);
+    int x0 = int(fan->lightX), y0 = int(fan->lightY), columns = int(fan->lightColumns), rows = int(fan->lightRows);
+    V3 tint = map.tint;
+    surface.start = [=, &proto](V3 p) {
+      V3 d = p - a;
+      V3 uv = ua + ub * (dot(cross(d, ac), n) * over) + uc * (dot(cross(ab, d), n) * over);
+      float x = std::clamp(uv.x / 16 - .5f, 0.0f, float(columns - 1)), y = std::clamp(uv.y / 16 - .5f, 0.0f, float(rows - 1));
+      int ix = int(x), iy = int(y);
+      auto row = [&](int i, int j) {
+        i = x0 + std::min(i, columns - 1);
+        j = y0 + std::min(j, rows - 1);
+        return float(proto.light[size_t(j * Prototype95::kLightWidth + i) * 4]) / 32;  // 16 of 31 leaves colours alone
+      };
+      float fx = x - float(ix), fy = y - float(iy);
+      float b = (row(ix, iy) * (1 - fx) + row(ix + 1, iy) * fx) * (1 - fy) + (row(ix, iy + 1) * (1 - fx) + row(ix + 1, iy + 1) * fx) * fy;
+      return tint * b;
+    };
+    surface.reflect = average[size_t(texture)];
+    id = g.lighting.addSkin(std::move(surface));
+  }
+  for (int i = 0; i < poly.count; ++i)
+    g.vertices.push_back({fan[i].position, {fan[i].uvLayer.x / 64, fan[i].uvLayer.y / 64, float(firstLayer + texture)}, {1, 1, 1},
+                          id < 0 ? Lighting::kFullyLit : g.lighting.uv(id, fan[i].position)});
+}
+
+bool polishedBy(const Map& map, const MirrorFloor& m, const Prototype95::Polygon& poly) {
+  const Prototype95::Vertex* fan = &map.prototype->vertices[size_t(poly.first)];
+  V3 middle;
+  for (int i = 0; i < poly.count; ++i) {
+    if (std::abs(fan[i].position.z - m.area.min.z) > 0.03f) return false;
+    middle = middle + fan[i].position * (1 / float(poly.count));
+  }
+  return cross(fan[1].position - fan[0].position, fan[2].position - fan[0].position).z > 0 &&
+         middle.x > m.area.min.x && middle.x < m.area.max.x && middle.y > m.area.min.y && middle.y < m.area.max.y;
+}
+
 struct Bone { V3 p; float r; };
 
 // Smooth-shaded tube through the bones; local space is forward=+x, up=+z.
-void tube(std::vector<Vertex>& out, const Lighting& lighting, int sector, V3 soft, const M4& place, const std::vector<Bone>& bones,
+using Glows = std::vector<Lighting::Glow>;
+void tube(std::vector<Vertex>& out, const Glows& glows, V3 soft, const M4& place, const std::vector<Bone>& bones,
           V3 tint, Layer layer) {
   constexpr int kSides = 8;
   std::vector<std::array<Vertex, kSides + 1>> rings;
@@ -187,7 +262,7 @@ void tube(std::vector<Vertex>& out, const Lighting& lighting, int sector, V3 sof
       V3 n = side * std::cos(a) + up * std::sin(a);
       V3 world = point(place, bones[i].p + n * bones[i].r), wn = direction(place, n);
       ring[s] = {world, {float(s) / kSides * 2, float(i) * 0.3f, float(layer)},
-                 mul(soft + lighting.direct(sector, world, wn), tint), Lighting::kFullyLit};
+                 mul(soft + Lighting::shine(glows, world, wn), tint), Lighting::kFullyLit};
     }
     rings.push_back(ring);
   }
@@ -201,9 +276,11 @@ float hash(int x, int y, int seed) {
   h = (h ^ (h >> 13)) * 1274126177u;
   return float((h ^ (h >> 16)) & 0xffff) / 65535.0f;
 }
-// Tileable value noise; `cells` must divide the texture size.
+constexpr int kDrawn = 64;  // textures are drawn this large, then enlarged
+
+// Tileable value noise; `cells` must divide the size.
 float noise(float x, float y, int cells, int seed) {
-  float fx = x / kTextureSize * float(cells), fy = y / kTextureSize * float(cells);
+  float fx = x / kDrawn * float(cells), fy = y / kDrawn * float(cells);
   int ix = int(std::floor(fx)), iy = int(std::floor(fy));
   float u = fx - float(ix), v = fy - float(iy);
   u = u * u * (3 - 2 * u);
@@ -216,12 +293,22 @@ float noise(float x, float y, int cells, int seed) {
 
 // A shallow open box sunk behind the aperture. Its silhouette is exactly the
 // aperture, but it survives the near plane while the eye crosses the portal.
-void appendPortalMask(std::vector<Vertex>& out, const PortalFrame& f, float half) {
+void appendPortalMask(std::vector<Vertex>& out, const PortalFrame& f, float half, bool round) {
   // The back is a touch smaller, so the box floor wins over a room floor it rests on.
   auto at = [&](float r, float u, float n) {
     float h = half - n * std::min(0.006f, half * 0.1f);
     return Vertex{f.center + f.right * (r * h) + f.up * (u * h) + f.normal * (n * kMaskDepth), {}, {}, {}};
   };
+  if (round) {
+    constexpr int kSides = 24;
+    for (int i = 0; i < kSides; ++i) {
+      float a = -float(i) / kSides * 6.283185307f, b = -float(i + 1) / kSides * 6.283185307f;
+      float ax = std::cos(a), ay = std::sin(a), bx = std::cos(b), by = std::sin(b);
+      for (const Vertex& v : {at(0, 0, 1), at(ax, ay, 1), at(bx, by, 1)}) out.push_back(v);
+      quad(out, at(ax, ay, 0), at(bx, by, 0), at(bx, by, 1), at(ax, ay, 1));
+    }
+    return;
+  }
   const float ring[5][2] = {{1, -1}, {-1, -1}, {-1, 1}, {1, 1}, {1, -1}};
   quad(out, at(1, -1, 1), at(-1, -1, 1), at(-1, 1, 1), at(1, 1, 1));
   for (int i = 0; i < 4; ++i) {
@@ -247,6 +334,42 @@ void appendRim(std::vector<Vertex>& out, const PortalFrame& f, float half) {
     quad(out, at(a[0] * in, a[1] * in, -thick, 0), at(b[0] * in, b[1] * in, -thick, s), at(b[0] * wide, b[1] * wide, -thick, s), at(a[0] * wide, a[1] * wide, -thick, 0));
     quad(out, at(a[0] * in, a[1] * in, -thick, 0), at(a[0] * in, a[1] * in, thick, 0), at(b[0] * in, b[1] * in, thick, s), at(b[0] * in, b[1] * in, -thick, s));
     quad(out, at(a[0] * wide, a[1] * wide, -thick, 0), at(b[0] * wide, b[1] * wide, -thick, s), at(b[0] * wide, b[1] * wide, thick, s), at(a[0] * wide, a[1] * wide, thick, 0));
+  }
+}
+
+// The portal of the 1998 show: a round opening, held by one ring, with two more tumbling around it.
+void appendRings(std::vector<Vertex>& out, const Lighting& lighting, int sector, const PortalFrame& f, float half, float t) {
+  const Glows glows = lighting.probe(sector, f.center + f.normal * 0.3f);
+  V3 soft = lighting.ambient(sector) + lighting.bouncedBelow(sector, f.center) + V3{.1f, .1f, .1f};
+  const V3 tints[3] = {{.52f, .36f, .24f}, {.36f, .32f, .5f}, {.48f, .27f, .29f}};
+  for (int ring = 0; ring < 3; ++ring) {
+    float a = ring == 0 ? 0 : t * (ring == 1 ? .7f : -.5f) + float(ring), c = std::cos(a), s = std::sin(a);
+    V3 x = f.right, y = f.up, z = f.normal;
+    if (ring == 1) { y = f.up * c + f.normal * s; z = f.normal * c - f.up * s; }
+    if (ring == 2) { x = f.right * c + f.normal * s; z = f.normal * c - f.right * s; }
+    M4 place;
+    V3 axes[3] = {x, y, z};
+    for (int i = 0; i < 3; ++i) {
+      for (int k = 0; k < 3; ++k) place.at(i, k) = axes[k][i];
+      place.at(i, 3) = f.center[i];
+    }
+    // A flat band, with a lit bead along both of its edges.
+    float in = half * (1 + .16f * float(ring)) + .004f, wide = .11f, deep = .09f;
+    constexpr int kSides = 20;
+    auto at = [&](int i, float r, float d, V3 n) {
+      float angle = float(i) / kSides * 6.283185307f;
+      V3 out98{std::cos(angle), std::sin(angle), 0}, p = out98 * r + V3{0, 0, d}, normal = out98 * n.x + V3{0, 0, n.z};
+      return Vertex{point(place, p), {float(i) * .4f, (r - in) * 4 + d * 4, float(kPanel)},
+                    mul(soft + Lighting::shine(glows, point(place, p), direction(place, normal)), tints[ring]), Lighting::kFullyLit};
+    };
+    for (int i = 0; i < kSides; ++i) {
+      int j = i + 1;
+      const V3 up{0, 0, 1}, down{0, 0, -1}, inner{-1, 0, 0}, outer{1, 0, 0};
+      quad(out, at(i, in, deep, up), at(i, in + wide, deep, up), at(j, in + wide, deep, up), at(j, in, deep, up));
+      quad(out, at(j, in, -deep, down), at(j, in + wide, -deep, down), at(i, in + wide, -deep, down), at(i, in, -deep, down));
+      quad(out, at(i, in, -deep, inner), at(i, in, deep, inner), at(j, in, deep, inner), at(j, in, -deep, inner));
+      quad(out, at(j, in + wide, -deep, outer), at(j, in + wide, deep, outer), at(i, in + wide, deep, outer), at(i, in + wide, -deep, outer));
+    }
   }
 }
 
@@ -296,11 +419,13 @@ void appendRevolver(std::vector<Vertex>& out, const Lighting& lighting, const He
     for (int k = 0; k < 3; ++k) place.at(i, k) = axes[k][i];
     place.at(i, 3) = at[i];
   }
+  Glows glows = lighting.probe(g.sector, g.eye);
   V3 soft = lighting.ambient(g.sector) + lighting.bouncedBelow(g.sector, g.eye, direction(standingFrame(g.up), {0, 0, -1}));
   soft = soft * 0.8f + V3{.12f, .12f, .12f};  // never quite lost in the dark
+  for (auto& l : glows) l.color = l.color * 0.6f;  // so close to the eye, full light would dazzle
   if (g.sinceShot < 0.06f) soft = soft + V3{.3f, .24f, .13f} * (1 - g.sinceShot / 0.06f);
-  const V3 steel{.5f, .52f, .58f}, dark{.3f, .31f, .35f}, wood{.55f, .3f, .16f}, skin{.75f, .5f, .36f}, cloth{.32f, .27f, .22f};
-  auto part = [&](std::vector<Bone> bones, V3 tint, Layer layer = kSkin) { tube(out, lighting, g.sector, soft, place, bones, tint, layer); };
+  const V3 steel{.5f, .52f, .58f}, dark{.3f, .31f, .35f}, wood{.55f, .3f, .16f}, skin{.56f, .43f, .36f}, cloth{.32f, .27f, .22f};
+  auto part = [&](std::vector<Bone> bones, V3 tint, Layer layer = kSkin) { tube(out, glows, soft, place, bones, tint, layer); };
 
   part({{{0, 0, 0}, .0095f}, {{.135f, 0, 0}, .0085f}, {{.1351f, 0, 0}, .0045f}, {{.12f, 0, 0}, .0045f}}, steel);  // barrel and muzzle
   part({{{.128f, 0, .009f}, .001f}, {{.129f, 0, .016f}, .0022f}, {{.118f, 0, .009f}, .001f}}, steel);              // front sight
@@ -353,11 +478,12 @@ void appendFigure(std::vector<Vertex>& out, const Lighting& lighting, const Figu
     tilt.at(2, 3) = 0.12f * f.fallen;
     place = place * tilt;
   }
+  const Glows glows = lighting.probe(f.sector, point(f.place, {0, 0, 1.2f}));
   V3 soft = lighting.ambient(f.sector) + lighting.bouncedBelow(f.sector, point(f.place, {0, 0, 1}), -up);
   soft = soft + V3{.9f, .25f, .15f} * f.flash;
   const V3 coat = f.guard ? V3{.62f, .3f, .22f} : V3{.55f, .6f, .75f}, skin = f.guard ? V3{.75f, .8f, .6f} : V3{.95f, .7f, .55f};
   const V3 cloth = f.guard ? V3{.3f, .32f, .3f} : V3{.35f, .33f, .4f}, metal{.45f, .47f, .5f};
-  auto limb = [&](std::vector<Bone> bones, V3 tint, Layer layer = kSkin) { tube(out, lighting, f.sector, soft, place, bones, tint, layer); };
+  auto limb = [&](std::vector<Bone> bones, V3 tint, Layer layer = kSkin) { tube(out, glows, soft, place, bones, tint, layer); };
   limb({{{0, 0, .86f}, .03f}, {{0, 0, .9f}, .15f}, {{0, 0, 1.12f}, .15f}, {{0, 0, 1.36f}, .19f}, {{0, 0, 1.47f}, .1f}, {{0, 0, 1.5f}, .05f}}, coat);
   limb({{{0, 0, 1.48f}, .05f}, {{.01f, 0, 1.56f}, .07f}, {{.02f, 0, 1.65f}, .1f}, {{.01f, 0, 1.74f}, .085f}, {{0, 0, 1.79f}, .02f}}, skin);
   if (f.guard) {
@@ -384,7 +510,21 @@ SceneGeometry buildScene(const Map& map, LightOptions options) {
   std::vector<V3> ambient;
   for (const Sector& s : map.sectors) ambient.push_back(themeOf(s.theme).ambient * kAmbient);
   if (map.prototype) ambient[size_t(map.prototypeSector)] = {.02f, .02f, .02f};
-  SceneGeometry g{Lighting(map, ambient, options), {}, {}, {}, {}, {}, {}};
+  SceneGeometry g{Lighting(map, ambient, options), {}, {}, {}, {}, {}, {}, {}};
+  for (int i = 0; i < kLayerCount; ++i) g.textures.push_back(buildTexture(i));
+  std::vector<V3> average;  // of the 1995 textures
+  if (map.relit)
+    for (size_t i = 0; i < map.prototype->textures.size(); ++i) {
+      std::vector<uint8_t> rgba;
+      V3 sum;
+      for (uint8_t index : map.prototype->textures[i][0])
+        for (size_t k = 0; k < 4; ++k) {
+          rgba.push_back(map.prototype->colors[(16 * 256 + size_t(index)) * 4 + k]);
+          if (k < 3) sum[int(k)] += float(rgba.back()) / 255 / 4096;
+        }
+      average.push_back(sum);
+      g.textures.push_back(enlarge(rgba, .8f, int(i) + 100));
+    }
   auto record = [&](auto&& emit) {
     Range r{uint32_t(g.vertices.size()), 0};
     emit();
@@ -404,8 +544,16 @@ SceneGeometry buildScene(const Map& map, LightOptions options) {
   for (int s = 0; s < int(map.sectors.size()); ++s) {
     const Sector& sector = map.sectors[s];
     Theme t = themeOf(sector.theme);
-    bool mirrored = std::any_of(map.mirrors.begin(), map.mirrors.end(), [&](auto& m) { return m.sector == s; });
+    bool mirrored = std::any_of(map.mirrors.begin(), map.mirrors.end(), [&](auto& m) { return m.whole && m.sector == s; });
     g.rooms.push_back(record([&] {
+      for (const Strip& lamp : map.strips)
+        if (lamp.sector == s) strip(g, lamp);
+      if (s == map.prototypeSector && map.relit) {
+        for (size_t i = 0; i < map.prototype->polygons.size(); ++i)
+          if (std::none_of(map.mirrors.begin(), map.mirrors.end(), [&](auto& m) { return !m.whole && polishedBy(map, m, map.prototype->polygons[i]); }))
+            relitPolygon(g, map, i, average, kLayerCount);
+        return;
+      }
       if (s == map.prototypeSector) {
         for (const auto& v : map.prototype->vertices) g.vertices.push_back({v.position, v.uvLayer, {v.lightColumns, v.lightRows, 0}, {v.lightX, v.lightY}});
         return;
@@ -422,7 +570,11 @@ SceneGeometry buildScene(const Map& map, LightOptions options) {
         if (map.brushes[b].sector == s) brush(g, map, int(b));
     }));
   }
-  for (const MirrorFloor& m : map.mirrors) g.mirrorFloors.push_back(record([&] { floorOf(m.sector); }));
+  for (const MirrorFloor& m : map.mirrors) g.mirrorFloors.push_back(record([&] {
+      if (m.whole) return floorOf(m.sector);
+      for (size_t i = 0; map.relit && i < map.prototype->polygons.size(); ++i)
+        if (polishedBy(map, m, map.prototype->polygons[i])) relitPolygon(g, map, i, average, kLayerCount);
+    }));
   for (const DestructibleWall& w : map.walls)
     g.walls.push_back(record([&] {
       for (int axis = 0; axis < 3; ++axis)
@@ -451,6 +603,7 @@ void appendCreature(std::vector<Vertex>& out, const Lighting& lighting, const Cr
   place.at(0, 3) = p.x; place.at(1, 3) = p.y; place.at(2, 3) = p.z;
 
   float stride = walked * 5.0f, bob = std::sin(stride * 2) * 0.03f;
+  const Glows glows = lighting.probe(c.sector, p + V3{0, 0, 1});
   V3 soft = lighting.ambient(c.sector) + lighting.bouncedBelow(c.sector, p + V3{0, 0, 0.5f});
   const V3 hide{.95f, .85f, .7f}, dark{.55f, .45f, .45f};
 
@@ -461,7 +614,7 @@ void appendCreature(std::vector<Vertex>& out, const Lighting& lighting, const Cr
     float sway = std::sin(stride - float(i) * 0.6f) * 0.05f * float(std::abs(i - 4)) / 4;
     spine.push_back({{-0.95f + float(i) * 0.2f, sway, height[i] + bob}, girth[i]});
   }
-  tube(out, lighting, c.sector, soft, place, spine, hide, kSkin);
+  tube(out, glows, soft, place, spine, hide, kSkin);
 
   for (int leg = 0; leg < 4; ++leg) {
     float side = leg & 1 ? 1.0f : -1.0f, x = leg & 2 ? 0.02f : -0.5f;
@@ -469,21 +622,73 @@ void appendCreature(std::vector<Vertex>& out, const Lighting& lighting, const Cr
     float swing = std::sin(phase) * 0.18f, lift = std::max(0.0f, std::cos(phase)) * 0.12f;
     V3 hip{x, side * .15f, .88f + bob}, foot{x + swing + .05f, side * .3f, .04f + lift};
     V3 knee = (hip + foot) * 0.5f + V3{-.12f, side * .12f, .1f};
-    tube(out, lighting, c.sector, soft, place, {{hip, .1f}, {knee, .06f}, {foot, .035f}, {foot + V3{.12f, 0, -.02f}, .015f}}, dark, kSkin);
+    tube(out, glows, soft, place, {{hip, .1f}, {knee, .06f}, {foot, .035f}, {foot + V3{.12f, 0, -.02f}, .015f}}, dark, kSkin);
   }
   for (float side : {-1.0f, 1.0f}) {
     float wave = std::sin(t * 3 + side) * 0.08f;
-    tube(out, lighting, c.sector, soft, place,
+    tube(out, glows, soft, place,
          {{{.5f, side * .06f, 1.28f + bob}, .035f},
           {{.62f, side * .18f, 1.48f + bob}, .022f},
           {{.86f, side * .2f + wave, 1.5f + bob + wave}, .005f}}, dark, kSkin);
   }
 }
 
+std::vector<uint8_t> enlarge(const std::vector<uint8_t>& rgba, float relief, int seed) {
+  constexpr int kFrom = 64, kTo = kTextureSize, kTimes = kTo / kFrom;
+  auto grey = [](V3 c) { return c.x * .3f + c.y * .59f + c.z * .11f; };
+  std::vector<V3> small(kFrom * kFrom), calm(small.size()), big(size_t(kTo) * kTo);
+  for (size_t i = 0; i < small.size(); ++i) small[i] = V3{float(rgba[i * 4]), float(rgba[i * 4 + 1]), float(rgba[i * 4 + 2])} * (1 / 255.0f);
+  // Few colours make for speckles. Even out neighbours that nearly match, but keep edges.
+  for (int y = 0; y < kFrom; ++y)
+    for (int x = 0; x < kFrom; ++x) {
+      V3 here = small[size_t(y * kFrom + x)], sum;
+      float total = 0;
+      for (int j = -1; j <= 1; ++j)
+        for (int i = -1; i <= 1; ++i) {
+          V3 c = small[size_t(((y + j) & (kFrom - 1)) * kFrom + ((x + i) & (kFrom - 1)))];
+          float d = length(c - here), w = std::exp(-d * d * 180) / (1 + float(i * i + j * j) * .5f);
+          sum = sum + c * w;
+          total += w;
+        }
+      calm[size_t(y * kFrom + x)] = sum * (1 / total);
+    }
+  auto cubic = [](float t) {  // Catmull-Rom, which stays crisp
+    t = std::abs(t);
+    return t < 1 ? (1.5f * t - 2.5f) * t * t + 1 : t < 2 ? ((-.5f * t + 2.5f) * t - 4) * t + 2 : 0.0f;
+  };
+  for (int y = 0; y < kTo; ++y)
+    for (int x = 0; x < kTo; ++x) {
+      float fx = (float(x) + .5f) / kTimes - .5f, fy = (float(y) + .5f) / kTimes - .5f;
+      int ix = int(std::floor(fx)), iy = int(std::floor(fy));
+      V3 sum;
+      for (int j = -1; j <= 2; ++j)
+        for (int i = -1; i <= 2; ++i)
+          sum = sum + calm[size_t(((iy + j) & (kFrom - 1)) * kFrom + ((ix + i) & (kFrom - 1)))] *
+                          (cubic(fx - float(ix + i)) * cubic(fy - float(iy + j)));
+      big[size_t(y * kTo + x)] = sum;
+    }
+  auto at = [&](int x, int y) { return big[size_t((y & (kTo - 1)) * kTo + (x & (kTo - 1)))]; };
+  std::vector<uint8_t> out(size_t(kTo) * kTo * 4);
+  for (int y = 0; y < kTo; ++y)
+    for (int x = 0; x < kTo; ++x) {
+      V3 c = at(x, y), around = (at(x - 3, y) + at(x + 3, y) + at(x, y - 3) + at(x, y + 3)) * .25f;
+      c = c + (c - around) * .7f;
+      // Bright parts stand out: lit from above, shaded below.
+      float lean = std::clamp((grey(at(x + 1, y + 2)) - grey(at(x - 1, y - 2))) * relief, -.35f, .35f);
+      float sx = float(x) / kTimes, sy = float(y) / kTimes;
+      float wear = (hash(x, y, seed) - .5f) * .10f + (noise(sx, sy, 64, seed + 1) - .5f) * .16f + (noise(sx, sy, 32, seed + 2) - .5f) * .12f;
+      c = c * (1 + lean + wear);
+      size_t k = size_t(y * kTo + x) * 4;
+      for (int i = 0; i < 3; ++i) out[k + size_t(i)] = uint8_t(std::clamp(c[i], 0.0f, 1.0f) * 255 + .5f);
+      out[k + 3] = 255;
+    }
+  return out;
+}
+
 std::vector<uint8_t> buildTexture(int layer) {
-  std::vector<uint8_t> px(size_t(kTextureSize * kTextureSize * 4));
-  for (int y = 0; y < kTextureSize; ++y)
-    for (int x = 0; x < kTextureSize; ++x) {
+  std::vector<uint8_t> px(size_t(kDrawn * kDrawn * 4));
+  for (int y = 0; y < kDrawn; ++y)
+    for (int x = 0; x < kDrawn; ++x) {
       float fx = float(x), fy = float(y);
       float grain = hash(x, y, layer) * 0.08f, cloud = noise(fx, fy, 4, layer) * 0.18f + noise(fx, fy, 16, layer + 9) * 0.1f;
       auto seam = [](int v, int period) { int m = v % period; return m == 0 ? -0.3f : m == 1 ? 0.14f : 0.0f; };
@@ -513,15 +718,16 @@ std::vector<uint8_t> buildTexture(int layer) {
           v = .45f + cloud + grain + (edge < 6 || brace ? .16f : 0) - (edge == 6 ? .25f : 0);
           break;
         }
+        case kGlow: v = 1 - .55f * std::pow(std::abs(fy - 31.5f) / 31.5f, 3.0f); break;  // a tube, brightest along the middle
         case kTrim: v = .8f + ((x + y) % 16 < 8 ? .15f : 0); break;
         case kSkin: v = .45f + noise(fx, fy, 8, 51) * .35f + (noise(fx, fy, 16, 52) > .62f ? -.18f : 0) + grain; break;
       }
       uint8_t c = uint8_t(std::clamp(v, 0.0f, 1.0f) * 255);
-      size_t i = size_t(y * kTextureSize + x) * 4;
+      size_t i = size_t(y * kDrawn + x) * 4;
       px[i] = px[i + 1] = px[i + 2] = c;
       px[i + 3] = 255;
     }
-  return px;
+  return layer == kGlow ? enlarge(px, 0, layer) : enlarge(px, .6f, layer);
 }
 
 }  // namespace prey

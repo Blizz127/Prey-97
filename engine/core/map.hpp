@@ -29,6 +29,21 @@ struct Portal {
 struct MirrorFloor {
   int sector{};
   float reflectivity{};
+  Box area;      // flat: the part of the floor that reflects
+  bool whole{true};  // all of the room's own floor, rather than polygons of the 1995 map
+};
+// A glowing tube or panel on a wall, with the light it gives.
+struct Strip {
+  int sector{};
+  V3 from, to, out;  // out: away from the wall
+  float width{};
+  V3 color;
+  float radius{};
+};
+// Clouds around a room that is open to them. Colours as seen; `light` is what they shed.
+struct Sky {
+  int sector{-1};
+  V3 high, low, cloud, light;
 };
 struct Light {
   int sector{};
@@ -70,6 +85,7 @@ struct RipSpawn {
   V3 slide;           // drifts from foot to foot + slide and back
   float period{};     // seconds for a full round trip
   float spin{};       // radians per second about the room's up
+  bool rings{};       // round, inside three turning rings
 };
 // The 1995 map, ready to draw. It has its own textures, light and colours.
 struct Prototype95 {
@@ -85,6 +101,8 @@ struct Prototype95 {
     float lightColumns{}, lightRows{};     // and how many there are
   };
   std::vector<Vertex> vertices;                             // triangles
+  struct Polygon { int first{}, count{}; };                 // its vertices: a fan of triangles
+  std::vector<Polygon> polygons;
   std::vector<std::vector<std::vector<uint8_t>>> textures;  // [texture][size]: palette indices
   int skyTexture{};
   std::vector<uint8_t> light;                               // RGBA8, kLightWidth x lightHeight, 0-31
@@ -111,6 +129,12 @@ struct Map {
   std::vector<CreatureSpawn> creatures;
   std::shared_ptr<const Prototype95> prototype;  // the 1995 map, if this one contains it
   int prototypeSector{-1};                       // which room it is
+  // The 1995 map in the manner of 1998: smooth textures and coloured light. `tint` multiplies
+  // the light that was baked in 1995.
+  bool relit{};
+  V3 tint;
+  std::vector<Strip> strips;
+  Sky sky;
   bool exact95{};                                // nothing but the 1995 game, with its own movement
   int spawnSector{-1};
   V3 spawnEye;

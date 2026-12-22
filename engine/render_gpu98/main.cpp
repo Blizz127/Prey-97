@@ -2,6 +2,7 @@
 #include <charconv>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <sstream>
 #include <stdexcept>
@@ -19,6 +20,8 @@
 namespace {
 
 const char* kUsage = R"(usage: prey_gpu98 [options]
+  --game=DIR          the game to run: a folder with game.cfg, maps/ and, if you like,
+                      sounds/ (default: game). See docs/ENGINE.md
   --scene=NAME        map from game/maps. demo4_97, the 1997-98 game in the real 1995
                       map, is the default if the original files are found. Made-up
                       places: e3_97, ch01_earth_opening, portal_lab, gravity_lab,
@@ -55,7 +58,7 @@ controls: WASD run, shift sprint (no firing), alt walk, mouse look, space jump,
 )";
 
 struct Options {
-  std::string scene, map, prototypeRoot, assets95, demo, capture, pose, push, mines, sounds;
+  std::string game, scene, map, prototypeRoot, assets95, demo, capture, pose, push, mines, sounds;
   bool check{}, dither{true}, hud{};
   int demoFrame{0}, portalDepth{3}, bounces{3}, internalHeight{0}, width{1280}, height{720}, volume{70}, shots{};
   float walk{}, wait{};
@@ -78,7 +81,8 @@ Options parseArgs(int argc, char** argv) {
       value = a.substr(eq + 1);
       a.resize(eq);
     }
-    if (a == "--scene") o.scene = value;
+    if (a == "--game") o.game = value;
+    else if (a == "--scene") o.scene = value;
     else if (a == "--map") o.map = value;
     else if (a == "--prototype95-root") o.prototypeRoot = value;
     else if (a == "--assets95") o.assets95 = value;
@@ -117,12 +121,47 @@ Options parseArgs(int argc, char** argv) {
   return o;
 }
 
-std::string scenePath(const std::string& scene, const char* argv0) {
+// What the engine needs to know about a game. Everything else is in its maps.
+struct Game {
+  std::filesystem::path folder;
+  std::string title, start, startWithout95;  // the second one if the 1995 files are missing
+};
+
+Game loadGame(const Options& o, const char* argv0) {
   namespace fs = std::filesystem;
-  fs::path file = fs::path("game/maps") / (scene + ".p98map");
   std::error_code ignored;
-  for (fs::path root : {fs::path("."), fs::absolute(argv0, ignored).parent_path(), fs::path(PREY_SOURCE_DIR)})
-    if (fs::exists(root / file, ignored)) return (root / file).string();
+  std::vector<fs::path> places{fs::path(o.game)};
+  if (o.game.empty()) {
+    places.clear();
+    for (fs::path root : {fs::path("."), fs::absolute(argv0, ignored).parent_path(), fs::path(PREY_SOURCE_DIR)}) places.push_back(root / "game");
+  }
+  for (const fs::path& folder : places) {
+    std::ifstream in(folder / "game.cfg");
+    if (!in) continue;
+    Game g{folder, {}, {}, {}};
+    std::string line;
+    for (int number = 1; std::getline(in, line); ++number) {
+      line.resize(std::min(line.size(), line.find('#')));
+      std::istringstream words(line);
+      std::string key, value;
+      if (!(words >> key)) continue;
+      std::getline(words >> std::ws, value);
+      value.resize(value.find_last_not_of(" \t\r") + 1);
+      if (key == "title") g.title = value;
+      else if (key == "start") g.start = value;
+      else if (key == "start_without_1995") g.startWithout95 = value;
+      else throw std::runtime_error((folder / "game.cfg").string() + ":" + std::to_string(number) + ": unknown setting " + key);
+    }
+    if (g.title.empty() || g.start.empty()) throw std::runtime_error((folder / "game.cfg").string() + ": needs a title and a start map");
+    return g;
+  }
+  throw std::runtime_error("no game.cfg in " + (o.game.empty() ? "game/" : o.game));
+}
+
+std::string scenePath(const Game& game, const std::string& scene) {
+  std::error_code ignored;
+  std::filesystem::path file = game.folder / "maps" / (scene + ".p98map");
+  if (std::filesystem::exists(file, ignored)) return file.string();
   throw std::runtime_error("unknown scene: " + scene);
 }
 
@@ -199,23 +238,24 @@ int captureFrame(prey::World& world, const Options& o, prey::RenderOptions rende
   return 0;
 }
 
-// sounds/ in the working folder, next to the program, or in the source tree.
-std::string soundFolder(const Options& o) {
+// sounds/ in the game's folder, the working folder, next to the program, or in the source tree.
+std::string soundFolder(const Options& o, const Game& game) {
   namespace fs = std::filesystem;
   if (!o.sounds.empty()) return o.sounds;
   std::error_code ignored;
+  if (fs::is_directory(game.folder / "sounds", ignored)) return (game.folder / "sounds").string();
   const char* base = SDL_GetBasePath();
   for (fs::path root : {fs::path("."), fs::path(base ? base : "."), fs::path(PREY_SOURCE_DIR)})
     if (fs::is_directory(root / "sounds", ignored)) return (root / "sounds").string();
   return {};
 }
 
-int play(prey::World& world, const Options& o, prey::RenderOptions render, const std::vector<prey::CameraPose>& demo) {
+int play(prey::World& world, const Options& o, const Game& game, prey::RenderOptions render, const std::vector<prey::CameraPose>& demo) {
   SdlSession sdl(false);
   struct Window {
-    SDL_Window* w = SDL_CreateWindow("Prey 1997-98", 1280, 720, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+    SDL_Window* w;
     ~Window() { SDL_DestroyWindow(w); }
-  } window;
+  } window{SDL_CreateWindow(game.title.c_str(), 1280, 720, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY)};
   if (!window.w) throw std::runtime_error(std::string("create window: ") + SDL_GetError());
   const bool viewer = world.map.exact95;  // no weapon, meters or sound
   if (viewer) render.crosshair = false;
@@ -224,7 +264,7 @@ int play(prey::World& world, const Options& o, prey::RenderOptions render, const
   std::cout << "renderer: SDL_GPU/" << renderer.driver() << "\n";
   int recorded = 0;
   prey::SoundBank bank;
-  if (o.volume > 0 && !viewer) bank = prey::loadSounds(soundFolder(o), recorded);
+  if (o.volume > 0 && !viewer) bank = prey::loadSounds(soundFolder(o, game), recorded);
   prey::AudioPlayer audio(std::move(bank), float(o.volume) / 100);
   if (audio.working())
     std::cout << "sound: " << SDL_GetCurrentAudioDriver() << ", " << recorded << " recorded, "
@@ -283,8 +323,9 @@ int main(int argc, char** argv) {
   try {
     Options o = parseArgs(argc, argv);
     const std::string assets = findAssets95(o, argv[0]);
-    if (o.scene.empty()) o.scene = assets.empty() ? "combat_lab" : "demo4_97";
-    std::string path = !o.prototypeRoot.empty() ? o.prototypeRoot + "/DEMO4.BSP" : o.map.empty() ? scenePath(o.scene, argv[0]) : o.map;
+    const Game game = loadGame(o, argv[0]);
+    if (o.scene.empty()) o.scene = assets.empty() && !game.startWithout95.empty() ? game.startWithout95 : game.start;
+    std::string path = !o.prototypeRoot.empty() ? o.prototypeRoot + "/DEMO4.BSP" : o.map.empty() ? scenePath(game, o.scene) : o.map;
     prey::Base95 base;
     if (!assets.empty()) base = [&] { return prey::loadPrototypeMap(assets, false); };
     prey::Map loaded = o.prototypeRoot.empty() ? prey::loadMap(path, base) : prey::loadPrototypeMap(o.prototypeRoot);
@@ -337,7 +378,7 @@ int main(int argc, char** argv) {
       if (size_t(o.demoFrame) >= demo.size()) throw std::runtime_error("--demo95-frame is past the end");
       render.camera = demo[size_t(o.demoFrame)];
     }
-    return o.capture.empty() ? play(world, o, render, demo) : captureFrame(world, o, render);
+    return o.capture.empty() ? play(world, o, game, render, demo) : captureFrame(world, o, render);
 #else
     std::cerr << "error: built without SDL3, so nothing can be drawn. Install SDL3 or configure with "
                  "-DPREY_FETCH_DEPS=ON. --check works without it.\n";

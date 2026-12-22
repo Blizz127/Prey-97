@@ -130,6 +130,7 @@ void linkRips(Map& map, const std::string& source) {
       if (map.rips[i].name == p.target && map.rips[i].target == p.name && &map.rips[i] != &p) p.link = int(i);
     if (p.link < 0) fail("its target must be another rip that targets it back");
     if (std::abs(map.rips[size_t(p.link)].half - p.half) > 1e-4f) fail("linked rips differ in size");
+    if (map.rips[size_t(p.link)].rings != p.rings) fail("either both linked rips have rings or neither");
     const Sector& s = map.sectors[size_t(p.sector)];
     if (std::abs(dot(p.slide, s.up)) > 1e-4f) fail("may not slide up or down");
     M4 stand = standingFrame(s.up);
@@ -235,9 +236,53 @@ Map parseMap(std::istream& in, const std::string& source, const Base95& base95) 
       if (length(lo - room.min) > 1e-3f || std::abs(x1 - room.max.x) > 1e-3f ||
           std::abs(y1 - room.max.y) > 1e-3f)
         r.fail("mirror_floor must cover the whole sector floor");
+      m.area = {lo, {x1, y1, lo.z}};
       m.reflectivity = r.number("reflectivity");
       if (m.reflectivity <= 0 || m.reflectivity > 1) r.fail("reflectivity must be in (0,1]");
       map.mirrors.push_back(m);
+    } else if (kind == "polished") {
+      MirrorFloor m;
+      m.sector = sector();
+      if (m.sector != map.prototypeSector) r.fail("polished is for the 1995 map; use mirror_floor");
+      m.whole = false;
+      m.area.min = r.vec("floor corner");
+      m.area.max = {r.number("floor corner"), r.number("floor corner"), m.area.min.z};
+      if (m.area.max.x <= m.area.min.x || m.area.max.y <= m.area.min.y) r.fail("the second corner must be the larger one");
+      m.reflectivity = r.number("reflectivity");
+      if (m.reflectivity <= 0 || m.reflectivity > 1) r.fail("reflectivity must be in (0,1]");
+      map.mirrors.push_back(m);
+    } else if (kind == "relight") {
+      if (sector() != map.prototypeSector) r.fail("relight is for the 1995 map");
+      map.relit = true;
+      map.tint = r.vec("tint");
+    } else if (kind == "sky") {
+      map.sky.sector = sector();
+      map.sky.high = r.vec("sky color overhead");
+      map.sky.low = r.vec("sky color at the horizon");
+      map.sky.cloud = r.vec("cloud color");
+      map.sky.light = r.vec("sky light");
+    } else if (kind == "strip") {
+      Strip s;
+      s.sector = sector();
+      s.from = r.vec("strip end");
+      s.to = r.vec("strip end");
+      s.out = normalize(r.vec("strip facing"));
+      s.width = r.number("strip width");
+      s.color = r.vec("strip color");
+      s.radius = r.number("strip radius");
+      within(s.sector, s.from, "strip");
+      within(s.sector, s.to, "strip");
+      V3 along = s.to - s.from;
+      if (s.width <= 0 || s.radius <= 0 || length(along) < 0.05f) r.fail("strip needs a length, a width and a radius");
+      if (length(s.out) < 0.5f || std::abs(dot(normalize(along), s.out)) > 0.05f) r.fail("strip must face away from its own length");
+      // A row of lamps just in front, so that its shadows are soft along its length.
+      int n = std::clamp(int(std::ceil(length(along) / 0.8f)), 1, 5);
+      for (int i = 0; i < n; ++i) {
+        V3 at = s.from + along * ((float(i) + 0.5f) / float(n)) + s.out * (s.width + 0.12f);
+        within(s.sector, at, "strip");
+        map.lights.push_back({s.sector, at, s.color * (1 / float(n)), s.radius});
+      }
+      map.strips.push_back(s);
     } else if (kind == "light") {
       Light l;
       l.sector = sector();
@@ -302,6 +347,13 @@ Map parseMap(std::istream& in, const std::string& source, const Base95& base95) 
       for (const RipSpawn& q : map.rips)
         if (q.name == p.name) r.fail("duplicate rip " + p.name);
       map.rips.push_back(p);
+    } else if (kind == "rip_rings") {
+      std::string name = r.word("rip name");
+      RipSpawn* p = nullptr;
+      for (RipSpawn& q : map.rips)
+        if (q.name == name) p = &q;
+      if (!p) r.fail("unknown rip " + name);
+      p->rings = true;
     } else if (kind == "rip_motion") {
       std::string name = r.word("rip name");
       RipSpawn* p = nullptr;

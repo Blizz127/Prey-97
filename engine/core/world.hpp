@@ -135,6 +135,12 @@ struct Rip {
   PortalFrame frame;
   float half{};
   M4 through;  // the same for both sides
+  bool rings{};  // then the opening is round
+
+  bool opensAt(V3 p) const {
+    float side = dot(p - frame.center, frame.right), high = dot(p - frame.center, frame.up);
+    return rings ? side * side + high * high < half * half : std::abs(side) < half && std::abs(high) < half;
+  }
 };
 
 struct Mine {

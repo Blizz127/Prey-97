@@ -58,7 +58,7 @@ Not done:
 
 `game/maps/demo4_97.p98map` starts with `base demo4`. That line loads the original map from the player's own files. The rest of the file adds 1997-98 content on top. This is the default level when the original files are found.
 
-What stays original: every wall, floor, texture, the palette, the baked light, the sky, and where you start. The solid space is the same too: 40,000 random points are compared in `tests/test_blocks95.cpp`.
+What stays original: the shape of every wall and floor, which texture is where, and where you start. The level is drawn in the manner of 1998: the textures are enlarged and smoothed, the light of 1995 is blended and joined by coloured lamps, and the sky is new. `--prototype95-root` still shows the 1995 look exactly. The solid space is the same too: 40,000 random points are compared in `tests/test_blocks95.cpp`.
 
 What the newer game brings: its own walking, running, jumping and gravity, portals, mines, guards, the revolver and sound.
 
@@ -67,7 +67,6 @@ Our own decisions, since nothing documents how the two were to fit together:
 - **Scale.** 6,000 map units are a metre. The program's eye is 10,200 units above the ground, ours 1.7 m, so the player is exactly as tall in both.
 - **Holes.** Some floors and walls are drawn but compiled as open space, so in the 1995 program you fall through them. The newer game backs 41 such places with plates 10 cm thick. The exact 1995 mode leaves them alone.
 - **Falling off.** The level floats in open sky. Reaching the bottom of it is death.
-- **Light on new things.** Guards and the gun take their brightness from the original light on the floor below them.
 - Where the guards and the portals are.
 
 This is not a level 3D Realms made. Nothing found says the 1997-98 team kept this map, and their team and lead had changed since 1995.
