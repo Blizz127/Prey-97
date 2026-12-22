@@ -51,3 +51,14 @@
 	power(string) : "Brightness" : "1"
 	_color(color1) : "Color" : "1 1 1"
 ]
+
+@PointClass size(-32 -32 -24, 32 32 40) color(190 115 255) = prey_rip : "Free-standing portal, open from both sides. Link two by targetname and target. Stand it on the floor and leave 16 units free in front and behind."
+[
+	targetname(target_source) : "Name"
+	target(target_destination) : "Rip it leads to"
+	angle(integer) : "Facing" : 0
+	size(integer) : "Width and height, at least 64" : 64
+	slide(string) : "Drifts this far and back (x y z, no vertical part)" : "0 0 0"
+	period(string) : "Seconds for a round trip" : "8"
+	spin(string) : "Degrees per second" : "0"
+]

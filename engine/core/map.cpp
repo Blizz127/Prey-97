@@ -122,6 +122,25 @@ void linkPortals(Map& map, const std::string& source) {
   }
 }
 
+void linkRips(Map& map, const std::string& source) {
+  for (RipSpawn& p : map.rips) {
+    auto fail = [&](const char* why) { throw std::runtime_error(source + ": rip " + p.name + ": " + why); };
+    for (size_t i = 0; i < map.rips.size(); ++i)
+      if (map.rips[i].name == p.target && map.rips[i].target == p.name && &map.rips[i] != &p) p.link = int(i);
+    if (p.link < 0) fail("its target must be another rip that targets it back");
+    if (std::abs(map.rips[size_t(p.link)].half - p.half) > 1e-4f) fail("linked rips differ in size");
+    const Sector& s = map.sectors[size_t(p.sector)];
+    if (std::abs(dot(p.slide, s.up)) > 1e-4f) fail("may not slide up or down");
+    M4 stand = standingFrame(s.up);
+    V3 side = direction(stand, {std::sin(p.yaw), -std::cos(p.yaw), 0}) * p.half;
+    V3 turned = cross(s.up, side);
+    for (V3 foot : {p.foot, p.foot + p.slide})
+      for (V3 reach : {side, -side, p.spin != 0 ? turned : side, p.spin != 0 ? -turned : side})
+        if (!inside(s.box, foot + reach) || !inside(s.box, foot + reach + s.up * (2 * p.half)))
+          fail("reaches outside its sector");
+  }
+}
+
 }  // namespace
 
 int Map::findSector(const std::string& name) const {
@@ -239,6 +258,28 @@ Map parseMap(std::istream& in, const std::string& source) {
       }
       if (!overlaps(b.solid.bounds, map.sectors[b.sector].box)) r.fail("brush is outside its sector");
       map.brushes.push_back(std::move(b));
+    } else if (kind == "rip") {
+      RipSpawn p;
+      p.name = r.word("rip name");
+      p.target = r.word("target rip");
+      p.sector = sector();
+      p.foot = r.vec("rip foot");
+      p.yaw = r.number("rip yaw") * 0.01745329252f;
+      p.half = r.number("rip size") * 0.5f;
+      if (p.half < 1) r.fail("rip size must be at least 2, or the player's eye passes over it");
+      for (const RipSpawn& q : map.rips)
+        if (q.name == p.name) r.fail("duplicate rip " + p.name);
+      map.rips.push_back(p);
+    } else if (kind == "rip_motion") {
+      std::string name = r.word("rip name");
+      RipSpawn* p = nullptr;
+      for (RipSpawn& q : map.rips)
+        if (q.name == name) p = &q;
+      if (!p) r.fail("unknown rip " + name);
+      p->slide = r.vec("rip slide");
+      p->period = r.number("rip period");
+      p->spin = r.number("rip spin") * 0.01745329252f;
+      if (length(p->slide) > 0 && p->period < 0.5f) r.fail("a sliding rip needs a period of at least 0.5 s");
     } else if (kind == "creature") {
       CreatureSpawn c;
       c.sector = sector();
@@ -259,6 +300,7 @@ Map parseMap(std::istream& in, const std::string& source) {
       throw std::runtime_error(source + ": spawn is inside a brush");
   if (map.sectors[map.spawnSector].up.z < 0.5f) throw std::runtime_error(source + ": spawn room needs ordinary gravity");
   linkPortals(map, source);
+  linkRips(map, source);
   return map;
 }
 

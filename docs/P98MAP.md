@@ -13,8 +13,18 @@
 | `trigger` | name, sector, min xyz, max xyz. Fires once |
 | `destructible_wall` | sector, name, min xyz, max xyz. Takes three hits |
 | `creature` | sector, position xyz, patrol radius |
+| `rip` | name, target rip, sector, foot xyz (middle of the bottom edge), yaw in degrees, size (2 or more) |
+| `rip_motion` | rip, slide xyz, period in seconds, spin in degrees per second |
 
 `right` and `up` must each point along a world axis, and `right` x `up` must point out of the room, through the portal. Any wall, floor or ceiling works; apertures on one face may not overlap. Every portal needs a return portal of the same size. The nth portal X to Y links to the nth portal Y to X; portals from a sector to itself link in consecutive pairs.
+
+## Rips
+
+A rip is an upright free-standing portal. Both sides work: going in one side brings you out of the matching side of its partner. Rips come in pairs that name each other. With `rip_motion` one drifts from its foot to foot + slide and back, and spins about the room's up. The yaw is measured like the spawn yaw in rooms with ordinary gravity.
+
+You pass when your eye does. If there is no standing room on the other side, the rip acts as a wall. Leave about half a metre free on both sides, because walls behind a rip still stop you. Baked light does not pass through rips, and creatures ignore them.
+
+Portal mines open the same kind of rip, 2 m wide.
 
 ## Gravity
 

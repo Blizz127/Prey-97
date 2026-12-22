@@ -13,8 +13,11 @@ These were read through a summarising tool, so check the original page before re
 
 | Topic | Evidence | Runtime |
 |---|---|---|
-| Portals | Invisible geometry that clips the view, can link a room to itself, can be dynamic, used instead of BSP [Interviews]. Dynamic ones are "limited" [Design 5] | Static portals done, including self-links. **Dynamic portals missing** |
-| Shooting through portals | Shown at E3 1998, with paired portal mines [Interviews, Footage] | Shots pass through. **Mines missing** |
+| Portals | Invisible geometry that clips the view, can link a room to itself, can be dynamic, used instead of BSP [Interviews]. Dynamic ones are "limited" [Design 5] | Static portals and free-standing "rips" that drift and spin. Portals set in a wall cannot move |
+| Shooting through portals | Shown at E3 1998 with a pair of portal mines, through which players could see and shoot their own character [Interviews, Footage] | Done. Damage is not: a hit on yourself is only reported |
+| How mines behave | Beyond the above, not found | Our choice: right mouse throws one, it opens an upright 2 m rip facing the thrower, a third closes the pair |
+| Spinning portal | E3 1998 showed a portal inside three gyroscope rings, leading to a public bathroom [Footage] | Spinning rips work. That scene is not recreated |
+| Seeing yourself | A floor reflection of Talon was reported from E3 1998 [Interviews] | Player body visible in mirrors and portals. The figure is our own stand-in |
 | Gravity | Set per room or per level, along with viscosity [Design 5]. Nothing found about gravity flipping or wall walking as a player feature in this version; those belong to 1996 and 2006 | Per room. Viscosity missing |
 | Portal and gravity together | Not found | Our choice: linked rooms must agree on "down" |
 | Gaits | Walk 3, run 6, sprint 10, crouch 2 ft/s. No firing while sprinting [Design 5] | Done, except crouch |

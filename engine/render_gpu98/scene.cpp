@@ -168,21 +168,6 @@ void brush(SceneGeometry& g, const Map& map, int index) {
   }
 }
 
-// A shallow open box sunk behind the aperture. Its silhouette is exactly the
-// aperture, but it survives the near plane while the eye crosses the portal.
-void portalMask(std::vector<Vertex>& out, const Portal& p) {
-  auto at = [&](float r, float u, float n) {
-    return Vertex{p.frame.center + p.frame.right * (r * p.half) + p.frame.up * (u * p.half) +
-                      p.frame.normal * (n * kMaskDepth), {}, {}, {}};
-  };
-  const float ring[5][2] = {{1, -1}, {-1, -1}, {-1, 1}, {1, 1}, {1, -1}};
-  quad(out, at(1, -1, 1), at(-1, -1, 1), at(-1, 1, 1), at(1, 1, 1));
-  for (int i = 0; i < 4; ++i) {
-    const float *a = ring[i], *b = ring[i + 1];
-    quad(out, at(a[0], a[1], 0), at(b[0], b[1], 0), at(b[0], b[1], 1), at(a[0], a[1], 1));
-  }
-}
-
 struct Bone { V3 p; float r; };
 
 // Smooth-shaded tube through the bones; local space is forward=+x, up=+z.
@@ -225,6 +210,80 @@ float noise(float x, float y, int cells, int seed) {
 }
 
 }  // namespace
+
+// A shallow open box sunk behind the aperture. Its silhouette is exactly the
+// aperture, but it survives the near plane while the eye crosses the portal.
+void appendPortalMask(std::vector<Vertex>& out, const PortalFrame& f, float half) {
+  // The back is a touch smaller, so the box floor wins over a room floor it rests on.
+  auto at = [&](float r, float u, float n) {
+    float h = half - n * std::min(0.006f, half * 0.1f);
+    return Vertex{f.center + f.right * (r * h) + f.up * (u * h) + f.normal * (n * kMaskDepth), {}, {}, {}};
+  };
+  const float ring[5][2] = {{1, -1}, {-1, -1}, {-1, 1}, {1, 1}, {1, -1}};
+  quad(out, at(1, -1, 1), at(-1, -1, 1), at(-1, 1, 1), at(1, 1, 1));
+  for (int i = 0; i < 4; ++i) {
+    const float *a = ring[i], *b = ring[i + 1];
+    quad(out, at(a[0], a[1], 0), at(b[0], b[1], 0), at(b[0], b[1], 1), at(a[0], a[1], 1));
+  }
+}
+
+void appendRim(std::vector<Vertex>& out, const PortalFrame& f, float half) {
+  const V3 glow{.75f, .45f, 1};
+  const float width = std::min(kTrimWidth, half * 0.3f), thick = 0.03f;
+  auto at = [&](float r, float u, float n, float s) {
+    return Vertex{f.center + f.right * r + f.up * u + f.normal * n, {s * 0.5f, n * 4, kTrim}, glow * 0.5f, Lighting::kFullyLit};
+  };
+  const float corner[5][2] = {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}, {-1, -1}};
+  for (int i = 0; i < 4; ++i) {
+    const float *a = corner[i], *b = corner[i + 1];
+    float in = half + 0.004f, wide = half + width, s = half * 2;  // just under the floor, not level with it
+    // Seen along +normal, against it, from inside the opening and from outside.
+    quad(out, at(a[0] * in, a[1] * in, thick, 0), at(b[0] * in, b[1] * in, thick, s), at(b[0] * wide, b[1] * wide, thick, s), at(a[0] * wide, a[1] * wide, thick, 0));
+    std::swap(out[out.size() - 5], out[out.size() - 4]);
+    std::swap(out[out.size() - 2], out[out.size() - 1]);
+    quad(out, at(a[0] * in, a[1] * in, -thick, 0), at(b[0] * in, b[1] * in, -thick, s), at(b[0] * wide, b[1] * wide, -thick, s), at(a[0] * wide, a[1] * wide, -thick, 0));
+    quad(out, at(a[0] * in, a[1] * in, -thick, 0), at(a[0] * in, a[1] * in, thick, 0), at(b[0] * in, b[1] * in, thick, s), at(b[0] * in, b[1] * in, -thick, s));
+    quad(out, at(a[0] * wide, a[1] * wide, -thick, 0), at(b[0] * wide, b[1] * wide, -thick, s), at(b[0] * wide, b[1] * wide, thick, s), at(a[0] * wide, a[1] * wide, thick, 0));
+  }
+}
+
+void appendMine(std::vector<Vertex>& out, V3 p, V3 up, bool armed, float t) {
+  M4 stand = standingFrame(up);
+  V3 x = direction(stand, {1, 0, 0}), y = direction(stand, {0, 1, 0});
+  float pulse = armed ? 0.6f + 0.4f * std::sin(t * 9) : 0.25f;
+  auto at = [&](float radius, float angle, float high, V3 color) {
+    return Vertex{p + x * (std::cos(angle) * radius) + y * (std::sin(angle) * radius) + up * high,
+                  {radius * 4, angle, float(high > 0.05f ? kTrim : kPanel)}, color, Lighting::kFullyLit};
+  };
+  const V3 shell{.16f, .16f, .2f}, lamp = V3{.75f, .45f, 1} * (0.5f * pulse);
+  for (int i = 0; i < 8; ++i) {
+    float a = float(i) * 0.785398163f, b = a + 0.785398163f;
+    quad(out, at(.14f, a, 0, shell), at(.14f, b, 0, shell), at(.11f, b, .05f, shell), at(.11f, a, .05f, shell));
+    for (const Vertex& v : {at(0, 0, .07f, lamp), at(.11f, a, .051f, lamp), at(.11f, b, .051f, lamp)}) out.push_back(v);
+  }
+}
+
+// An original stand-in figure, not the 1997 character.
+void appendPlayer(std::vector<Vertex>& out, const Lighting& lighting, int sector, const M4& place, float walked, float stride) {
+  V3 up = direction(place, {0, 0, 1});
+  V3 soft = lighting.ambient(sector) + lighting.bouncedBelow(sector, point(place, {0, 0, 1}), -up);
+  const V3 coat{.55f, .6f, .75f}, skin{.95f, .7f, .55f}, cloth{.35f, .33f, .4f};
+  auto limb = [&](std::vector<Bone> bones, V3 tint) { tube(out, lighting, sector, soft, place, bones, tint, kSkin); };
+  limb({{{0, 0, .86f}, .03f}, {{0, 0, .9f}, .15f}, {{0, 0, 1.12f}, .15f}, {{0, 0, 1.36f}, .19f}, {{0, 0, 1.47f}, .1f}, {{0, 0, 1.5f}, .05f}}, coat);
+  limb({{{0, 0, 1.48f}, .05f}, {{.01f, 0, 1.56f}, .07f}, {{.02f, 0, 1.65f}, .1f}, {{.01f, 0, 1.74f}, .085f}, {{0, 0, 1.79f}, .02f}}, skin);
+  float phase = walked * 4.2f;
+  for (float side : {-1.0f, 1.0f}) {
+    float swing = std::sin(phase) * side * 0.26f * stride, lift = std::max(0.0f, std::cos(phase) * side) * 0.1f * stride;
+    V3 hip{0, side * .09f, .9f}, foot{swing, side * .1f, .05f + lift};
+    V3 knee = (hip + foot) * 0.5f + V3{.05f + lift, 0, 0};
+    limb({{hip, .095f}, {knee, .065f}, {foot, .05f}, {foot + V3{.05f, 0, -.02f}, .045f}, {foot + V3{.16f, 0, -.03f}, .02f}}, cloth);
+    // The right arm holds something up in front, the left one swings.
+    V3 shoulder{0, side * .2f, 1.42f};
+    V3 hand = side < 0 ? V3{.42f, -.12f, 1.22f} : V3{.05f + swing * .7f, .27f, .88f};
+    V3 elbow = side < 0 ? V3{.12f, -.27f, 1.12f} : V3{-.04f + swing * .3f, .27f, 1.14f};
+    limb({{shoulder, .07f}, {elbow, .05f}, {hand, .038f}, {hand + (hand - elbow) * .2f, .015f}}, coat);
+  }
+}
 
 SceneGeometry buildScene(const Map& map, LightOptions options) {
   std::vector<V3> ambient;
@@ -273,7 +332,7 @@ SceneGeometry buildScene(const Map& map, LightOptions options) {
           face(g, false, w.sector, w.box, axis, maxSide, n, {1, 1, 1}, kCrate, {}, {});
         }
     }));
-  for (const Portal& p : map.portals) g.portalMasks.push_back(record([&] { portalMask(g.vertices, p); }));
+  for (const Portal& p : map.portals) g.portalMasks.push_back(record([&] { appendPortalMask(g.vertices, p.frame, p.half); }));
   g.fullscreen = record([&] {
     for (V3 p : {V3{-1, -1, 1}, V3{3, -1, 1}, V3{-1, 3, 1}}) g.vertices.push_back({p, {}, {}, {}});
   });

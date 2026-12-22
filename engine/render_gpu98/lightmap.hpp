@@ -41,7 +41,7 @@ class Lighting {
   // Light arriving straight from lamps, also through portals.
   V3 direct(int sector, V3 p, V3 n) const;
   // Bounced light on the ground below p, a cheap stand-in for light in mid-air.
-  V3 bouncedBelow(int sector, V3 p) const;
+  V3 bouncedBelow(int sector, V3 p, V3 down = {0, 0, -1}) const;
   V3 ambient(int sector) const { return ambient_[size_t(sector)]; }
 
   int width() const { return width_; }

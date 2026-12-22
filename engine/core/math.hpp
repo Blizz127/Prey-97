@@ -127,6 +127,27 @@ inline M4 portalTransform(const PortalFrame& from, const PortalFrame& to) {
   return t;
 }
 
+// The same opening seen from the other side.
+inline PortalFrame reversed(const PortalFrame& f) { return {f.center, -f.right, f.up, -f.normal}; }
+
+// A fixed set of axes for standing in a room: columns are forward at yaw 0,
+// left, and up. `up` must point along a world axis.
+inline M4 standingFrame(V3 up) {
+  V3 forward = std::abs(up.x) > 0.5f ? V3{0, 0, 1} : V3{1, 0, 0}, left = cross(up, forward);
+  M4 m;
+  for (int i = 0; i < 3; ++i) {
+    m.at(i, 0) = forward[i];
+    m.at(i, 1) = left[i];
+    m.at(i, 2) = up[i];
+  }
+  return m;
+}
+
+// An upright opening whose bottom edge is centred on `foot`.
+inline PortalFrame uprightFrame(V3 foot, V3 up, V3 normal, float half) {
+  return {foot + up * half, cross(up, normal), up, normal};
+}
+
 inline M4 mirrorZ(float z) {
   M4 t;
   t.at(2, 2) = -1;

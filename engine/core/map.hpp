@@ -52,7 +52,18 @@ struct CreatureSpawn {
   V3 position;
   float patrolRadius{};
 };
+// A free-standing portal, open from both sides, that may drift and spin.
+struct RipSpawn {
+  std::string name, target;
+  int sector{}, link{-1};
+  V3 foot;            // middle of the bottom edge at time 0
+  float yaw{}, half{1};
+  V3 slide;           // drifts from foot to foot + slide and back
+  float period{};     // seconds for a full round trip
+  float spin{};       // radians per second about the room's up
+};
 struct Map {
+  std::vector<RipSpawn> rips;
   std::vector<Sector> sectors;
   std::vector<Portal> portals;
   std::vector<MirrorFloor> mirrors;

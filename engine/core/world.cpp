@@ -9,6 +9,10 @@ constexpr float kMaxFall = 22.0f;  // endless falls need a limit
 constexpr float kMaxStep = 1.0f / 120.0f;
 constexpr float kSlack = 1e-3f;
 constexpr int kMaxRayPortals = 16;
+constexpr float kMineSpeed = 9.0f;
+constexpr float kMineSize = 0.05f;
+constexpr float kMineHalf = 1.0f;       // half the size of the opening a mine makes
+constexpr float kMineOpening = 0.35f;   // seconds until it is fully open
 }  // namespace
 
 Box Player::body() const {
@@ -30,6 +34,163 @@ World::World(Map m) : map(std::move(m)) {
   wallHealth.assign(map.walls.size(), kWallHealth);
   for (const DestructibleWall& w : map.walls) wallSolids_.push_back(makeSolid(w.box));
   triggerFired.assign(map.triggers.size(), false);
+  updateRips();
+}
+
+void World::updateRips() {
+  rips.clear();
+  for (const RipSpawn& p : map.rips) {
+    V3 up = map.sectors[p.sector].up, foot = p.foot;
+    if (p.period > 0) foot = foot + p.slide * (0.5f - 0.5f * std::cos(time / p.period * 6.283185307f));
+    V3 normal = direction(standingFrame(up), forwardFrom(p.yaw + p.spin * time, 0));
+    rips.push_back({p.sector, p.link, uprightFrame(foot, up, normal, p.half), p.half, {}});
+  }
+  if (mines.size() == 2 && mines[1].armed) {
+    float grown = std::clamp((time - minesOpened_) / kMineOpening, 0.02f, 1.0f);
+    float half = kMineHalf * (1 - (1 - grown) * (1 - grown));
+    int first = int(rips.size());
+    for (int i = 0; i < 2; ++i) {
+      const Mine& m = mines[size_t(i)];
+      rips.push_back({m.sector, first + 1 - i, uprightFrame(m.position, map.sectors[m.sector].up, m.facing, half), half, {}});
+    }
+  }
+  for (Rip& p : rips) p.through = portalTransform(p.frame, rips[size_t(p.link)].frame);
+}
+
+// Whether a standing body is clear of walls, by all but `tolerance`.
+bool World::roomFor(const Player& p, float tolerance) const {
+  Box b = p.body();
+  const Box& room = map.sectors[p.sector].box;
+  for (int i = 0; i < 3; ++i)
+    if (b.min[i] < room.min[i] - tolerance || b.max[i] > room.max[i] + tolerance) return false;
+  Box shape{b.min - p.eye, b.max - p.eye};
+  for (const Brush& brush : map.brushes)
+    if (brush.sector == p.sector && penetrates(brush.solid, shape, p.eye, tolerance)) return false;
+  for (size_t i = 0; i < map.walls.size(); ++i)
+    if (map.walls[i].sector == p.sector && wallHealth[i] > 0 && penetrates(wallSolids_[i], shape, p.eye, tolerance)) return false;
+  return true;
+}
+
+bool World::enterRip(const Rip& rip) {
+  const Rip& exit = rips[size_t(rip.link)];
+  Player p = player;
+  p.sector = exit.sector;
+  p.eye = point(rip.through, player.eye);
+  p.velocity = direction(rip.through, player.velocity);
+  // Both rips stand upright, so only the heading turns. The frame stays aligned
+  // with the world, and whatever angle the rips are at goes into the yaw.
+  V3 up = map.sectors[p.sector].up, heading = direction(rip.through, player.heading());
+  p.frame = standingFrame(up);
+  V3 left = direction(p.frame, {0, 1, 0}), ahead = direction(p.frame, {1, 0, 0});
+  p.yaw = std::atan2(dot(heading, left), dot(heading, ahead));
+  // The floor may be a little higher on the other side.
+  for (float lift = 0; lift <= kStepHeight + 1e-3f; lift += 0.05f) {
+    Player q = p;
+    q.eye = p.eye + up * lift;
+    if (!roomFor(q, 3 * kSlack)) continue;
+    if (lift > 0) q.stepLag = std::min(q.stepLag + lift, kStepHeight);
+    player = q;
+    ++portalCrossings;
+    events.push_back(rip.link < int(map.rips.size()) ? "rip " + map.rips[size_t(exit.link)].name : "rip mine");
+    return true;
+  }
+  return false;
+}
+
+// Either the player or the rip may have moved, so the eye's side is compared in
+// the rip's own coordinates before and after.
+void World::crossRips(V3 oldEye, const std::vector<Rip>& before) {
+  for (size_t i = 0; i < std::min(rips.size(), before.size()); ++i) {
+    const Rip &was = before[i], &now = rips[i];
+    if (now.sector != player.sector || was.sector != now.sector) continue;
+    V3 a = oldEye - was.frame.center, b = player.eye - now.frame.center;
+    float sa = dot(a, was.frame.normal), sb = dot(b, now.frame.normal);
+    if ((sa > 0) == (sb > 0)) continue;
+    float f = sa / (sa - sb);
+    float side = dot(a, was.frame.right) * (1 - f) + dot(b, now.frame.right) * f;
+    float high = dot(a, was.frame.up) * (1 - f) + dot(b, now.frame.up) * f;
+    if (std::abs(side) >= now.half || std::abs(high) >= now.half) continue;
+    if (enterRip(now)) return;
+    // No room over there: the opening acts as a wall.
+    player.eye = oldEye;
+    player.velocity = player.velocity - now.frame.normal * dot(player.velocity, now.frame.normal);
+    return;
+  }
+}
+
+void World::throwMine() {
+  if (player.sprinting) return;
+  for (const Mine& m : mines)
+    if (!m.armed) return;  // one in the air at a time
+  if (mines.size() == 2) {
+    mines.clear();
+    events.push_back("mines closed");
+  }
+  Mine m;
+  V3 f = player.forward();
+  RayHit clear = trace(player.sector, player.eye, f, 0.4f);
+  m.sector = clear.sector;
+  m.position = clear.position - direction(clear.turned, f) * 0.05f;
+  m.velocity = direction(clear.turned, f * kMineSpeed + player.up() * 1.5f);
+  m.facing = direction(clear.turned, player.heading());
+  mines.push_back(m);
+  updateRips();
+}
+
+void World::moveMine(Mine& m, float dt) {
+  V3 up = map.sectors[m.sector].up;
+  m.velocity = m.velocity - up * (movement.gravity * dt);
+  RayHit h = trace(m.sector, m.position, m.velocity, length(m.velocity) * dt);
+  m.sector = h.sector;
+  m.position = h.position + h.normal * kMineSize;
+  m.velocity = direction(h.turned, m.velocity);
+  m.facing = direction(h.turned, m.facing);
+  if (length(h.normal) < 0.5f) return;
+  up = map.sectors[m.sector].up;
+  if (dot(h.normal, up) < kWalkable) {
+    m.velocity = (m.velocity - h.normal * (2 * dot(m.velocity, h.normal))) * 0.35f;
+    return;
+  }
+  // Through a portal the thrower's heading may end up tilted; the rip stands anyway.
+  m.facing = normalize(m.facing - up * dot(m.facing, up));
+  if (length(m.facing) < 0.5f) m.facing = direction(standingFrame(up), {1, 0, 0});
+  if (settle(m, h.position)) {
+    m.armed = true;
+    m.velocity = {};
+    events.push_back("mine armed");
+    if (mines.size() == 2) {
+      minesOpened_ = time;
+      events.push_back("mines opened");
+    }
+  } else {
+    events.push_back("mine fizzled");
+  }
+}
+
+// Finds standing room for the opening, backing away towards the thrower.
+bool World::settle(Mine& m, V3 floor) const {
+  V3 up = map.sectors[m.sector].up, side = cross(up, m.facing);
+  Player probe;
+  probe.sector = m.sector;
+  probe.frame = standingFrame(up);
+  for (float back = 0; back < 2.5f; back += 0.1f) {
+    V3 foot = floor - m.facing * back;
+    RayHit ground = trace(m.sector, foot + up * 0.2f, -up, 0.4f);
+    if (length(ground.normal) < 0.5f || ground.portalsCrossed || dot(ground.normal, up) < kWalkable) continue;
+    foot = ground.position;
+    bool clear = true;
+    for (float depth : {-0.45f, 0.0f, 0.45f})
+      for (float across : {-(kMineHalf - kPlayerRadius), 0.0f, kMineHalf - kPlayerRadius}) {
+        probe.eye = foot + m.facing * depth + side * across + up * (kEyeHeight + 0.05f);
+        clear = clear && roomFor(probe, 0.01f);
+      }
+    for (const Rip& r : rips) clear = clear && (r.sector != m.sector || length(r.frame.center - (foot + up * kMineHalf)) > r.half + kMineHalf);
+    for (const Mine& o : mines) clear = clear && (!o.armed || o.sector != m.sector || length(o.position - foot) > 2 * kMineHalf);
+    if (!clear) continue;
+    m.position = foot;
+    return true;
+  }
+  return false;
 }
 
 void World::look(float mouseRight, float mouseDown) {
@@ -212,12 +373,17 @@ void World::stepDown(int vertical) {
 }
 
 void World::push(V3 offset) {
+  V3 oldEye = player.eye;
   for (int axis = 0; axis < 3; ++axis)
     if (offset[axis] != 0 && moveAxis(axis, offset[axis]) == Move::kCrossed) return;
+  crossRips(oldEye, rips);
 }
 
 void World::substep(float dt, const Input& input) {
+  std::vector<Rip> before = rips;
+  V3 oldEye = player.eye;
   time += dt;
+  updateRips();
   V3 up = player.up();
   V3 wish = player.heading() * input.forward + player.right() * input.strafe;
   if (length(wish) > 1) wish = normalize(wish);
@@ -248,6 +414,14 @@ void World::substep(float dt, const Input& input) {
   }
   if (walking && !crossed && !player.grounded) stepDown(vertical);
 
+  if (player.grounded) player.walked += length(player.velocity) * dt;
+  if (!crossed) crossRips(oldEye, before);
+  if (!mines.empty() && !mines.back().armed) {
+    size_t fizzled = events.size();
+    moveMine(mines.back(), dt);
+    if (events.size() > fizzled && events.back() == "mine fizzled") mines.pop_back();
+  }
+
   for (size_t i = 0; i < map.triggers.size(); ++i) {
     const Trigger& t = map.triggers[i];
     if (triggerFired[i] || t.sector != player.sector || !overlaps(player.body(), t.box)) continue;
@@ -262,9 +436,10 @@ void World::step(float dt, const Input& input) {
   for (int i = 0; i < n; ++i) substep(dt / float(n), input);
 }
 
-RayHit World::trace(int sector, V3 origin, V3 dir) const {
+RayHit World::trace(int sector, V3 origin, V3 dir, float range, bool seeSelf) const {
   RayHit hit;
   dir = normalize(dir);
+  int skip = -1;  // the rip the ray has just come out of
   for (int hop = 0;; ++hop) {
     const Box& room = map.sectors[sector].box;
     float exit = 1e30f;
@@ -285,34 +460,80 @@ RayHit World::trace(int sector, V3 origin, V3 dir) const {
     for (size_t w = 0; w < map.walls.size(); ++w)
       if (map.walls[w].sector == sector && wallHealth[w] > 0) test(wallSolids_[w], int(w));
 
-    V3 at = origin + dir * (exit * nearest.t);
-    hit.sector = sector;
-    hit.position = at;
-    hit.distance += exit * nearest.t;
-    hit.wall = wall;
-    hit.normal = nearest.normal;
-    if (nearest.t < 1 || hop == kMaxRayPortals) return hit;
-    hit.normal = {};
-    hit.normal[axis] = dir[axis] > 0 ? -1.0f : 1.0f;
-
-    const Portal* open = nullptr;
-    for (const Portal& p : map.portals) {
-      V3 d = at - p.frame.center;
-      if (p.from == sector && p.axis == axis && p.maxSide == (dir[axis] > 0) &&
-          std::abs(dot(d, p.frame.right)) < p.half && std::abs(dot(d, p.frame.up)) < p.half)
-        open = &p;
+    float reach = exit * nearest.t;
+    int rip = -1;
+    for (size_t i = 0; i < rips.size(); ++i) {
+      const Rip& r = rips[i];
+      float along = dot(dir, r.frame.normal);
+      if (r.sector != sector || int(i) == skip || std::abs(along) < 1e-6f) continue;
+      float t = dot(r.frame.center - origin, r.frame.normal) / along;
+      V3 d = origin + dir * t - r.frame.center;
+      if (t < 0 || t >= reach || std::abs(dot(d, r.frame.right)) >= r.half || std::abs(dot(d, r.frame.up)) >= r.half) continue;
+      reach = t;
+      rip = int(i);
     }
-    if (!open) return hit;
-    origin = point(open->through, at);
-    dir = direction(open->through, dir);
-    sector = open->to;
+    bool self = false;
+    if (seeSelf && hop > 0 && sector == player.sector) {
+      Hit h = sweep(makeSolid(player.body()), {}, origin, dir * reach);
+      if (h.t < 1) { reach *= h.t; nearest.normal = h.normal; self = true; }
+    }
+    hit.sector = sector;
+    if (hit.distance + reach > range) {  // ends in mid-air
+      hit.position = origin + dir * (range - hit.distance);
+      hit.distance = range;
+      return hit;
+    }
+    V3 at = origin + dir * reach;
+    hit.position = at;
+    hit.distance += reach;
+    if (self) {
+      hit.self = true;
+      hit.normal = nearest.normal;
+      return hit;
+    }
+    if (rip < 0) {
+      hit.wall = wall;
+      hit.normal = nearest.normal;
+      if (nearest.t < 1) return hit;
+      hit.normal = {};
+      hit.normal[axis] = dir[axis] > 0 ? -1.0f : 1.0f;
+    }
+    if (hop == kMaxRayPortals) return hit;
+
+    const M4* through = nullptr;
+    int to = 0;
+    if (rip >= 0) {
+      through = &rips[size_t(rip)].through;
+      skip = rips[size_t(rip)].link;
+      to = rips[size_t(skip)].sector;
+    } else {
+      skip = -1;
+      for (const Portal& p : map.portals) {
+        V3 d = at - p.frame.center;
+        if (p.from == sector && p.axis == axis && p.maxSide == (dir[axis] > 0) &&
+            std::abs(dot(d, p.frame.right)) < p.half && std::abs(dot(d, p.frame.up)) < p.half) {
+          through = &p.through;
+          to = p.to;
+        }
+      }
+    }
+    if (!through) return hit;
+    hit.normal = {};
+    origin = point(*through, at);
+    dir = direction(*through, dir);
+    hit.turned = *through * hit.turned;
+    sector = to;
     ++hit.portalsCrossed;
   }
 }
 
 RayHit World::fire() {
   if (player.sprinting) return {};
-  RayHit hit = trace(player.sector, player.eye, player.forward());
+  RayHit hit = trace(player.sector, player.eye, player.forward(), kEndless, true);
+  if (hit.self) {
+    selfHitTime = time;
+    events.push_back("shot yourself");
+  }
   if (hit.wall >= 0) {
     const std::string& name = map.walls[hit.wall].name;
     events.push_back((--wallHealth[hit.wall] > 0 ? "hit " : "destroyed ") + name);

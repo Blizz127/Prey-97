@@ -63,7 +63,7 @@ static bool legal(const World& w) {
 }
 
 static void testMaps() {
-  for (const char* n : {"/e3_97.p98map", "/ch01_earth_opening.p98map", "/portal_lab.p98map", "/gravity_lab.p98map", "/service_deck.p98map"}) {
+  for (const char* n : {"/e3_97.p98map", "/ch01_earth_opening.p98map", "/portal_lab.p98map", "/gravity_lab.p98map", "/service_deck.p98map", "/rip_lab.p98map"}) {
     Map m = loadMap(maps + n);
     for (size_t i = 0; i < m.portals.size(); ++i) CHECK(m.portals[m.portals[i].link].link == int(i));
   }
@@ -150,12 +150,13 @@ static void testPortals() {
   // Random walks through every map never leave the rooms.
   unsigned seed = 1;
   auto rnd = [&] { seed = seed * 1664525u + 1013904223u; return float(seed >> 16) / 65535.f; };
-  for (const char* n : {"/e3_97.p98map", "/ch01_earth_opening.p98map", "/portal_lab.p98map", "/gravity_lab.p98map", "/service_deck.p98map"}) {
+  for (const char* n : {"/e3_97.p98map", "/ch01_earth_opening.p98map", "/portal_lab.p98map", "/gravity_lab.p98map", "/service_deck.p98map", "/rip_lab.p98map"}) {
     QuickWorld r(loadMap(maps + n));
     bool ok = true;
     int ups = 0;
     Input in;
     for (int i = 0; i < 60000 && ok; ++i) {
+      if (i % 97 == 0) { r.player.pitch = -rnd(); r.throwMine(); }
       if (i % 20 == 0) in = {rnd() * 2 - 0.6f, rnd() * 2 - 1, rnd() < 0.2f};
       r.look((rnd() - 0.5f) * 120, 0);
       r.step(rnd() * 0.05f, in);
@@ -377,6 +378,120 @@ static void testDocumentedMovement() {
   CHECK_THROWS(parse(turned + "gravity b -1 -1 0\n"), "along one world axis");
 }
 
+static void testRips() {
+  const std::string rooms = "sector a green 0 0 0 12 10 4\nsector b blue 20 0 0 32 10 4\nspawn a 2 5 1.7\n";
+  const std::string pair = "rip p q a 5 5 0 0 2\nrip q p b 26 5 0 90 2\n";
+  CHECK_THROWS(parse(rooms + "rip p q a 5 5 0 0 2\n"), "targets it back");
+  CHECK_THROWS(parse(rooms + "rip p p a 5 5 0 0 2\n"), "targets it back");
+  CHECK_THROWS(parse(rooms + "rip p q a 5 5 0 0 1.5\n"), "at least 2");
+  CHECK_THROWS(parse(rooms + pair + "rip_motion p 0 0 1 4 0\n"), "up or down");
+  CHECK_THROWS(parse(rooms + pair + "rip_motion p 0 4.5 0 4 0\n"), "outside its sector");
+  CHECK_THROWS(parse(rooms + "rip p q a 0.5 5 0 0 2\nrip q p b 26 5 0 90 2\nrip_motion p 0 0 0 0 10\n"), "outside its sector");
+
+  // Walking +x into p comes out of q against its normal, so heading -y.
+  QuickWorld w(parse(rooms + pair));
+  place(w, "a", {3, 5.4f, 0}, 0);
+  run(w, 1, {1, 0, false});
+  CHECK(w.player.sector == 1 && w.portalCrossings == 1 && saw(w, "rip p"));
+  CHECK(near(w.player.forward(), {0, -1, 0}, 1e-3f) && w.player.eye.y < 5);
+  CHECK_NEAR(w.player.eye.x, 26 + 0.4, 1e-3);  // 0.4 to the left stays 0.4 to the left
+  CHECK(w.player.velocity.y < -3.5f);
+  run(w, 1.5f, {-1, 0, false});  // and backwards through the same side
+  CHECK(w.player.sector == 0 && near(w.player.forward(), {1, 0, 0}, 1e-3f));
+  // The other face works too: walking -x comes out along +y.
+  place(w, "a", {7, 5, 0}, 3.1415927f);
+  run(w, 1, {1, 0, false});
+  CHECK(w.player.sector == 1 && near(w.player.forward(), {0, 1, 0}, 1e-3f));
+  // Beside the opening nothing happens.
+  int crossings = w.portalCrossings;
+  place(w, "a", {3, 7, 0}, 0);
+  run(w, 1.5f, {1, 0, false});
+  CHECK(w.portalCrossings == crossings && w.player.sector == 0 && w.player.eye.x > 8);
+
+  // Without standing room behind the exit it acts as a wall; a low ledge is climbed.
+  QuickWorld shut(parse(rooms + pair + "destructible_wall b plug 24 4.5 0 28 5.5 3\n"));
+  place(shut, "a", {3, 5, 0}, 0);
+  run(shut, 2, {1, 0, false});
+  CHECK(shut.player.sector == 0 && shut.portalCrossings == 0);
+  CHECK_NEAR(shut.player.eye.x, 5, 0.05);
+  QuickWorld ledge(parse(rooms + pair + "destructible_wall b slab 24 2 0 28 5.5 0.3\n"));
+  place(ledge, "a", {3, 5, 0}, 0);
+  run(ledge, 0.7f, {1, 0, false});
+  CHECK(ledge.player.sector == 1);
+  CHECK_NEAR(ledge.player.feet().z, 0.3, 3e-3);
+
+  // A drifting rip carries a standing player along, from either direction.
+  QuickWorld drift(parse(rooms + pair + "rip_motion p 5 0 0 4 0\n"));
+  place(drift, "a", {8, 5, 0}, 0);
+  run(drift, 1.9f, {});
+  CHECK(drift.portalCrossings == 1 && drift.player.sector == 1);
+  // A spinning one sweeps over a player beside its axis.
+  QuickWorld spin(parse(rooms + pair + "rip_motion p 0 0 0 0 90\n"));
+  place(spin, "a", {5.6f, 5, 0}, 0);
+  run(spin, 0.9f, {});
+  CHECK(spin.portalCrossings == 0);
+  run(spin, 0.2f, {});
+  CHECK(spin.portalCrossings == 1 && spin.player.sector == 1);
+
+  // Between rooms with different gravity the player lands upright.
+  QuickWorld turn(parse("sector a green 0 0 0 12 10 4\nsector b blue 20 0 0 32 10 10\ngravity b -1 0 0\nspawn a 2 5 1.7\n"
+                        "rip p q a 5 5 0 0 2\nrip q p b 20 5 5 0 2\n"));
+  place(turn, "a", {3, 5, 0}, 0);
+  run(turn, 1, {1, 0, false});
+  CHECK(turn.player.sector == 1 && near(turn.player.up(), {1, 0, 0}) && turn.player.grounded);
+  CHECK_NEAR(turn.player.feet().x, 20, 2e-3);
+}
+
+static void testMines() {
+  const std::string room = "sector a green 0 0 0 20 12 5\nspawn a 10 6 1.7\n";
+  auto toss = [](World& w, float yaw, float pitch) {
+    w.player.yaw = yaw;
+    w.player.pitch = pitch;
+    w.throwMine();
+    run(w, 1.5f, {});
+  };
+  QuickWorld w(parse(room));
+  toss(w, 0, -0.4f);
+  CHECK(w.mines.size() == 1 && w.mines[0].armed && w.rips.empty() && saw(w, "mine armed"));
+  toss(w, 3.1415927f, -0.4f);
+  CHECK(w.mines.size() == 2 && w.rips.size() == 2 && saw(w, "mines opened"));
+  CHECK_NEAR(w.rips[0].half, 1, 1e-4);
+  CHECK_NEAR(w.rips[0].frame.center.z, 1, 1e-3);
+
+  // Look into one and there you are, seen from the other: shoot, and it hurts.
+  w.player.yaw = 0;
+  w.player.pitch = 0;
+  float between = w.rips[0].frame.center.x - w.rips[1].frame.center.x;
+  RayHit h = w.fire();
+  CHECK(h.self && h.portalsCrossed == 1 && saw(w, "shot yourself"));
+  CHECK_NEAR(h.distance, between - kPlayerRadius, 2e-2);
+  CHECK(!w.trace(0, w.player.eye, {1, 0, 0}).self);  // only when asked to look for the player
+  // Walking in brings you back out behind where you stood.
+  run(w, 3, {1, 0, false});
+  CHECK(w.portalCrossings >= 1 && w.player.sector == 0);
+
+  // A third mine closes the pair.
+  place(w, "a", {10, 3, 0}, 0);
+  toss(w, 1.5707963f, -0.6f);
+  CHECK(w.mines.size() == 1 && w.rips.empty() && saw(w, "mines closed"));
+
+  // Thrown at a wall it bounces off and makes room for itself.
+  QuickWorld near(parse(room));
+  place(near, "a", {17, 6, 0}, 0);
+  toss(near, 0, 0);
+  CHECK(near.mines.size() == 1 && near.mines[0].armed && near.mines[0].position.x < 20 - 0.45f - kPlayerRadius + 0.1f);
+  // No room at all: it fizzles, and the next one can be thrown.
+  QuickWorld tight(parse("sector a green 0 0 0 20 1.4 5\nspawn a 10 0.7 1.7\n"));
+  toss(tight, 0, -0.4f);
+  CHECK(tight.mines.empty() && saw(tight, "mine fizzled"));
+
+  // A mine flies through portals and lands in the next room.
+  World e(loadMap(maps + "/e3_97.p98map"));
+  place(e, "room_a", {8, 4, 0}, 0);
+  toss(e, 0, -0.12f);
+  CHECK(e.mines.size() == 1 && e.mines[0].armed && e.map.sectors[e.mines[0].sector].name == "room_b");
+}
+
 static void testInteraction() {
   QuickWorld w(loadMap(maps + "/ch01_earth_opening.p98map"));
   // Shoot the holding-chamber bulkhead from the opening room, through the portal.
@@ -401,6 +516,8 @@ int main() {
   testGravity();
   testBrushes();
   testDocumentedMovement();
+  testRips();
+  testMines();
   testInteraction();
   return finish("world");
 }

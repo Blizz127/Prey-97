@@ -39,6 +39,7 @@ struct Player {
   M4 frame;
   float yaw{}, pitch{};
   bool grounded{}, sprinting{};
+  float walked{};  // distance covered on foot, drives the leg animation
   float stepLag{};  // how far the drawn eye trails behind after a stair; fades out
 
   V3 up() const { return direction(frame, {0, 0, 1}); }
@@ -57,6 +58,22 @@ struct RayHit {
   int wall{-1};  // destructible wall index, or -1 for anything else
   V3 normal;     // of the surface that was hit
   int portalsCrossed{};
+  bool self{};   // the ray came back through a portal and hit the player
+  M4 turned;     // rotation picked up from the portals on the way
+};
+
+// A free-standing portal as it is right now.
+struct Rip {
+  int sector{}, link{};
+  PortalFrame frame;
+  float half{};
+  M4 through;  // the same for both sides
+};
+
+struct Mine {
+  int sector{};
+  V3 position, velocity, facing;
+  bool armed{};
 };
 
 class World {
@@ -67,12 +84,20 @@ class World {
   void step(float dt, const Input& input);
   // Moves the player by a world-space offset through normal collision and portals.
   void push(V3 offset);
-  RayHit trace(int sector, V3 origin, V3 dir) const;
+  static constexpr float kEndless = 1e30f;
+  RayHit trace(int sector, V3 origin, V3 dir, float range = kEndless, bool seeSelf = false) const;
   RayHit fire();  // does nothing while sprinting
 
   Map map;
   Player player;
   Movement movement;
+  // Throws a portal mine. Where two have landed, a linked pair of rips opens.
+  // A third mine closes the pair and starts a new one.
+  void throwMine();
+
+  std::vector<Rip> rips;    // those of the map, then the mines' pair if open
+  std::vector<Mine> mines;  // at most two
+  float selfHitTime{-100};  // when the player last shot themselves
   std::vector<int> wallHealth;
   std::vector<bool> triggerFired;
   std::vector<std::string> events;  // appended to; the host drains it
@@ -80,6 +105,12 @@ class World {
   int portalCrossings{};
 
  private:
+  void updateRips();
+  void moveMine(Mine& mine, float dt);
+  bool settle(Mine& mine, V3 floor) const;
+  bool roomFor(const Player& p, float tolerance) const;
+  void crossRips(V3 oldEye, const std::vector<Rip>& before);
+  bool enterRip(const Rip& rip);
   enum class Move { kFree, kBlocked, kCrossed };
 
   void substep(float dt, const Input& input);
@@ -95,6 +126,7 @@ class World {
   bool fits(const Portal& p) const;
   const Portal* occupiedPortal() const;
 
+  float minesOpened_{};
   std::vector<Solid> wallSolids_;
 };
 

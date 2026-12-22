@@ -14,7 +14,7 @@ EYE = 1.7
 MATERIALS = {'panel', 'floor', 'ceiling', 'organic', 'crate', 'trim'}
 THEMES = {'green', 'amber', 'blue', 'alien'}
 WORLD = {'worldspawn', 'func_group', 'func_detail'}
-KNOWN = WORLD | {'prey_sector', 'prey_portal', 'prey_trigger', 'prey_breakable', 'prey_creature',
+KNOWN = WORLD | {'prey_sector', 'prey_portal', 'prey_trigger', 'prey_breakable', 'prey_creature', 'prey_rip',
                  'info_player_start', 'light'}
 
 
@@ -79,8 +79,11 @@ class Entity:
     def origin(self):
         return tuple(x / SCALE for x in self.floats('origin', 3))
 
+    def name_of(self, key):
+        return re.sub(r'[\s#]+', '_', self.keys.get(key, '').strip())
+
     def name(self, fallback):
-        return re.sub(r'[\s#]+', '_', self.keys.get('targetname', '').strip()) or fallback
+        return self.name_of('targetname') or fallback
 
     def block(self):
         if len(self.brushes) != 1 or not self.brushes[0].box:
@@ -230,6 +233,23 @@ def convert(text):
         power = e.floats('power', 1, '1')
         p = e.origin()
         out.append(f'light {sector_at(e, p)} {vec(p)} {vec(c * power for c in color)} {num(e.floats("light", 1, "300") / SCALE)}')
+    rips = {}
+    for e in of('prey_rip'):
+        name = e.name('')
+        if not name or name in rips:
+            e.fail('needs a unique targetname')
+        rips[name] = e
+    for name, e in rips.items():
+        other = rips.get(e.name_of('target'))
+        if other is None or other is e or other.name_of('target') != name:
+            e.fail('must target another prey_rip that targets it back')
+        x, y, z = e.origin()
+        foot = (x, y, z - FEET_BELOW_ORIGIN)
+        out.append(f'rip {name} {e.name_of("target")} {sector_at(e, foot)} {vec(foot)} '
+                   f'{num(e.floats("angle", 1, "0"))} {num(e.floats("size", 1, "64") / SCALE)}')
+        slide, period, spin = e.floats('slide', 3, '0 0 0'), e.floats('period', 1, '8'), e.floats('spin', 1, '0')
+        if any(slide) or spin:
+            out.append(f'rip_motion {name} {vec(x / SCALE for x in slide)} {num(period)} {num(spin)}')
     for i, e in enumerate(of('prey_creature')):
         x, y, z = e.origin()
         p = (x, y, z - FEET_BELOW_ORIGIN)

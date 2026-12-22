@@ -86,6 +86,38 @@ for yaw in (90, 25, -60):
 light, dark = (render('service_deck', ('deck', 15.5, y, 2, 90, -85)) for y in (4.6, 7.6))
 assert sum(mean(light, 140, 70, 180, 110)) > 1.3 * sum(mean(dark, 140, 70, 180, 110))
 
+# Free-standing portals: seamless from both sides. Without the vault's mirror floor,
+# because the rim stands in both rooms but would be reflected in only one.
+plain = Path(tmp.name) / 'plain.p98map'
+lab = Path(__file__).resolve().parents[1] / 'game/maps/rip_lab.p98map'
+plain.write_text(''.join(l for l in lab.read_text().splitlines(True) if not l.startswith('mirror_floor')))
+for start, step in ((('hall', 9 - E, 6.3, 1.7), (2 * E, 0, 0)), (('hall', 9 + E, 6.3, 1.7), (-2 * E, 0, 0)),
+                    (('vault', 34 - E, 5.8, 1.7), (2 * E, 0, 0))):
+    for yaw in (3, 77, 183, 250):
+        for pitch in (-35, 5):
+            a = render('rip_lab', (*start, yaw, pitch), '--portal-depth=5', f'--map={plain}')
+            b = render('rip_lab', (*start, yaw, pitch), '--portal-depth=5', f'--map={plain}', '--push=' + ','.join(map(str, step)))
+            assert jumped(a, b) < 0.001, f'rip {start}: yaw {yaw} pitch {pitch}: {jumped(a, b):.3%} of pixels jump'
+
+# Things on the near side of the exit must not block the view through it, from either side.
+for pose, x in ((('hall', 3, 6, 1.7, 0, 0), 31), (('hall', 15, 6, 1.7, 180, 0), 36)):
+    post = Path(tmp.name) / 'post.p98map'
+    post.write_text(plain.read_text() + f'destructible_wall vault post {x} 3 0 {x + 1} 9 4\n')
+    clear, posted = render('rip_lab', pose, f'--map={plain}'), render('rip_lab', pose, f'--map={post}')
+    assert changed(clear, posted) < 0.001, f'{changed(clear, posted):.3%} blocked by something behind the exit'
+
+# Two mines, and the player looks into one: they see themselves from behind.
+pose = ('hall', 5, 4, 1.7, -125, -3)
+apart, paired = render('rip_lab', pose), render('rip_lab', pose, '--mines=-125,55')
+assert changed(apart, paired) > 0.05
+body = render('rip_lab', pose, '--mines=-125,55', '--portal-depth=1')
+r, g, b = mean(body, 157, 112, 163, 117)  # dark legs in front of a lit floor
+fr, fg, fb = mean(body, 140, 112, 146, 117)
+assert r + g + b < 0.6 * (fr + fg + fb), (r, g, b, fr, fg, fb)
+
+# Spinning changes the picture.
+assert changed(render('rip_lab'), render('rip_lab', None, '--wait=2')) > 0.01
+
 # The Green Room portal shows the red room, and nothing when recursion is off.
 pose = ('room_a', 7, 4, 1.7, 0, -10)
 open_, shut = render('e3_97', pose), render('e3_97', pose, '--portal-depth=0')

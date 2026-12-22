@@ -18,7 +18,7 @@ namespace {
 
 const char* kUsage = R"(usage: prey_gpu98 [options]
   --scene=NAME        map from game/maps (e3_97, ch01_earth_opening, portal_lab,
-                      gravity_lab)
+                      gravity_lab, service_deck, rip_lab)
   --map=FILE          load a .p98map file directly
   --check             validate the map and exit; needs no GPU
   --portal-depth=N    portal and mirror recursion limit, 0-8 (default 3)
@@ -29,16 +29,19 @@ const char* kUsage = R"(usage: prey_gpu98 [options]
     --size=WxH        capture size (default 1280x720)
     --pose=SECTOR,X,Y,Z,YAW,PITCH   eye position in metres, angles in degrees
     --push=X,Y,Z      then move the player that far, through any portal
+    --wait=SECONDS    let time pass first, for things that move
+    --mines=YAW,YAW   throw two mines from there in these directions, then wait 1 s
     --walk=SECONDS    simulate holding forward before the capture
 controls: WASD run, shift sprint (no firing), alt walk, mouse look, space jump,
-          left mouse fire, F1 dither, Esc quit
+          left mouse fire, right mouse throw a portal mine,
+          F1 dither, Esc quit
 )";
 
 struct Options {
-  std::string scene{"e3_97"}, map, capture, pose, push;
+  std::string scene{"e3_97"}, map, capture, pose, push, mines;
   bool check{}, dither{true};
   int portalDepth{3}, bounces{3}, internalHeight{0}, width{1280}, height{720};
-  float walk{};
+  float walk{}, wait{};
 };
 
 int integer(const std::string& s, int lo, int hi, const char* what) {
@@ -66,6 +69,8 @@ Options parseArgs(int argc, char** argv) {
     else if (a == "--capture") o.capture = value;
     else if (a == "--pose") o.pose = value;
     else if (a == "--push") o.push = value;
+    else if (a == "--mines") o.mines = value;
+    else if (a == "--wait") o.wait = float(integer(value, 0, 600, "--wait"));
     else if (a == "--walk") o.walk = float(integer(value, 0, 600, "--walk"));
     else if (a == "--portal-depth") o.portalDepth = integer(value, 0, 8, "--portal-depth");
     else if (a == "--light-bounces") o.bounces = integer(value, 0, 8, "--light-bounces");
@@ -171,6 +176,7 @@ int play(prey::World& world, const Options& o, prey::RenderOptions render) {
       if (e.type == SDL_EVENT_QUIT) running = false;
       if (e.type == SDL_EVENT_MOUSE_MOTION) world.look(e.motion.xrel, e.motion.yrel);
       if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT) world.fire();
+      if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_RIGHT) world.throwMine();
       if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
         if (e.key.key == SDLK_ESCAPE) running = false;
         if (e.key.key == SDLK_F1) render.dither16 = !render.dither16;
@@ -202,10 +208,25 @@ int main(int argc, char** argv) {
     const prey::Map& m = world.map;
     std::cout << "map " << path << ": " << m.sectors.size() << " sectors, " << m.portals.size() << " portals, "
               << m.mirrors.size() << " mirrors, " << m.lights.size() << " lights, " << m.walls.size() << " walls, "
-              << m.triggers.size() << " triggers, " << m.creatures.size() << " creatures\n";
+              << m.triggers.size() << " triggers, " << m.creatures.size() << " creatures, " << m.rips.size() << " rips\n";
     if (o.check) return 0;
 #ifdef PREY_HAS_SDL3
     if (!o.pose.empty()) applyPose(world, o.pose);
+    for (int i = 0; i < int(o.wait * 60); ++i) world.step(1 / 60.f, {});
+    if (!o.mines.empty()) {
+      std::istringstream in(o.mines);
+      float yaw[2], back[2] = {world.player.yaw, world.player.pitch};
+      char c;
+      if (!(in >> yaw[0] >> c >> yaw[1])) throw std::runtime_error("--mines needs YAW,YAW");
+      for (float y : yaw) {
+        world.player.yaw = y * 0.01745329252f;
+        world.player.pitch = -0.5f;
+        world.throwMine();
+        for (int i = 0; i < 60; ++i) world.step(1 / 60.f, {});
+      }
+      world.player.yaw = back[0];
+      world.player.pitch = back[1];
+    }
     if (!o.push.empty()) {
       std::istringstream in(o.push);
       prey::V3 d;

@@ -50,7 +50,7 @@ void Renderer::release() {
   SDL_ReleaseGPUSampler(device_, sceneSampler_);
   SDL_ReleaseGPUSampler(device_, lightSampler_);
   for (auto* t : {textures_, lightMap_, color_, depth_}) SDL_ReleaseGPUTexture(device_, t);
-  for (auto* b : {staticVertices_, creatureVertices_}) SDL_ReleaseGPUBuffer(device_, b);
+  for (auto* b : {staticVertices_, movingVertices_}) SDL_ReleaseGPUBuffer(device_, b);
   if (window_) SDL_ReleaseWindowFromGPUDevice(device_, window_);
   SDL_DestroyGPUDevice(device_);
   device_ = nullptr;
@@ -180,16 +180,10 @@ void Renderer::createResources(const World& world, LightOptions light) {
   sceneSampler_ = need(SDL_CreateGPUSampler(device_, &sampler), "create sampler");
 
   scene_.emplace(buildScene(world.map, light));
-  std::vector<Vertex> creatures;
-  for (const auto& c : world.map.creatures) appendCreature(creatures, scene_->lighting, c, 0);
-  creatureCapacity_ = uint32_t(std::max<size_t>(creatures.size(), 1) * sizeof(Vertex));
-
   SDL_GPUBufferCreateInfo buffer{};
   buffer.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
   buffer.size = uint32_t(scene_->vertices.size() * sizeof(Vertex));
   staticVertices_ = need(SDL_CreateGPUBuffer(device_, &buffer), "create vertex buffer");
-  buffer.size = creatureCapacity_;
-  creatureVertices_ = need(SDL_CreateGPUBuffer(device_, &buffer), "create creature buffer");
 
   int levels = 1;
   while ((kTextureSize >> levels) > 0) ++levels;
@@ -324,9 +318,9 @@ void Renderer::draw(Pass pass, const View& view, SDL_GPUBuffer* buffer, Range ra
 
 // Draws `inner` inside the pixels of `mask`, then seals the hole: afterwards
 // stencil is back at the outer level and depth holds the mask surface.
-void Renderer::drawThrough(const World& world, const View& outer, const View& inner, Range mask) {
+void Renderer::drawThrough(const World& world, const View& outer, const View& inner, SDL_GPUBuffer* buffer, Range mask) {
   setScissor(inner.bounds);
-  draw(kMaskPush, outer, staticVertices_, mask);
+  draw(kMaskPush, outer, buffer, mask);
   View reset;
   reset.level = inner.level;
   draw(kDepthReset, reset, staticVertices_, scene_->fullscreen);
@@ -334,7 +328,7 @@ void Renderer::drawThrough(const World& world, const View& outer, const View& in
   setScissor(inner.bounds);
   View seal = outer;
   seal.level = inner.level;
-  draw(kMaskPop, seal, staticVertices_, mask);
+  draw(kMaskPop, seal, buffer, mask);
   setScissor(outer.bounds);
 }
 
@@ -347,7 +341,14 @@ void Renderer::drawView(const World& world, const View& view) {
     if (map.walls[i].sector == view.sector && world.wallHealth[i] > 0)
       draw(kOpaque, view, staticVertices_, scene_->walls[i], 1, 0.4f + 0.6f * float(world.wallHealth[i]) / kWallHealth);
   for (size_t i = 0; i < map.creatures.size(); ++i)
-    if (map.creatures[i].sector == view.sector) draw(kOpaque, view, creatureVertices_, creatures_[i]);
+    if (map.creatures[i].sector == view.sector) draw(kOpaque, view, movingVertices_, creatures_[i]);
+  for (size_t i = 0; i < world.mines.size(); ++i)
+    if (world.mines[i].sector == view.sector) draw(kOpaque, view, movingVertices_, mines_[i]);
+  for (size_t i = 0; i < world.rips.size(); ++i)
+    if (world.rips[i].sector == view.sector) draw(kOpaque, view, movingVertices_, rims_[i]);
+  // Nobody sees their own body straight on, nor from inside a copy of it.
+  for (const Body& b : bodies_)
+    if (view.level > 0 && b.sector == view.sector && length(b.eye - view.eye) > 0.3f) draw(kOpaque, view, movingVertices_, b.range);
 
   // Clips everything on the near side of a plane given in the inner room's space.
   auto finish = [&](View& inner, V3 n, V3 onPlane) {
@@ -372,7 +373,24 @@ void Renderer::drawView(const World& world, const View& view) {
       inner.eye = point(p.through, view.eye);
       inner.view = view.view * exit.through;  // exit.through is the inverse of p.through
       finish(inner, -exit.frame.normal, exit.frame.center);
-      drawThrough(world, view, inner, scene_->portalMasks[i]);
+      drawThrough(world, view, inner, staticVertices_, scene_->portalMasks[i]);
+    }
+    for (size_t i = 0; i < world.rips.size(); ++i) {
+      const Rip& p = world.rips[i];
+      float ahead = dot(p.frame.center - view.eye, p.frame.normal);
+      if (p.sector != view.sector || int(i) == view.fromRip) continue;
+      View inner;
+      inner.bounds = view.bounds;
+      V3 r = p.frame.right * p.half, u = p.frame.up * p.half, c = p.frame.center;
+      if (std::abs(ahead) > 0.15f && !projectBounds(view, {c - r - u, c + r - u, c + r + u, c - r + u}, inner.bounds)) continue;
+      const Rip& exit = world.rips[size_t(p.link)];
+      inner.sector = exit.sector;
+      inner.fromRip = p.link;
+      inner.flipped = view.flipped;
+      inner.eye = point(p.through, view.eye);
+      inner.view = view.view * exit.through;
+      finish(inner, ahead > 0 ? -exit.frame.normal : exit.frame.normal, exit.frame.center);
+      drawThrough(world, view, inner, movingVertices_, ripMasks_[i][ahead > 0]);
     }
   }
   for (size_t i = 0; i < map.mirrors.size(); ++i) {
@@ -391,12 +409,59 @@ void Renderer::drawView(const World& world, const View& view) {
       inner.eye = point(reflect, view.eye);
       inner.view = view.view * reflect;
       finish(inner, {0, 0, 1}, b.min);
-      drawThrough(world, view, inner, scene_->mirrorFloors[i]);
+      drawThrough(world, view, inner, staticVertices_, scene_->mirrorFloors[i]);
       alpha = 1 - m.reflectivity;
     }
     // Past the recursion limit the floor is simply opaque.
     draw(kMirrorBlend, view, staticVertices_, scene_->mirrorFloors[i], alpha);
   }
+}
+
+void Renderer::buildMovingParts(const World& world) {
+  const Lighting& light = scene_->lighting;
+  moving_.clear();
+  creatures_.clear();
+  rims_.clear();
+  mines_.clear();
+  ripMasks_.clear();
+  bodies_.clear();
+  auto record = [&](auto&& emit) {
+    Range r{uint32_t(moving_.size()), 0};
+    emit();
+    r.count = uint32_t(moving_.size()) - r.first;
+    return r;
+  };
+  for (const auto& c : world.map.creatures) creatures_.push_back(record([&] { appendCreature(moving_, light, c, world.time); }));
+  for (const Mine& m : world.mines)
+    mines_.push_back(record([&] { appendMine(moving_, m.position, world.map.sectors[size_t(m.sector)].up, m.armed, world.time); }));
+  for (const Rip& p : world.rips) {
+    rims_.push_back(record([&] { appendRim(moving_, p.frame, p.half); }));
+    ripMasks_.push_back({record([&] { appendPortalMask(moving_, reversed(p.frame), p.half); }),
+                         record([&] { appendPortalMask(moving_, p.frame, p.half); })});
+  }
+
+  const Player& p = world.player;
+  M4 place;
+  V3 axes[3] = {p.heading(), -p.right(), p.up()}, feet = p.viewEye() - p.up() * kEyeHeight;
+  for (int i = 0; i < 3; ++i) {
+    for (int k = 0; k < 3; ++k) place.at(i, k) = axes[k][i];
+    place.at(i, 3) = feet[i];
+  }
+  float stride = std::min(length(p.velocity) / 1.5f, 1.0f);
+  auto body = [&](int sector, const M4& at) {
+    Range r = record([&] { appendPlayer(moving_, light, sector, at, p.walked, stride); });
+    bodies_.push_back({sector, point(at, {0, 0, kEyeHeight}), r});
+  };
+  body(p.sector, place);
+  // Halfway through a portal the body is in both places.
+  auto straddles = [&](const PortalFrame& f, float half) {
+    V3 d = p.eye - f.center;
+    return std::abs(dot(d, f.normal)) < 0.5f && std::abs(dot(d, f.right)) < half && std::abs(dot(d, f.up)) < half;
+  };
+  for (const Portal& q : world.map.portals)
+    if (q.from == p.sector && straddles(q.frame, q.half)) body(q.to, q.through * place);
+  for (const Rip& q : world.rips)
+    if (q.sector == p.sector && straddles(q.frame, q.half)) body(world.rips[size_t(q.link)].sector, q.through * place);
 }
 
 void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const RenderOptions& options,
@@ -405,15 +470,19 @@ void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const 
   int w = std::max(1, width * h / height);
   ensureTargets(w, h);
 
-  std::vector<Vertex> creatures;
-  creatures_.clear();
-  for (const auto& c : world.map.creatures) {
-    uint32_t first = uint32_t(creatures.size());
-    appendCreature(creatures, scene_->lighting, c, world.time);
-    creatures_.push_back({first, uint32_t(creatures.size()) - first});
+  buildMovingParts(world);
+  if (uint32_t size = uint32_t(moving_.size() * sizeof(Vertex))) {
+    if (size > movingCapacity_) {
+      SDL_ReleaseGPUBuffer(device_, movingVertices_);  // freed once the GPU is done with it
+      movingVertices_ = nullptr;
+      movingCapacity_ = size * 2;
+      SDL_GPUBufferCreateInfo buffer{};
+      buffer.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
+      buffer.size = movingCapacity_;
+      movingVertices_ = need(SDL_CreateGPUBuffer(device_, &buffer), "create moving vertex buffer");
+    }
+    upload(cmd, movingVertices_, moving_.data(), size, true);
   }
-  if (!creatures.empty())
-    upload(cmd, creatureVertices_, creatures.data(), uint32_t(creatures.size() * sizeof(Vertex)), true);
 
   SDL_GPUColorTargetInfo color{};
   color.texture = color_;
@@ -448,7 +517,9 @@ void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const 
   SDL_BindGPUGraphicsPipeline(pass_, post);
   SDL_GPUTextureSamplerBinding scene{color_, sceneSampler_};
   SDL_BindGPUFragmentSamplers(pass_, 0, &scene, 1);
-  float params[4] = {float(w), float(h), options.dither16 ? 1.0f : 0.0f, options.crosshair ? 1.0f : 0.0f};
+  float params[4] = {float(w), float(h), options.dither16 ? 1.0f : 0.0f, !options.crosshair                            ? 0.0f
+                     : world.time - world.selfHitTime < 0.4f ? 2.0f
+                                                             : 1.0f};
   SDL_PushGPUFragmentUniformData(cmd, 0, params, sizeof params);
   SDL_DrawGPUPrimitives(pass_, 3, 1, 0, 0);
   SDL_EndGPURenderPass(pass_);

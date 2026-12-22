@@ -291,8 +291,8 @@ V3 Lighting::total(int surface, V3 p) const {
   return lightAt(s, p, true) + ambient(s.sector);
 }
 
-V3 Lighting::bouncedBelow(int sector, V3 p) const {
-  SurfaceHit h = trace(sector, p, {0, 0, -1});
+V3 Lighting::bouncedBelow(int sector, V3 p, V3 down) const {
+  SurfaceHit h = trace(sector, p, down);
   return h.surface < 0 ? V3{} : lightAt(surfaces_[size_t(h.surface)], h.position, false);
 }
 

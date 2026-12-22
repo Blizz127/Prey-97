@@ -3,6 +3,7 @@
 #pragma once
 #include <SDL3/SDL.h>
 
+#include <array>
 #include <optional>
 #include <vector>
 
@@ -37,6 +38,7 @@ class Renderer {
     M4 view, viewProj;
     V3 eye;
     int sector{}, level{};
+    int fromRip{-1};  // the rip this view looks out of, which it must not draw
     bool flipped{};
     Rect bounds;
   };
@@ -54,7 +56,8 @@ class Renderer {
                    SDL_GPUTexture* output, SDL_GPUGraphicsPipeline* post, int width, int height);
 
   void drawView(const World& world, const View& view);
-  void drawThrough(const World& world, const View& outer, const View& inner, Range mask);
+  void drawThrough(const World& world, const View& outer, const View& inner, SDL_GPUBuffer* buffer, Range mask);
+  void buildMovingParts(const World& world);
   void draw(Pass pass, const View& view, SDL_GPUBuffer* buffer, Range range, float alpha = 1, float brightness = 1);
   void setScissor(const Rect& r);
   static bool projectBounds(const View& view, const V3 (&corners)[4], Rect& out);
@@ -66,10 +69,19 @@ class Renderer {
   SDL_GPUGraphicsPipeline *windowPost_{}, *capturePost_{};
   SDL_GPUSampler *textureSampler_{}, *sceneSampler_{}, *lightSampler_{};
   SDL_GPUTexture *textures_{}, *lightMap_{}, *color_{}, *depth_{};
-  SDL_GPUBuffer *staticVertices_{}, *creatureVertices_{};
+  SDL_GPUBuffer *staticVertices_{}, *movingVertices_{};
   std::optional<SceneGeometry> scene_;
-  std::vector<Range> creatures_;
-  uint32_t creatureCapacity_{};
+  // Rebuilt every frame.
+  struct Body {
+    int sector{};
+    V3 eye;
+    Range range;
+  };
+  std::vector<Vertex> moving_;
+  std::vector<Range> creatures_, rims_, mines_;
+  std::vector<std::array<Range, 2>> ripMasks_;  // for a viewer behind and in front of the normal
+  std::vector<Body> bodies_;
+  uint32_t movingCapacity_{};
   int targetWidth_{}, targetHeight_{};
 
   SDL_GPUCommandBuffer* cmd_{};
