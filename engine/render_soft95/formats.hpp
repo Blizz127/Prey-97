@@ -19,3 +19,17 @@ inline Bsp load(const std::string&p){std::ifstream f(p); if(!f) throw std::runti
   if(k=="viewpoint")s>>b.camera.x>>b.camera.y>>b.camera.z; else if(k=="viewnormal")s>>b.normal.x>>b.normal.y>>b.normal.z; else if(k=="viewangle")s>>b.angle;
   else if(k=="polygon"){if(!cur.v.empty())b.polys.push_back(cur);cur=Poly{};} else if(k=="verts"){int n;while(s>>n)cur.v.push_back(n);} else if(k=="tname")s>>cur.tex; else if(k=="tu")s>>cur.tu>>cur.tv>>cur.to.x; else if(k=="tv")s>>cur.tv>>cur.to.y>>cur.to.z; else if(k=="to")s>>cur.to.x>>cur.to.y>>cur.to.z; }
  if(!cur.v.empty())b.polys.push_back(cur); return b; }
+
+struct Prototype95Assets { Bsp bsp; std::map<std::string,Tex> textures; std::vector<unsigned char> palette; std::vector<unsigned char> colormap; };
+inline std::vector<unsigned char> readBytes(const std::string& path, size_t expected, const char* label) {
+ std::ifstream f(path, std::ios::binary); if(!f) throw std::runtime_error(std::string("cannot open ")+label+": "+path);
+ std::vector<unsigned char> bytes((std::istreambuf_iterator<char>(f)), {});
+ if(bytes.size()!=expected) throw std::runtime_error(std::string(label)+" has unexpected size "+std::to_string(bytes.size())+" (expected "+std::to_string(expected)+")");
+ return bytes;
+}
+inline Prototype95Assets loadPrototype95(const std::string& root) {
+ Prototype95Assets a; a.bsp=load(root+"/DEMO4.BSP"); a.textures=loadWad(root+"/MACT.WAD");
+ if(a.bsp.polys.size()!=2352) throw std::runtime_error("[1995-verified] DEMO4.BSP polygon count is not 2352");
+ if(a.textures.size()!=98) throw std::runtime_error("[1995-verified] MACT.WAD texture count is not 98");
+ a.palette=readBytes(root+"/PAL",768,"[1995-verified] PAL"); a.colormap=readBytes(root+"/COLORMAP",8192,"[1995-verified] COLORMAP"); return a;
+}
