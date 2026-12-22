@@ -73,12 +73,14 @@ struct RipSpawn {
 struct Prototype95 {
   static constexpr int kTextureSize = 64, kLightWidth = 1024;
   struct Vertex {
-    V3 position, uvLayer;
-    float lightX{}, lightY{};  // in light samples
+    V3 position, uvLayer;                  // uv in texels
+    float lightX{}, lightY{};              // where this polygon's brightness blocks start
+    float lightColumns{}, lightRows{};     // and how many there are
   };
   std::vector<Vertex> vertices;                             // triangles
   std::vector<std::vector<std::vector<uint8_t>>> textures;  // [texture][size]: palette indices
-  std::vector<uint8_t> light;                               // RGBA8, kLightWidth x lightHeight
+  int skyTexture{};
+  std::vector<uint8_t> light;                               // RGBA8, kLightWidth x lightHeight, 0-31
   int lightHeight{};
   std::vector<uint8_t> colors;                              // RGBA8, 256 colours x 32 brightnesses
 };

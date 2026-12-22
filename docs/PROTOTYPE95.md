@@ -15,16 +15,30 @@ No code was copied from the program. But the drawing rules did come from reading
 | The flag is 2 in `SKY1` and `COOL1`, otherwise 0 | Files. Meaning unknown |
 | `COLORMAP`: 6-byte header, 32 rows of 256, 2 spare bytes. Row 0 is darkest, row 16 leaves colours alone, row 31 is brightest | Program: `SURFACE_Startup_`. Files |
 | `DEMO4.BIN`: visibility data, then one light map per polygon with a sample every 16 texels | Program: `InitVolumeData_`, `InitPolygonShademaps_`. Parses to the last byte |
-| Light: keep the top 4 bits of each sample, blend between samples, use the top 5 bits as the `COLORMAP` row | Program: `SURFACE_MungeShadeMap_`, `SURFACE_PreCalculateBlock_`, `DrawShadeSpan_` |
-| View is 320x200, 90 degrees across | Program: `InitCamera_`, `PerspectiveProject_` |
+| Light: each 16x16 block of texels has one `COLORMAP` row, the mean of its four corners divided by 8 | Program: `SURFACE_MungeShadeMap_`, `RASTER_DrawBlockLine_`. This is `blockshading = 1`, as in the shipped `PREY.CFG`. The other setting looks garbled in the program itself |
+| Smaller textures start at a depth of 20,454 units and again at every doubling | Program: `SetMipdists_`, `MipmapSubdivide_` |
+| Sky: texture `PREY22` on a dome, wherever nothing else is drawn | Program: `RenderSky_`, `SkyTextureSpan_` |
+| A pixel is sampled at its top left corner. Perspective is worked out every 8 pixels, for the sky every 64 | Program: `TextureSpan_`. Pictures: any other sampling point matches far worse |
+| View is 320x200 with a focal length of 159.8, just over 90 degrees across | Program: `InitCamera_`, `PerspectiveProject_` |
 | `*.DMO`: one 152-byte camera per drawn frame | Program: `UpdateDemo_`. MARK has 1,453, MARK2 1,973, TEST 657 |
 
 ## How close we are
 
-`prey_soft95` and `prey_gpu98 --prototype95-root` follow all of the above and are compared with each other by `tests/test_prototype95.py`. **Neither has been compared with a picture from the running program.** Known differences:
+Compared with the running program: `PREY.EXE` in DOSBox, nine cameras from the 1995 recordings, 320x200. Repeat it with `tools/compare_prey95.py`.
 
-- The sky is missing. Uncovered pixels are black; the program draws the texture `PREY22` there.
-- The CPU renderer always uses the full-size texture. The GPU one uses the smaller sizes, but the graphics card picks when, not the program's own distances.
-- The program's light blending steps in fixed point, so single pixels can land one brightness row away.
-- No actors and no collision. You fly through walls.
+| Renderer | Pixels with exactly the program's colour |
+|---|---|
+| `prey_soft95` (CPU) | 94.1% on average, 89.5% to 99.4% by view |
+| `prey_gpu98 --prototype95-root` (GPU) | 90.2% on average, 82.3% to 99.4% by view |
+
+Most of the other pixels are off by one texel or a single step in brightness. Known reasons:
+
+- The GPU works out perspective at every pixel, not every 8th. That is deliberate: it avoids the program's texture wobble.
+- The program rounds in fixed point, and its polygon edges can land a pixel away.
+- The program sometimes leaves out walls it should draw, because of its visibility data. At TEST.DMO frame 600 sky shows through a wall. With `cellvis = 0` in `PREY.CFG` the program draws that wall, as we always do.
+
+Not done:
+
+- Actors and collision. You fly through walls.
+- The program starts with outlines only and the view rolled a quarter turn. We start textured and level.
 - The recording rate is not in the files. We play 30 frames a second.

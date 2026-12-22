@@ -251,9 +251,37 @@ struct Prototype95Assets {
   }
 };
 
-// The program keeps the top four bits of each light sample, blends between samples, and
-// uses the top five bits of the result as the colour map row.
-inline int shadeSample(unsigned char light) { return light >> 4 << 4; }
+// Each 16x16 block of texels has one brightness, a colour map row: the mean of its four
+// corners. This is `blockshading = 1`, the setting in the shipped PREY.CFG.
+inline int blockLight(const Shade& s, int u, int v) {
+  const unsigned char* p = &s.light[size_t(v * s.w + u)];
+  return (p[0] + p[1] + p[s.w] + p[s.w + 1]) >> 5;
+}
+
+// The program is 320 wide with a focal length of 159.8, a hair over 90 degrees.
+constexpr double kFocal = 159.8 / 320;
+
+// Where each texture size gives way to the next smaller one: full size up to 20,454 units
+// deep, then again at every doubling.
+inline double levelEnd(int level) { return 64 * 159.8 * double(2 << level); }
+
+// The sky texel seen at x, y from the middle of the program's 320x200 picture. The added
+// 130 bends the sky into a dome. The sign is dropped at the left edge of each line, not per
+// pixel, and between every 64th pixel the texture runs straight.
+inline void skyTexel(const Camera95& c, double x, double y, int& u, int& v) {
+  auto at = [&](double px, double& su, double& sv) {
+    V d{px * c.right.x + y * c.down.x + 159.8 * c.forward.x, px * c.right.y + y * c.down.y + 159.8 * c.forward.y, 0};
+    d.z = std::abs(-160 * c.right.z + y * c.down.z + 159.8 * c.forward.z) + 130 + (px + 160) * c.right.z;
+    double n = 400 / std::sqrt(dot(d, d));
+    su = d.x * n;
+    sv = -d.y * n;  // the file's z
+  };
+  double start = std::floor((x + 160) / 64) * 64 - 160, t = (x - start) / 64, u0, v0, u1, v1;
+  at(start, u0, v0);
+  at(start + 64, u1, v1);
+  u = int(std::floor(u0 + (u1 - u0) * t)) & 63;
+  v = int(std::floor(v0 + (v1 - v0) * t)) & 63;
+}
 
 inline Prototype95Assets loadPrototype95(const std::string& root) {
   Prototype95Assets a;

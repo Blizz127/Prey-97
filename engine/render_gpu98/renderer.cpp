@@ -84,7 +84,7 @@ SDL_GPUGraphicsPipeline* Renderer::worldPipeline(Pass pass, bool flipped) {
                               shaders::world_vert_msl, 0, 1);
   info.fragment_shader = prototype_
       ? shader(SDL_GPU_SHADERSTAGE_FRAGMENT, shaders::proto95_frag_spv, sizeof shaders::proto95_frag_spv,
-               shaders::proto95_frag_msl, 3, 0)
+               shaders::proto95_frag_msl, 3, 1)
       : shader(SDL_GPU_SHADERSTAGE_FRAGMENT, shaders::world_frag_spv, sizeof shaders::world_frag_spv,
                shaders::world_frag_msl, 2, 1);
   SDL_GPUVertexBufferDescription buffer{};
@@ -334,7 +334,8 @@ void Renderer::draw(Pass pass, const View& view, SDL_GPUBuffer* buffer, Range ra
   CameraUniform camera{view.viewProj, view.view};
   SDL_PushGPUVertexUniformData(cmd_, 0, &camera, sizeof camera);
   SurfaceUniform surface{{kFog[0], kFog[1], kFog[2], 1}, {kFogStart, kFogEnd, alpha, brightness}};
-  if (!prototype_) SDL_PushGPUFragmentUniformData(cmd_, 0, &surface, sizeof surface);
+  if (prototype_) SDL_PushGPUFragmentUniformData(cmd_, 0, &sky_, sizeof sky_);
+  else SDL_PushGPUFragmentUniformData(cmd_, 0, &surface, sizeof surface);
   SDL_DrawGPUPrimitives(pass_, range.count, 1, range.first, 0);
 }
 
@@ -560,16 +561,29 @@ void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const 
   pass_ = SDL_BeginGPURenderPass(cmd, &color, 1, &depth);
   maxDepth_ = std::clamp(options.portalDepth, 0, 8);
   views_ = 0;
-  // DEMO4 asks for 90 degrees across, and its world is far larger than our rooms.
   float aspect = float(width) / float(height);
-  projection_ = prototype_ ? projection(2 * std::atan(1 / aspect), aspect, kNear, kFar * 10)
-                                  : projection(kFovY, aspect, kNear, kFar);
+  if (prototype_) {
+    // The program is 320 wide with a focal length of 159.8, and samples a pixel at its top left corner.
+    projection_ = projection(2 * std::atan(160 / (159.8f * aspect)), aspect, kNear, kFar * 10);
+    projection_.at(0, 2) = 1 / float(w);
+    projection_.at(1, 2) = -1 / float(h);
+  } else {
+    projection_ = projection(kFovY, aspect, kNear, kFar);
+  }
   View view;
   view.sector = world.player.sector;
   CameraPose from = options.camera.value_or(CameraPose{world.player.viewEye(), world.player.forward(), world.player.right()});
   view.eye = from.eye;
   view.view = viewMatrix(from.eye, from.forward, from.right);
   view.viewProj = projection_ * view.view;
+  if (prototype_) {
+    V3 down = cross(from.forward, from.right);
+    sky_ = {{from.right.x, from.right.y, from.right.z, 0}, {down.x, down.y, down.z, 0},
+            {from.forward.x, from.forward.y, from.forward.z, 0},
+            {float(w), float(h), float(world.map.prototype->skyTexture), 1}};
+    draw(kOpaque, View{}, staticVertices_, scene_->fullscreen);
+    sky_.params[3] = 0;
+  }
   drawView(world, view);
   SDL_EndGPURenderPass(pass_);
 

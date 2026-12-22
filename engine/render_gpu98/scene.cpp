@@ -341,7 +341,7 @@ SceneGeometry buildScene(const Map& map, LightOptions options) {
     bool mirrored = std::any_of(map.mirrors.begin(), map.mirrors.end(), [&](auto& m) { return m.sector == s; });
     g.rooms.push_back(record([&] {
       if (map.prototype) {
-        for (const auto& v : map.prototype->vertices) g.vertices.push_back({v.position, v.uvLayer, {1, 1, 1}, {v.lightX, v.lightY}});
+        for (const auto& v : map.prototype->vertices) g.vertices.push_back({v.position, v.uvLayer, {v.lightColumns, v.lightRows, 0}, {v.lightX, v.lightY}});
         return;
       }
       for (int axis = 0; axis < 2; ++axis)

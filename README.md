@@ -4,7 +4,7 @@ Native reimplementation. The protected prototype is never copied into Git. How t
 
 - `prey_gpu98` is the 1998-style runtime: brush levels with ramps and stairs, seamless recursive portals on walls, floors and ceilings, per-room gravity, mirror floors, light maps with bounced light, fog and 16-bit dithered output. Textures and the creature are original procedural stand-ins, not recovered assets.
 - `prey_soft95` draws the 1995 prototype map on the CPU: `prey_soft95 --asset-root=/path/to/assets/1995_original --output=frame.ppm`.
-- `prey_gpu98 --prototype95-root=/path/to/assets/1995_original` flies through the same map on the GPU, with its original textures and light. Add `--demo95=/path/to/MARK2.DMO` to watch a flight recorded in 1995.
+- `prey_gpu98 --prototype95-root=/path/to/assets/1995_original` flies through the same map on the GPU, with its original textures and light. Add `--demo95=/path/to/MARK2.DMO` to watch a flight recorded in 1995. At 320x200 about 9 in 10 pixels match the original program exactly; `tools/compare_prey95.py` repeats that check in DOSBox.
 
 ## Build and run
 

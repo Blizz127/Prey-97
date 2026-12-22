@@ -73,6 +73,7 @@ class Renderer {
   SDL_GPUBuffer *staticVertices_{}, *movingVertices_{};
   std::optional<SceneGeometry> scene_;
   bool prototype_{};  // drawing the 1995 map
+  struct { float right[4], down[4], forward[4], params[4]; } sky_{};
   // Rebuilt every frame.
   struct Body {
     int sector{};

@@ -35,7 +35,7 @@ def bmp(path):
 
 with tempfile.TemporaryDirectory() as d:
     a, b = Path(d) / 'a.ppm', Path(d) / 'b.bmp'
-    for view in [None, ('MARK2.DMO', 300), ('MARK2.DMO', 986), ('TEST.DMO', 328)]:
+    for view in [None, ('MARK2.DMO', 300), ('MARK2.DMO', 986), ('TEST.DMO', 328), ('MARK.DMO', 0)]:
         s, g = [], []
         if view:
             file = Path(root) / view[0]
@@ -46,10 +46,12 @@ with tempfile.TemporaryDirectory() as d:
         subprocess.run([soft, f'--asset-root={root}', f'--output={a}', f'--size={W}x{H}', *s], check=True, stdout=subprocess.DEVNULL)
         subprocess.run([gpu, f'--prototype95-root={root}', f'--capture={b}', f'--size={W}x{H}', *g], check=True, stdout=subprocess.DEVNULL)
         p, q = ppm(a), bmp(b)
-        # Distant walls differ a little: only the GPU uses the smaller texture sizes.
+        # The CPU copies the program's 8-pixel texture steps, the GPU does not.
         off = sum(max(abs(p[i + c] - q[i + c]) for c in range(3)) > 48 for i in range(0, len(p), 3)) / (W * H)
+        same = sum(p[i:i + 3] == q[i:i + 3] for i in range(0, len(p), 3)) / (W * H)
         lit = sum(max(p[i:i + 3]) > 24 for i in range(0, len(p), 3)) / (W * H)
         assert lit > 0.05, (view, 'nearly black', lit)
         assert off < 0.01, (view, 'pictures differ', off)
-        print(view or 'start', f'differs {off:.2%}, lit {lit:.0%}')
+        assert same > 0.75, (view, 'too few identical pixels', same)
+        print(view or 'start', f'identical {same:.1%}, clearly different {off:.2%}, lit {lit:.0%}')
 print('prototype95: PASS')

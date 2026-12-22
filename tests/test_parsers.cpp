@@ -57,6 +57,10 @@ int main() {
   std::ofstream(dir / "T.BIN", std::ios::binary) << bin.substr(0, bin.size() - 1);
   CHECK_THROWS(loadShades((dir / "T.BIN").string()), "cut short");
 
+  Shade corners{0, 0, 0, 0, 3, 2, {8, 16, 255, 24, 48, 255}};
+  CHECK(blockLight(corners, 0, 0) == 3 && blockLight(corners, 1, 0) == (16 + 255 + 48 + 255) / 32);
+  CHECK(levelEnd(0) > 20454 && levelEnd(0) < 20455 && levelEnd(3) == 8 * levelEnd(0));
+
   std::vector<float> frame(38);
   frame[24] = 5; frame[25] = 6; frame[26] = 7;  // position
   frame[7] = -1;                                // down

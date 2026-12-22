@@ -19,11 +19,13 @@ Map loadPrototypeMap(const std::string& root) {
   auto out = std::make_shared<Prototype95>();
 
   std::map<std::string, int> layer;
-  for (const Poly& p : src.bsp.polys) {
-    const Tex& t = src.textures.at(p.tex);
+  std::vector<std::string> names{"PREY22"};  // the sky
+  for (const Poly& p : src.bsp.polys) names.push_back(p.tex);
+  for (const std::string& name : names) {
+    const Tex& t = src.textures.at(name);
     if (t.w != Prototype95::kTextureSize || t.h != t.w || t.mips.size() != 6)
-      throw std::runtime_error("texture " + p.tex + " on a wall is not 64x64 with 7 sizes");
-    if (!layer.emplace(p.tex, int(out->textures.size())).second) continue;
+      throw std::runtime_error("texture " + name + " on a wall is not 64x64 with 7 sizes");
+    if (!layer.emplace(name, int(out->textures.size())).second) continue;
     auto& levels = out->textures.emplace_back();
     levels.push_back(t.px);
     levels.insert(levels.end(), t.mips.begin(), t.mips.end());
@@ -34,7 +36,7 @@ Map loadPrototypeMap(const std::string& root) {
     out->colors.insert(out->colors.end(), {c[0], c[1], c[2], 255});
   }
 
-  // All light maps in one picture, tallest first, left to right in rows.
+  // The brightness blocks of all polygons in one picture, tallest first, left to right in rows.
   std::vector<int> order(src.bsp.polys.size());
   std::iota(order.begin(), order.end(), 0);
   auto shade = [&](int i) -> const Shade& { return src.shades.at(src.bsp.polys[size_t(i)].id); };
@@ -43,20 +45,21 @@ Map loadPrototypeMap(const std::string& root) {
   int x = 0, y = 0, row = 0;
   for (int i : order) {
     const Shade& s = shade(i);
-    if (s.w > Prototype95::kLightWidth) throw std::runtime_error("light map too wide");
-    if (x + s.w > Prototype95::kLightWidth) { x = 0; y += row; row = 0; }
+    const int columns = s.w - 1, rows = s.h - 1;
+    if (columns > Prototype95::kLightWidth) throw std::runtime_error("light map too wide");
+    if (x + columns > Prototype95::kLightWidth) { x = 0; y += row; row = 0; }
     corner[size_t(i)] = {x, y};
-    x += s.w;
-    row = std::max(row, s.h);
+    x += columns;
+    row = std::max(row, rows);
   }
   out->lightHeight = y + row;
   out->light.resize(size_t(out->lightHeight) * Prototype95::kLightWidth * 4);
   for (int i : order) {
     const Shade& s = shade(i);
-    for (int v = 0; v < s.h; ++v)
-      for (int u = 0; u < s.w; ++u) {
+    for (int v = 0; v < s.h - 1; ++v)
+      for (int u = 0; u < s.w - 1; ++u) {
         size_t at = (size_t(corner[size_t(i)].second + v) * Prototype95::kLightWidth + size_t(corner[size_t(i)].first + u)) * 4;
-        std::fill_n(&out->light[at], 4, uint8_t(shadeSample(s.light[size_t(v * s.w + u)])));
+        std::fill_n(&out->light[at], 4, uint8_t(blockLight(s, u, v)));
       }
   }
 
@@ -67,8 +70,9 @@ Map loadPrototypeMap(const std::string& root) {
       V at{src.bsp.x[size_t(id)], src.bsp.y[size_t(id)], src.bsp.z[size_t(id)]};
       double u, v;
       src.uv(p, at, u, v);
-      fan.push_back({scaled(at), {float(u / 64), float(v / 64), float(layer.at(p.tex))},
-                     float(corner[i].first + u / 16 + 0.5), float(corner[i].second + v / 16 + 0.5)});
+      const Shade& s = shade(int(i));
+      fan.push_back({scaled(at), {float(u), float(v), float(layer.at(p.tex))}, float(corner[i].first), float(corner[i].second),
+                     float(s.w - 1), float(s.h - 1)});
     }
     for (size_t k = 1; k + 1 < fan.size(); ++k)
       for (size_t n : {size_t(0), k, k + 1}) out->vertices.push_back(fan[n]);
