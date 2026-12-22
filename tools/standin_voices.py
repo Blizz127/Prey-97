@@ -23,7 +23,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from generate_voices import story  # noqa: E402
 
-RATE = 44100
+RATE = 22050
 # Who sounds like which mix of the model's voices; how fast; and how much deeper (1: as it is).
 CAST = {'talon': ({'am_fenrir': .55, 'am_michael': .45}, 1.04, .94),
         'elder': ({'bm_lewis': .35, 'am_onyx': .65}, .80, .87),
