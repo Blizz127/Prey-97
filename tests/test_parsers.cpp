@@ -26,11 +26,22 @@ int main() {
   CHECK(tex.size() == 1 && tex.count("PANEL"));
   CHECK(tex["PANEL"].w == 3 && tex["PANEL"].h == 2 && tex["PANEL"].px[5] == 'f');
 
-  std::ofstream(dir / "T.BSP") << "viewpoint 1 2 3\nviewangle 90\nxcomponents 3\n0\n-5\n5\nycomponents 3\n0\n0\n5\n"
-                                  "zcomponents 3\n1\n1\n1\npolygon 0\nverts 0 1 2\ntname PANEL\npolygon 1\nverts 2 1 0\n";
+  // Component tables of different lengths, then a vertex list indexing them, as DEMO4 does.
+  const std::string head = "viewpoint 1 2 3\nviewangle 90\nxcomponents 3\n0\n-5\n5\nycomponents 2\n0\n7\n"
+                           "zcomponents 1\n4\n";
+  std::ofstream(dir / "T.BSP") << head << "numverts 3\n0 0 0\n1 1 0\n2 0 0\nnumpolys 2\n"
+                                  "polygon 0\nverts 0 1 2\ntname PANEL\npolygon 1\nverts 2 1 0\n";
   Bsp b = load((dir / "T.BSP").string());
-  CHECK(b.x.size() == 3 && b.x[1] == -5 && b.camera.z == 3);
+  // Loaded Z-up: file (x, y, z) becomes (x, -z, y).
+  CHECK(b.x.size() == 3 && b.x[1] == -5 && b.y[1] == -4 && b.z[1] == 7);
+  CHECK(b.camera.x == 1 && b.camera.y == -3 && b.camera.z == 2);
   CHECK(b.polys.size() == 2 && b.polys[0].tex == "PANEL" && b.polys[1].v[0] == 2);
+  std::ofstream(dir / "BAD.BSP") << head << "numverts 1\n0 2 0\n";
+  CHECK_THROWS(load((dir / "BAD.BSP").string()), "bad vertex");
+  std::ofstream(dir / "BAD.BSP") << head << "numverts 2\n0 0 0\n";
+  CHECK_THROWS(load((dir / "BAD.BSP").string()), "short");
+  std::ofstream(dir / "BAD.BSP") << head << "numverts 1\n0 0 0\npolygon 0\nverts 0 0 1\n";
+  CHECK_THROWS(load((dir / "BAD.BSP").string()), "out of range");
   CHECK_THROWS(load((dir / "missing").string()), "cannot open");
   fs::remove_all(dir);
 
@@ -38,6 +49,7 @@ int main() {
     try {
       auto original = loadPrototype95(root);
       CHECK(original.bsp.polys.size() == 2352);
+      CHECK(original.bsp.x.size() == 3285);
       CHECK(original.textures.size() == 98);
       CHECK(original.palette.size() == 768 && original.colormap.size() == 8192);
     } catch (const std::exception& e) {

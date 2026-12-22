@@ -311,7 +311,7 @@ void Renderer::draw(Pass pass, const View& view, SDL_GPUBuffer* buffer, Range ra
   SDL_SetGPUStencilReference(pass_, Uint8(view.level));
   CameraUniform camera{view.viewProj, view.view};
   SDL_PushGPUVertexUniformData(cmd_, 0, &camera, sizeof camera);
-  SurfaceUniform surface{{kFog[0], kFog[1], kFog[2], 1}, {kFogStart, kFogEnd, alpha, brightness}};
+  SurfaceUniform surface{{kFog[0], kFog[1], kFog[2], 1}, {scene_->prototype ? kFar * 10 : kFogStart, scene_->prototype ? kFar * 11 : kFogEnd, alpha, brightness}};
   SDL_PushGPUFragmentUniformData(cmd_, 0, &surface, sizeof surface);
   SDL_DrawGPUPrimitives(pass_, range.count, 1, range.first, 0);
 }
@@ -537,7 +537,10 @@ void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const 
   pass_ = SDL_BeginGPURenderPass(cmd, &color, 1, &depth);
   maxDepth_ = std::clamp(options.portalDepth, 0, 8);
   views_ = 0;
-  projection_ = projection(kFovY, float(width) / float(height), kNear, kFar);
+  // DEMO4 asks for 90 degrees across, and its world is far larger than our rooms.
+  float aspect = float(width) / float(height);
+  projection_ = scene_->prototype ? projection(2 * std::atan(1 / aspect), aspect, kNear, kFar * 10)
+                                  : projection(kFovY, aspect, kNear, kFar);
   View view;
   view.sector = world.player.sector;
   view.eye = world.player.viewEye();
