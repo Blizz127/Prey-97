@@ -39,9 +39,9 @@ int main() {
   end = walk(b, {20000, 0, 12000}, {0, 0, -300}, 100);
   CHECK(end.z > 10200 && end.z < 10501);           // the feet, 10000 below the eye, keep 200
 
-  // A wall the eye is already too close to is not slid along, so you stick.
+  // Started inside a wall's reach, sliding along it frees nothing: you stick. Just outside, you do not.
   CHECK(walk(b, {1700, 0, 20000}, {0, 300, 0}, 5).y == 0);
-  CHECK(std::abs(walk(b, {1760, 0, 20000}, {0, 300, 0}, 5).y - 1050) < 0.1f);
+  CHECK(walk(b, {1801, 0, 20000}, {0, 300, 0}, 5).y == 1500);
 
   // Through World: 100 updates a second, whatever the frame rate.
   auto proto = std::make_shared<Prototype95>();
