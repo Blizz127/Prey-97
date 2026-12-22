@@ -32,6 +32,7 @@ World::World(Map m) : map(std::move(m)) {
   player.eye = map.spawnEye;
   player.eye.z = std::max(player.eye.z, map.sectors[player.sector].box.min.z + kEyeHeight);
   player.yaw = map.spawnYaw;
+  player.pitch = map.spawnPitch;
   wallHealth.assign(map.walls.size(), kWallHealth);
   for (const DestructibleWall& w : map.walls) wallSolids_.push_back(makeSolid(w.box));
   triggerFired.assign(map.triggers.size(), false);

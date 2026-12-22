@@ -84,7 +84,7 @@ struct Map {
   bool prototypeOnly{};
   int spawnSector{-1};
   V3 spawnEye;
-  float spawnYaw{};
+  float spawnYaw{}, spawnPitch{};
 
   int findSector(const std::string& name) const;
 };
