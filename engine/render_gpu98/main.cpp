@@ -319,7 +319,7 @@ int play(Level level, const Options& o, const Game& game, prey::RenderOptions re
     std::cout << "sound: off (" << SDL_GetError() << ")\n";
   SDL_SetWindowRelativeMouseMode(window.w, true);
 
-  Uint64 last = SDL_GetTicksNS();
+  Uint64 last = SDL_GetTicksNS(), frames = 0, played = 0, slowest = 0;
   for (bool running = true; running;) {
     prey::World& world = *level;
     prey::Input input;
@@ -368,6 +368,9 @@ int play(Level level, const Options& o, const Game& game, prey::RenderOptions re
     if (!viewer) audio.update(world);
     if (!demo.empty()) render.camera = demo[size_t(double(world.time) * kDemoRate) % demo.size()];
     renderer->drawToWindow(world, render);
+    ++frames;
+    if (frames > 5) slowest = std::max(slowest, SDL_GetTicksNS() - now);
+    played += SDL_GetTicksNS() - now;
     if (!world.leaveFor.empty()) {
       const prey::Player was = world.player;
       Level next = open(world.leaveFor);
@@ -383,6 +386,7 @@ int play(Level level, const Options& o, const Game& game, prey::RenderOptions re
       last = SDL_GetTicksNS();
     }
   }
+  if (frames) std::cout << "frames: " << frames << ", " << double(played) / double(frames) * 1e-6 << " ms each, slowest " << double(slowest) * 1e-6 << " ms\n";
   return 0;
 }
 #endif
@@ -422,7 +426,7 @@ int main(int argc, char** argv) {
       return world;
     };
     auto level = open(path);
-    prey::World& world = *level;
+    [[maybe_unused]] prey::World& world = *level;
     if (o.check) return 0;
 #ifdef PREY_HAS_SDL3
     if (!o.pose.empty()) applyPose(world, o.pose);
