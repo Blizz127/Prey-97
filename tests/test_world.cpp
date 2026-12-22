@@ -950,8 +950,18 @@ static void testHouse() {
   CHECK(w.alive() == 2 && w.player.feet().z < 0.1f);
   w.go(9);
   CHECK(saw(w, "bitten"));
+  CHECK(w.people.size() == 2 && w.people[0].state == Person::kFallen && w.people[1].state == Person::kWaits);
   w.killAll();
-  CHECK(w.message.find("bus") != std::string::npos);
+  w.go(1.5f);
+  CHECK(w.people[1].state == Person::kRuns);
+  w.go(2.5f);
+  CHECK(w.people[1].state == Person::kTaken);
+  const std::string saved = w.save();
+  w.go(9);
+  CHECK(w.people[1].state == Person::kGone && w.message.find("bus") != std::string::npos);
+  World again(w.map);
+  again.load(saved);
+  CHECK(again.people[1].state == Person::kTaken && again.save() == saved);
   // The bus needs its keys, which are down in the pit; one can climb out again.
   CHECK(w.to(31, 9.5f) && w.to(38.5f, 11.07f) && w.to(42, 11.07f) && w.to(43.3f, 12.65f) && w.to(43.8f, 14.6f) && w.carries("crowbar") && w.player.crowbar);
   CHECK(w.to(43.3f, 12.65f) && w.to(48.9f, 12.75f) && w.player.feet().z < -1.5f && w.carries("bus_keys") && w.alive() == 2);

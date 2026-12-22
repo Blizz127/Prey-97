@@ -215,6 +215,14 @@ struct Mine {
 };
 
 // What the player brings from one level to the next.
+struct Person {
+  enum State { kWaits, kStands, kRuns, kFallen, kTaken, kGone } state{kStands};
+  V3 feet, goal;
+  float yaw{}, since{}, walked{};
+};
+constexpr float kPersonSpeed = 2.9f;
+constexpr float kTakenTime = 4.0f;  // from the light around them to nothing left
+
 struct Kit {
   float health{kPlayerHealth}, battery{1};
   Player::Weapon weapon{Player::kRevolver};
@@ -277,6 +285,7 @@ class World {
   std::vector<Rip> rips;    // those of the map, then the mines' pair if open
   std::vector<Mine> mines;  // at most two
   std::vector<Guard> guards;
+  std::vector<Person> people;
   std::vector<Bolt> bolts;
   std::vector<Impact> impacts;
   std::vector<Blast> blasts;
@@ -328,6 +337,7 @@ class World {
   void updateChunks(float dt);
   void updateDoors(float dt);
   void updateEvents(float dt);
+  void updatePeople(float dt);
   void hitWall(int wall, int shots, V3 position, V3 along);
   void breakWall(int wall, V3 along);
   void blastRoom(int sector, V3 position, float reach, float radius, float damage, int portals);

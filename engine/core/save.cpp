@@ -8,7 +8,7 @@
 namespace prey {
 namespace {
 
-constexpr uint32_t kSaveVersion = 1;
+constexpr uint32_t kSaveVersion = 2;
 
 struct Writer {
   std::string out;
@@ -73,7 +73,7 @@ uint64_t fingerprint(const Map& m) {
   auto mix = [&](const void* p, size_t n) {
     for (size_t i = 0; i < n; ++i) h = (h ^ static_cast<const uint8_t*>(p)[i]) * 1099511628211ull;
   };
-  for (size_t n : {m.sectors.size(), m.walls.size(), m.guards.size(), m.doors.size(), m.items.size(), m.switches.size(), m.stations.size(),
+  for (size_t n : {m.sectors.size(), m.walls.size(), m.guards.size(), m.doors.size(), m.items.size(), m.switches.size(), m.stations.size(), m.people.size(),
                    m.triggers.size(), m.scripts.size(), m.brushes.size(), sizeof(Player), sizeof(Guard), sizeof(Bolt), sizeof(Chunk), sizeof(Mine)})
     mix(&n, sizeof n);
   for (const DestructibleWall& w : m.walls) mix(w.name.data(), w.name.size());
@@ -85,7 +85,7 @@ uint64_t fingerprint(const Map& m) {
 
 template <class A> void World::everything(A& a) {
   item(a, player); item(a, time); item(a, seed_); item(a, made_); item(a, minesOpened_); item(a, started_); item(a, heart); item(a, portalCrossings);
-  item(a, mines); item(a, guards); item(a, bolts); item(a, decals); item(a, chunks); item(a, doors); item(a, wallHealth);
+  item(a, mines); item(a, guards); item(a, people); item(a, bolts); item(a, decals); item(a, chunks); item(a, doors); item(a, wallHealth);
   item(a, triggerFired); item(a, itemTaken); item(a, switchUsed); item(a, stationCharge); item(a, carried); item(a, timers_);
   item(a, hitTime); item(a, hurtTime); item(a, diedTime); item(a, shotTime); item(a, lastHitHead); item(a, lastHurtViaPortal);
   item(a, message); item(a, messageAt);
@@ -116,7 +116,7 @@ void World::load(const std::string& saved) {
   if (version != kSaveVersion || print != fingerprint(map)) throw std::runtime_error("saved by another version of the game");
   World fresh(map);
   fresh.everything(r);
-  if (r.at != saved.size() || fresh.wallHealth.size() != map.walls.size() || fresh.guards.size() != map.guards.size() || fresh.doors.size() != map.doors.size() ||
+  if (r.at != saved.size() || fresh.wallHealth.size() != map.walls.size() || fresh.guards.size() != map.guards.size() || fresh.people.size() != map.people.size() || fresh.doors.size() != map.doors.size() ||
       fresh.itemTaken.size() != map.items.size() || fresh.switchUsed.size() != map.switches.size() || fresh.stationCharge.size() != map.stations.size() ||
       fresh.triggerFired.size() != map.triggers.size() || size_t(fresh.player.sector) >= map.sectors.size())
     throw std::runtime_error("saved game is damaged");

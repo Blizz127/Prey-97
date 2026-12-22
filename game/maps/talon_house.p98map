@@ -635,6 +635,8 @@ beast home 53.5 14.6 0 180 second
 beast home 38.5 14 0 0 last
 item home revolver revolver 17 24.38 0.75 200 item_revolver
 item home medallion thing 15.45 15.75 0.62 60 item_medallion
+person home old_man 26.6 9 0 0 old_man
+person home mary 37 9.6 0 180 mary waits
 trigger porch home 16.9 9.4 0 19.3 12 2.5
 trigger at_garage home 36.5 9.5 0 40 12.5 2.5
 on start after 3 boom
@@ -645,8 +647,16 @@ on heard after 7 arm
 on arm text The revolver is in the bedroom.
 on revolver say spotted
 on porch bring first
-on porch text The shed is on fire, and something is moving out there.
-on dead first text The garage. If the bus still runs, that is the way out.
+on porch text Old man! Get away from there!
+on porch after 0.95 caught
+on caught fall old_man
+on dead first after 0.6 mary_runs
+on mary_runs run mary 29.5 9.2 0
+on mary_runs text Mary: Talon!
+on arrived mary taken mary
+on arrived mary text Mary!
+on arrived mary after 5.5 alone
+on alone text She is gone. The garage. If the bus still runs, that is the way out.
 on at_garage text The keys are where they always are: down in the oil pit.
 on bus_keys bring second
 on dead second text Now the bus, before more of them come.

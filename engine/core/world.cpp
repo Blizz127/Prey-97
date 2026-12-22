@@ -60,6 +60,13 @@ World::World(Map m) : map(std::move(m)) {
     g.present = p.group < 0 || !map.groups[size_t(p.group)].waits;
     guards.push_back(g);
   }
+  for (const PersonSpawn& p : map.people) {
+    Person who;
+    who.feet = who.goal = p.feet;
+    who.yaw = p.yaw;
+    if (p.waits) who.state = Person::kWaits;
+    people.push_back(who);
+  }
   if (!map.exact95) cues.push_back(Cue::kStart);
   updateRips();
 }

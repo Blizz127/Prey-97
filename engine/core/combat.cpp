@@ -905,7 +905,32 @@ void World::take(int index) {
 
 void World::happenLater(const std::string& event) { timers_.push_back({time, event}); }
 
-void World::updateEvents(float) {
+// They run in straight lines: the level says where, and must leave the way free.
+void World::updatePeople(float dt) {
+  for (size_t i = 0; i < people.size(); ++i) {
+    Person& p = people[i];
+    const int sector = map.people[i].sector;
+    if (p.state == Person::kTaken && time - p.since > kTakenTime) p.state = Person::kGone;
+    if (p.state != Person::kRuns) continue;
+    V3 to = p.goal - p.feet;
+    float left = length(to), go = kPersonSpeed * dt;
+    if (left <= go) {
+      p.feet = p.goal;
+      p.state = Person::kStands;
+      p.since = time;
+      happenLater("arrived " + map.people[i].name);
+      continue;
+    }
+    p.feet = p.feet + to * (go / left);
+    p.yaw = std::atan2(to.y, to.x);
+    int steps = int(p.walked / kStride);
+    p.walked += go;
+    if (int(p.walked / kStride) != steps) emit(Sound::kStep, sector, p.feet, 0.8f);
+  }
+}
+
+void World::updateEvents(float dt) {
+  updatePeople(dt);
   if (!started_) {
     started_ = true;
     happen("start");
@@ -961,6 +986,28 @@ void World::happen(const std::string& event) {
     else if (s.action == "leave" && leaveFor.empty()) {
       leaveFor = s.a;
       events.push_back("leaving for " + s.a);
+    } else if (s.action == "run" || s.action == "fall" || s.action == "taken") {
+      for (size_t i = 0; i < people.size(); ++i) {
+        Person& p = people[i];
+        if (map.people[i].name != s.a || p.state >= Person::kFallen) continue;
+        const int sector = map.people[i].sector;
+        V3 up = map.sectors[size_t(sector)].up;
+        p.since = time;
+        if (s.action == "run") {
+          p.goal = s.position;
+          p.state = Person::kRuns;
+        } else if (s.action == "fall") {
+          p.state = Person::kFallen;
+          emit(Sound::kBeastBite, sector, p.feet + up * kChest);
+          emit(Sound::kGuardDeath, sector, p.feet + up * kChest);
+          bleed(sector, p.feet + up * kChest, up * -0.4f + direction(standingFrame(up), forwardFrom(p.yaw, 0)));
+          stain(Decal::kBlood, sector, p.feet + up * 0.3f, -up, 0.6f, 0.6f);
+        } else {
+          p.state = Person::kTaken;
+          emit(Sound::kRipOpen, sector, p.feet + up * kChest, 1.4f);
+        }
+        events.push_back(s.a + " " + s.action);
+      }
     } else if (s.action == "say") {
       for (size_t i = 0; i < kCueNames.size(); ++i)
         if (s.a == kCueNames[i]) cues.push_back(Cue(i));

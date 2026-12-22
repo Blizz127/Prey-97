@@ -153,6 +153,14 @@ struct Corpse {
   float yaw{};
   std::string model;
 };
+// Somebody whom the events of the level direct. Nobody can hurt them, and they hurt nobody.
+struct PersonSpawn {
+  int sector{};
+  std::string name, model;
+  V3 feet;
+  float yaw{};
+  bool waits{};  // not there until told to run
+};
 struct Fire {
   int sector{};
   V3 foot;
@@ -236,6 +244,7 @@ struct Map {
   std::vector<HealthStation> stations;
   std::vector<Fire> fires;
   std::vector<Corpse> corpses;
+  std::vector<PersonSpawn> people;
   std::vector<Script> scripts;
   bool unarmed{};  // the player starts with nothing but a wrench
   std::shared_ptr<const Prototype95> prototype;  // the 1995 map, if this one contains it

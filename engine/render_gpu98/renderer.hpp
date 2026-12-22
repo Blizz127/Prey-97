@@ -82,7 +82,7 @@ class Renderer {
   SDL_GPUBuffer *staticVertices_{}, *movingVertices_{};
   std::optional<SceneGeometry> scene_;
   Model guardModel_, playerModel_, handModel_, blasterModel_, beastModel_, wrenchModel_, crowbarModel_;
-  std::vector<Model> itemModels_, corpseModels_;  // per item, per body
+  std::vector<Model> itemModels_, corpseModels_, peopleModels_;  // per item, per body
   int sky95_{};
   int sector95_{-1};  // the room that is the 1995 map
   float fullSize95_{};  // depth to which its full-size textures are used

@@ -1,0 +1,65 @@
+# Mary: a red shirt, jeans, black hair down her back. Our own figure.
+tiles 2
+part pelvis cloth .20 .23 .30 sides 10
+ring 0 0 -.14 .105 .095 2.3
+ring 0 0 -.03 .155 .115 2.4
+ring 0 0 .10 .135 .10 2.3
+part pelvis leather .28 .18 .11 sides 10 hard
+ring 0 0 .075 .147 .112 2.5
+ring 0 0 .115 .143 .108 2.5
+part chest cloth .58 .14 .13 sides 12            # shirt
+ring 0 0 -.09 .118 .102 2.3
+ring 0 0 -.02 .112 .092 2.3
+ring .012 0 .10 .125 .100 2.3
+ring .024 0 .20 .160 .124 2.3
+ring .010 0 .30 .182 .100 2.4
+ring 0 0 .375 .145 .080 2.2
+ring 0 0 .41 .052 .052 2
+part head skin .60 .42 .32 sides 12
+ring -.01 0 -.03 .052 .056
+ring 0 0 .03 .052 .058
+ring .02 0 .06 .05 .068
+ring .025 0 .12 .072 .092
+ring .012 0 .20 .076 .098
+ring 0 0 .25 .055 .07
+ring 0 0 .275 .01 .012
+part head skin .58 .40 .31 hard                   # nose
+ring .115 0 .095 .014 .016 2.4
+ring .105 0 .145 .008 .010 2.4
+part head leather .05 .04 .045 sides 12            # hair, long
+ring -.085 0 -.34 .035 .02
+ring -.085 0 -.28 .075 .032
+ring -.078 0 -.12 .092 .045
+ring -.055 0 .02 .088 .062
+ring -.036 0 .10 .088 .080
+ring -.012 0 .19 .088 .104
+ring -.006 0 .25 .069 .086
+ring -.006 0 .29 .015 .02
+both arm_r cloth .58 .14 .13 sides 8
+ring 0 .012 -.05 .03 .035
+ring 0 .012 .01 .056 .060
+ring 0 .006 .14 .046 .048
+ring 0 0 .31 .035 .037
+both forearm_r skin .56 .40 .30 sides 8
+ring 0 0 -.02 .035 .037
+ring 0 0 .08 .037 .040
+ring 0 0 .22 .028 .03
+both hand_r skin .60 .42 .32 sides 8
+ring 0 0 -.03 .026 .03
+ring 0 0 .02 .04 .026 2.6
+ring .012 0 .07 .038 .022 2.6
+ring .03 0 .10 .024 .014
+both thigh_r cloth .20 .23 .30 sides 8
+ring 0 0 -.06 .08 .088
+ring 0 0 .10 .082 .092
+ring 0 0 .28 .064 .07
+ring 0 0 .43 .052 .056
+both shin_r cloth .19 .22 .29 sides 8
+ring 0 0 -.02 .053 .058
+ring -.01 0 .12 .057 .064
+ring 0 0 .40 .05 .056
+both foot_r leather .20 .14 .09 sides 10
+ring .04 0 -.088 .046 .118 3
+ring .04 0 -.06 .046 .116 3
+ring .02 0 -.03 .043 .08 2.6
+ring 0 0 .05 .046 .052 2.3

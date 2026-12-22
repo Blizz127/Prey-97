@@ -768,6 +768,19 @@ void appendFlames(std::vector<Vertex>& out, V3 foot, V3 up, float size, V3 eye, 
   }
 }
 
+void appendBeam(std::vector<Vertex>& out, V3 foot, V3 up, float t, float whole, V3 eye) {
+  const V3 green{.16f, .62f, .34f};
+  float strong = std::min({t * 2.5f, (whole - t) * 3, 1.0f});
+  if (strong <= 0) return;
+  for (int i = 0; i < 34; ++i)  // a column that is lost in the clouds
+    appendGlow(out, foot + up * (.1f + .42f * float(i)), .95f, green * (.17f * strong * (1 - float(i) / 40)), eye, float(i));
+  for (int i = 0; i < 26; ++i) {  // dust that rises in it
+    float life = t * .8f + hash(i, 3, 41), a = life - std::floor(life), around = hash(i, 5, 42) * 6.283f + t;
+    V3 x = direction(standingFrame(up), {std::cos(around), std::sin(around), 0});
+    appendGlow(out, foot + x * (.75f * std::sqrt(hash(i, 7, 43))) + up * (a * 4.5f), .05f, V3{.7f, 1.5f, .95f} * (strong * (1 - a)), eye, around);
+  }
+}
+
 float textWidth(const std::string& text, float high, float aspect) { return float(text.size()) * high * (6 / 7.0f) / aspect; }
 void appendText(std::vector<Vertex>& out, const std::string& text, float left, float top, float high, float aspect, V3 color) {
   // A letter's field is 12 dots high and 8 wide, its own 7 and 5. Letters stand 6 apart.

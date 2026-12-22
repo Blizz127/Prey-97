@@ -442,6 +442,8 @@ for x, y, yaw, pack in ((31.0, 9.5, 180, 'first'), (33.5, 13.0, 180, 'first'), (
     say(f'beast {R} {f(x, y, 0, yaw)} {pack}')
 say(f'item {R} revolver revolver {f(17.0, 24.38, FLOOR + .55)} 200 item_revolver')
 say(f'item {R} medallion thing {f(15.45, 15.75, FLOOR + .42)} 60 item_medallion')
+say(f'person {R} old_man {f(26.6, 9.0, 0, 0)} old_man')
+say(f'person {R} mary {f(37.0, 9.6, 0, 180)} mary waits')
 say(f'trigger porch {R} {f(16.9, 9.4, 0, 19.3, 12.0, 2.5)}')
 say(f'trigger at_garage {R} {f(36.5, 9.5, 0, 40, 12.5, 2.5)}')
 say(f"""on start after 3 boom
@@ -452,8 +454,16 @@ on heard after 7 arm
 on arm text The revolver is in the bedroom.
 on revolver say spotted
 on porch bring first
-on porch text The shed is on fire, and something is moving out there.
-on dead first text The garage. If the bus still runs, that is the way out.
+on porch text Old man! Get away from there!
+on porch after 0.95 caught
+on caught fall old_man
+on dead first after 0.6 mary_runs
+on mary_runs run mary {f(29.5, 9.2, 0)}
+on mary_runs text Mary: Talon!
+on arrived mary taken mary
+on arrived mary text Mary!
+on arrived mary after 5.5 alone
+on alone text She is gone. The garage. If the bus still runs, that is the way out.
 on at_garage text The keys are where they always are: down in the oil pit.
 on bus_keys bring second
 on dead second text Now the bus, before more of them come.

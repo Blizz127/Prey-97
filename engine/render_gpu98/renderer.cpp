@@ -209,6 +209,7 @@ void Renderer::createResources(const World& world, LightOptions light) {
     wrenchModel_ = loadModel(folder + "wrench.p98model");
     crowbarModel_ = loadModel(folder + "crowbar.p98model");
     for (const Corpse& c : world.map.corpses) corpseModels_.push_back(loadModel(folder + c.model + ".p98model"));
+    for (const PersonSpawn& p : world.map.people) peopleModels_.push_back(loadModel(folder + p.model + ".p98model"));
     for (const Item& t : world.map.items) itemModels_.push_back(loadModel(folder + t.model + ".p98model"));
   }
   SDL_GPUBufferCreateInfo buffer{};
@@ -733,6 +734,33 @@ void Renderer::buildMovingParts(const World& world) {
       Bones b = person(guardModel_, g.sector, place, p, std::max(0.0f, 1 - (world.time - g.hurtAt) * 5));
       if (g.charge >= 0) appendSpark(moving_, point(b[kWeapon], blasterModel_.at("muzzle_a")), 0.03f + 0.09f * g.charge, V3{.4f, 1, .5f} * (0.5f + g.charge));
     }));
+  }
+  for (size_t i = 0; i < world.people.size(); ++i) {
+    const Person& who = world.people[i];
+    if (who.state == Person::kWaits || who.state == Person::kGone) continue;
+    const int sector = world.map.people[i].sector;
+    const V3 up = world.map.sectors[size_t(sector)].up;
+    const float t = world.time - who.since;
+    Pose p;
+    p.walked = who.walked;
+    p.stride = who.state == Person::kRuns ? 1 : 0;
+    p.breath = world.time + float(i) * 1.1f;
+    p.fallen = who.state == Person::kFallen ? std::min(t / 0.8f, 1.0f) : 0;
+    V3 feet = who.feet;
+    if (who.state == Person::kTaken) {
+      float rise = std::max(t - .7f, 0.0f);
+      feet = feet + up * (.35f * std::min(t, .7f) + 1.1f * rise * rise);
+      p.hurt = std::min(t, 1.0f) * .7f;  // head back, arms loose
+      fires_.push_back({sector, who.feet, record([&] { appendBeam(moving_, who.feet, up, t, kTakenTime, watcher); })});
+      flash_ = {sector, who.feet + up * 1.6f, 11, V3{.35f, 1.2f, .7f} * std::clamp(std::min(t * 2, (kTakenTime - t) * 2), 0.0f, 1.0f)};
+    }
+    M4 turn;
+    turn.at(0, 0) = turn.at(1, 1) = std::cos(who.yaw);
+    turn.at(1, 0) = std::sin(who.yaw);
+    turn.at(0, 1) = -turn.at(1, 0);
+    M4 place = standingFrame(up) * turn;
+    for (int k = 0; k < 3; ++k) place.at(k, 3) = feet[k];
+    if (feet.z < world.map.sectors[size_t(sector)].box.max.z - 2) chunks_.push_back({sector, feet, record([&] { person(peopleModels_[i], sector, place, p, 0); })});
   }
   auto spark = [&](int sector, V3 at, float radius, V3 color) {
     sparks_.push_back({sector, at, record([&] { appendSpark(moving_, at, radius, color); })});

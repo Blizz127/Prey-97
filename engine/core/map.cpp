@@ -584,6 +584,19 @@ Map parseMap(std::istream& in, const std::string& source, const Base95& base95) 
       c.model = r.more() ? r.word("model") : "mechanic";
       within(c.sector, c.feet, "body");
       map.corpses.push_back(c);
+    } else if (kind == "person") {
+      PersonSpawn p;
+      p.sector = sector();
+      p.name = r.word("person's name");
+      p.feet = r.vec("person's feet");
+      p.yaw = r.number("person's yaw") * 0.01745329252f;
+      p.model = r.word("model");
+      if (r.more()) {
+        if (r.word("waits") != "waits") r.fail("a person can only be told that they wait");
+        p.waits = true;
+      }
+      within(p.sector, p.feet, "person");
+      map.people.push_back(p);
     } else if (kind == "unarmed") {
       map.unarmed = true;
     } else if (kind == "lock") {
@@ -598,7 +611,7 @@ Map parseMap(std::istream& in, const std::string& source, const Base95& base95) 
     } else if (kind == "on") {
       Script s;
       s.event = r.word("event");
-      if (s.event == "broken" || s.event == "dead") s.event += " " + r.word("name");
+      if (s.event == "broken" || s.event == "dead" || s.event == "arrived") s.event += " " + r.word("name");
       s.action = r.word("action");
       auto must = [&](bool known, const char* what) {
         if (!known) r.fail(std::string("unknown ") + what + " " + s.a);
@@ -628,6 +641,14 @@ Map parseMap(std::istream& in, const std::string& source, const Base95& base95) 
       } else if (s.action == "say") {
         s.a = r.word("moment");
         must(std::find(kCueNames.begin(), kCueNames.end(), s.a) != kCueNames.end(), "moment");
+      } else if (s.action == "run" || s.action == "fall" || s.action == "taken") {
+        s.a = r.word("person");
+        auto who = std::find_if(map.people.begin(), map.people.end(), [&](const PersonSpawn& p) { return p.name == s.a; });
+        must(who != map.people.end(), "person");
+        if (s.action == "run") {
+          s.position = r.vec("where to");
+          within(who->sector, s.position, "where the person runs");
+        }
       } else {
         r.fail("unknown action " + s.action);
       }

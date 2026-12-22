@@ -58,6 +58,8 @@ void appendGlow(std::vector<Vertex>& out, V3 center, float radius, V3 color, V3 
 void appendCreature(std::vector<Vertex>& out, const Lighting& lighting, const CreatureSpawn& c, float t);
 
 // A small glowing diamond: bolts, sparks, muzzle glow.
+// The light that takes people up. t: seconds since it appeared, out of `whole`.
+void appendBeam(std::vector<Vertex>& out, V3 foot, V3 up, float t, float whole, V3 eye);
 void appendSpark(std::vector<Vertex>& out, V3 center, float radius, V3 color);
 // The player's revolver, held in front of the camera.
 struct HeldGun {

@@ -75,6 +75,7 @@ controls: 1, 2, 3 or the mouse wheel change weapons, F5 saves, F9 loads,
 )";
 
 struct Options {
+  std::string event;  // of the level, made to happen before --wait
   std::string game, voices, voiceSet{"1998"}, scene, map, prototypeRoot, assets95, textures, demo, capture, pose, push, mines, sounds;
   bool check{}, dither{true}, hud{};
   int demoFrame{0}, portalDepth{3}, bounces{3}, internalHeight{0}, width{1280}, height{720}, volume{70}, shots{}, weapon{1}, nuke{-1};
@@ -115,6 +116,7 @@ Options parseArgs(int argc, char** argv) {
     else if (a == "--dither16") o.dither = true;
     else if (a == "--no-dither16") o.dither = false;
     else if (a == "--capture") o.capture = value;
+    else if (a == "--event") o.event = value;
     else if (a == "--pose") o.pose = value;
     else if (a == "--push") o.push = value;
     else if (a == "--mines") o.mines = value;
@@ -521,6 +523,7 @@ int main(int argc, char** argv) {
     if (o.check) return 0;
 #ifdef PREY_HAS_SDL3
     if (!o.pose.empty()) applyPose(world, o.pose);
+    if (!o.event.empty()) world.happen(o.event);
     for (int i = 0; i < int(o.wait * 60); ++i) world.step(1 / 60.f, {});
     if (!o.mines.empty()) {
       std::istringstream in(o.mines);
