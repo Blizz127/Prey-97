@@ -1,5 +1,6 @@
 #include "map.hpp"
 
+#include <algorithm>
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
@@ -143,14 +144,38 @@ void linkRips(Map& map, const std::string& source) {
 
 }  // namespace
 
+float Prototype95::lightBelow(V3 p, V3 down) const {
+  float nearest = 1e30f, light = 0;
+  for (size_t i = 0; i + 2 < vertices.size(); i += 3) {
+    const Vertex *a = &vertices[i], *b = a + 1, *c = a + 2;
+    V3 ab = b->position - a->position, ac = c->position - a->position, n = cross(ab, ac), from = p - a->position;
+    float facing = -dot(n, down);
+    if (facing <= 1e-9f) continue;
+    float t = dot(n, from) / facing;
+    if (t < 0 || t >= nearest) continue;
+    V3 q = cross(down, from);
+    float v = -dot(ac, q) / facing, w = dot(ab, q) / facing;  // the weights of b and c
+    if (v < 0 || w < 0 || v + w > 1) continue;
+    nearest = t;
+    auto block = [&](float V3::*axis, float count) {
+      float texel = a->uvLayer.*axis * (1 - v - w) + b->uvLayer.*axis * v + c->uvLayer.*axis * w;
+      return std::clamp(int(texel) / 16, 0, int(count) - 1);
+    };
+    int x = int(a->lightX) + block(&V3::x, a->lightColumns), y = int(a->lightY) + block(&V3::y, a->lightRows);
+    light = float(this->light[size_t(y * kLightWidth + x) * 4]) / 16;
+  }
+  return light;
+}
+
 int Map::findSector(const std::string& name) const {
   for (size_t i = 0; i < sectors.size(); ++i)
     if (sectors[i].name == name) return int(i);
   return -1;
 }
 
-Map parseMap(std::istream& in, const std::string& source) {
+Map parseMap(std::istream& in, const std::string& source, const Base95& base95) {
   Map map;
+  Map base;
   bool versioned = false;
   std::string line;
   for (int number = 1; std::getline(in, line); ++number) {
@@ -176,7 +201,14 @@ Map parseMap(std::istream& in, const std::string& source) {
     }
     if (!versioned) r.fail("first entity must be 'version 1'");
 
-    if (kind == "sector") {
+    if (kind == "base") {
+      if (r.word("base map") != "demo4") r.fail("the only base map is demo4");
+      if (!map.sectors.empty()) r.fail("base must come before every sector");
+      if (!base95) r.fail("needs the original 1995 files; give their folder with --assets95=DIR");
+      base = base95();
+      map = base;
+      map.spawnSector = -1;
+    } else if (kind == "sector") {
       Sector s;
       s.name = r.word("sector name");
       if (map.findSector(s.name) >= 0) r.fail("duplicate sector " + s.name);
@@ -301,6 +333,11 @@ Map parseMap(std::istream& in, const std::string& source) {
     }
     r.done();
   }
+  if (map.spawnSector < 0 && base.spawnSector >= 0) {
+    map.spawnSector = base.spawnSector;
+    map.spawnEye = base.spawnEye;
+    map.spawnYaw = base.spawnYaw;
+  }
   if (map.spawnSector < 0) throw std::runtime_error(source + ": map has no spawn");
   for (const Brush& b : map.brushes)
     if (b.sector == map.spawnSector && penetrates(b.solid, {}, map.spawnEye, 0))
@@ -311,10 +348,10 @@ Map parseMap(std::istream& in, const std::string& source) {
   return map;
 }
 
-Map loadMap(const std::string& path) {
+Map loadMap(const std::string& path, const Base95& base95) {
   std::ifstream f(path);
   if (!f) throw std::runtime_error("cannot open map " + path);
-  return parseMap(f, path);
+  return parseMap(f, path, base95);
 }
 
 }  // namespace prey

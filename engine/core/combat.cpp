@@ -12,6 +12,7 @@ constexpr float kChest = 1.35f;          // where guards aim and shoot from
 constexpr float kSightRange = 30.0f;
 constexpr float kSightCone = 0.35f;      // cosine: about 70 degrees to each side
 constexpr float kHearRunning = 6.0f;     // walking is silent, as documented
+constexpr float kHearShot = 40.0f;       // less than half of that through a wall
 constexpr float kAlertTime = 0.4f;
 constexpr float kChargeTime = 0.4f;      // the glow before each bolt
 constexpr float kBoltSpeed = 11.0f;
@@ -93,6 +94,7 @@ void World::addImpact(const RayHit& h) {
 
 RayHit World::fire() {
   if (player.sprinting || playerDead()) return {};
+  shotTime = time;
   Targets targets;
   targets.guards = targets.player = targets.byPlayer = true;
   RayHit hit = trace(player.sector, player.eye, player.forward(), kEndless, targets);
@@ -166,10 +168,14 @@ void World::hurtGuard(int index, float amount, V3 from) {
   }
 }
 
-// A shot wakes every guard in the room.
+// A shot wakes the guards in the room who can hear it. Walls take much of it away.
 void World::soundAlarm(int sector) {
   for (Guard& g : guards) {
     if (g.sector != sector || g.state != Guard::kStasis) continue;
+    if (player.sector == sector) {
+      V3 ear = g.feet + map.sectors[size_t(sector)].up * kChest;
+      if (length(player.eye - ear) * (clearLine(sector, player.eye, ear) ? 1.0f : 2.5f) > kHearShot) continue;
+    }
     if (player.sector == sector) g.aim = player.eye;
     g.seenAt = time;
     setState(g, Guard::kAlert);

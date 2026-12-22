@@ -13,9 +13,9 @@ layout(set = 2, binding = 2) uniform sampler2D colors;         // [row][index] -
 layout(set = 3, binding = 0) uniform Sky {
   vec4 right, down, forward;  // of the view, z up
   vec4 params;                // xy = picture size, z = sky texture, w = 1 when drawing the sky
+  vec4 lens;                  // x = focal length for a 320 wide picture, y = depth where the half-size texture takes over
 };
-const float kFocal = 159.8;       // for a 320 wide picture
-const float kFullSize = 19.975;   // depth at which the half-size texture takes over
+const float kFocal = 159.8;       // the program's own
 const int kNeutral = 16;         // the row that leaves colours alone
 
 vec2 skyAt(float x, float y) {
@@ -28,13 +28,13 @@ int byteOf(float unorm) { return int(unorm * 255.0 + 0.5); }
 
 void main() {
   if (params.w > 0.5) {
-    vec2 p = (floor(gl_FragCoord.xy) - floor(params.xy * 0.5)) * 320.0 / params.x;
+    vec2 p = (floor(gl_FragCoord.xy) - floor(params.xy * 0.5)) * 320.0 / params.x * kFocal / lens.x;
     float start = floor((p.x + 160.0) / 64.0) * 64.0 - 160.0;
     ivec2 t = ivec2(floor(mix(skyAt(start, p.y), skyAt(start + 64.0, p.y), (p.x - start) / 64.0))) & 63;
     outColor = vec4(texelFetch(colors, ivec2(byteOf(texelFetch(textures, ivec3(t, int(params.z + 0.5)), 0).r), kNeutral), 0).rgb, 1.0);
     return;
   }
-  int level = viewPosition.z <= kFullSize ? 0 : clamp(int(floor(log2(viewPosition.z / kFullSize))) + 1, 0, 6);
+  int level = viewPosition.z <= lens.y ? 0 : clamp(int(floor(log2(viewPosition.z / lens.y))) + 1, 0, 6);
   ivec2 last = ivec2(color.xy + 0.5) - 1;
   ivec2 uv = clamp(ivec2(floor(uvLayer.xy)), ivec2(0), last * 16 + 15);
   int row = byteOf(texelFetch(lightMap, ivec2(light + 0.5) + (uv >> 4), 0).r);

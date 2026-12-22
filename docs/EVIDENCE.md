@@ -38,7 +38,7 @@ These were read through a summarising tool, so check the original page before re
 | Damage to Talon | In single player he gets no hit locations and no critical hits [Design 5] | Followed: plain damage |
 | Health | A meter, with the heartbeat's speed telling the condition. No numbers [Design 5] | Both, beating together. The rates and the 100 points are our choice |
 | Healing | Health stations and a droid instead of pickups [Design 5] | Missing |
-| First weapon | Colt Peacemaker: six shots, reloads itself after the sixth, hits after a slight delay, no visible projectile, a second faster mode [Design 5] | Six shots, automatic reload, no projectile. Hits are immediate. Damage and timing are our choice. **Fast mode and the gun on screen missing** |
+| First weapon | Colt Peacemaker: six shots, reloads itself after the sixth, hits after a slight delay, no visible projectile, a second faster mode [Design 5] | Six shots, automatic reload, no projectile, fast mode on F2. The gun on screen is modelled after the real revolver, not after 1997 art. Hits are immediate. Damage and timing are our choice |
 | First enemy | Humanoid Guard: a basic grunt that uses technology. No numbers [Design 5] | Guard with a blaster. Its health, speed and looks are our own |
 | Enemy weapon | Multi-blaster pulse: normal damage and some kinetic punch [Design 5] | A slow glowing bolt that pushes the player. That it is slow enough to dodge is our choice |
 | Enemy behaviour | States include stasis, seek, ranged attack while zig-zagging closer, pain, dying, dead [Design 5] | All of these. A short alert before the first shot is our addition. **Hiding, fleeing, groups and melee missing**. Guards have no path-finding: they walk straight to where they last saw the player |
@@ -52,7 +52,9 @@ These were read through a summarising tool, so check the original page before re
 
 ## Original content
 
-The runtime reproduces how the engine and its rules worked. The rooms, textures and creature in this repository are our own. They are not traced from screenshots, and should not be described as recovered or recreated Prey content.
+The default level builds on the real November 1995 map, read from the player's own files; see [PROTOTYPE95.md](PROTOTYPE95.md). No build of the 1997-98 version has surfaced as of December 2026, so nothing here can be checked against that version itself.
+
+The other rooms, and all textures, guards and models in this repository, are our own. They are not traced from screenshots, and should not be described as recovered or recreated Prey content.
 
 ## Primary restoration validation
 

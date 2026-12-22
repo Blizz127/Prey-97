@@ -48,6 +48,16 @@ struct Figure {
 void appendFigure(std::vector<Vertex>& out, const Lighting& lighting, const Figure& f);
 // A small glowing diamond: bolts, sparks, muzzle glow.
 void appendSpark(std::vector<Vertex>& out, V3 center, float radius, V3 color);
+// The player's revolver, held in front of the camera.
+struct HeldGun {
+  int sector{};
+  V3 eye, forward, right, up{0, 0, 1};  // up: against gravity
+  float sinceShot{100};  // seconds
+  float reload{-1};      // 0..1 while reloading
+  float bob{}, stride{}; // walking
+  int turned{};          // chambers the cylinder has moved on
+};
+void appendRevolver(std::vector<Vertex>& out, const Lighting& lighting, const HeldGun& g);
 void appendMine(std::vector<Vertex>& out, V3 position, V3 up, bool armed, float t);
 // The glowing edge of a free-standing portal, and the mask for one of its sides.
 void appendRim(std::vector<Vertex>& out, const PortalFrame& frame, float half);

@@ -54,4 +54,25 @@ with tempfile.TemporaryDirectory() as d:
         assert off < 0.01, (view, 'pictures differ', off)
         assert same > 0.75, (view, 'too few identical pixels', same)
         print(view or 'start', f'identical {same:.1%}, clearly different {off:.2%}, lit {lit:.0%}')
+    # The 1997-98 game on the same map: the original walls behind a guard, a portal and the gun.
+    cmd = [gpu, '--scene=demo4_97', f'--assets95={root}', '--no-dither16', f'--capture={b}', f'--size={W}x{H}']
+    subprocess.run([*cmd, '--pose=demo4,26.4,30.2,4.77,65,-3'], check=True, stdout=subprocess.DEVNULL)
+    plain = bmp(b)
+    subprocess.run([*cmd, '--pose=demo4,26.4,30.2,4.77,65,-3', '--hud'], check=True, stdout=subprocess.DEVNULL)
+    held = bmp(b)
+    wad = (Path(root) / 'MACT.WAD').read_bytes()
+    count, at = struct.unpack_from('<II', wad, 4)
+    lumps = {wad[at + 20 * i + 12:at + 20 * i + 20].rstrip(b'\0'): struct.unpack_from('<I', wad, at + 20 * i)[0] for i in range(count)}
+    pal = wad[lumps[b'PAL']:lumps[b'PAL'] + 768]
+    original = {pal[i:i + 3] for i in range(0, 768, 3)}
+    share = sum(plain[i:i + 3] in original for i in range(0, len(plain), 3)) / (W * H)
+    assert 0.8 < share < 0.999, ('original colours', share)  # nearly all of it, except the guard
+    corner = [i for i in range(0, len(held), 3) if (i // 3) % W > W * .55 and i // 3 // W > H * .65]
+    gun = sum(held[i:i + 3] != plain[i:i + 3] for i in corner) / len(corner)
+    assert gun > 0.1, ('no gun', gun)
+    subprocess.run([*cmd, '--pose=demo4,26.2,21.9,4.77,20,-3'], check=True, stdout=subprocess.DEVNULL)
+    picture = bmp(b)
+    purple = sum(picture[i + 2] > 170 and picture[i + 1] < picture[i] < picture[i + 2] for i in range(0, len(picture), 3)) / (W * H)
+    assert purple > 0.01, ('no portal', purple)
+    print(f'merged game: {share:.0%} original colours, gun {gun:.0%} of its corner, portal rim {purple:.1%}')
 print('prototype95: PASS')

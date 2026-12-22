@@ -66,6 +66,7 @@ target_compile_definitions(prey_world_tests PRIVATE PREY_MAP_DIR="${CMAKE_SOURCE
 add_test(NAME soft95_parsers COMMAND prey_parser_tests)
 add_executable(prey_blocks95_tests tests/test_blocks95.cpp engine/render_soft95/prototype_adapter.cpp)
 target_link_libraries(prey_blocks95_tests PRIVATE prey_core)
+target_compile_definitions(prey_blocks95_tests PRIVATE PREY_MAP_DIR="${CMAKE_SOURCE_DIR}/game/maps")
 add_test(NAME blocks95 COMMAND prey_blocks95_tests)
 set_tests_properties(soft95_parsers PROPERTIES LABELS "1995-verified")
 add_test(NAME portal_math COMMAND prey_portal_tests)

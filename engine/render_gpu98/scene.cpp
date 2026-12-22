@@ -275,6 +275,71 @@ void appendSpark(std::vector<Vertex>& out, V3 c, float radius, V3 color) {
   }
 }
 
+// Modelled after the real single-action revolver that the design document names, not after
+// any 1997 artwork: none of the gun itself was found. Gun space: forward +x, left +y, up +z,
+// with the origin where the barrel meets the cylinder.
+void appendRevolver(std::vector<Vertex>& out, const Lighting& lighting, const HeldGun& g) {
+  V3 up = cross(g.right, g.forward);
+  auto smooth = [](float t) { t = std::clamp(t, 0.0f, 1.0f); return t * t * (3 - 2 * t); };
+  float kick = g.sinceShot < 0.03f ? g.sinceShot / 0.03f : std::exp(-(g.sinceShot - 0.03f) * 9);
+  float down = g.reload < 0 ? 0 : smooth(g.reload * 5) * smooth((1 - g.reload) * 5);  // lowered and tipped to load
+  float swing = g.bob * 4.2f;
+  V3 at = g.eye + g.forward * (0.36f - 0.05f * kick - 0.04f * down) +
+          g.right * (0.115f - 0.05f * down + std::sin(swing) * 0.006f * g.stride) -
+          up * (0.105f + 0.03f * down - 0.012f * kick + std::abs(std::cos(swing)) * 0.007f * g.stride);
+  // Barrel up when it kicks, turned a little towards the middle of the view.
+  float rise = 0.45f * kick + 0.75f * down, turn = 0.05f + 0.35f * down;
+  V3 x = normalize(g.forward * std::cos(rise) + up * std::sin(rise) - g.right * turn), y = normalize(cross(up * std::cos(rise) - g.forward * std::sin(rise), x)), z = cross(x, y);
+  M4 place;
+  V3 axes[3] = {x, y, z};
+  for (int i = 0; i < 3; ++i) {
+    for (int k = 0; k < 3; ++k) place.at(i, k) = axes[k][i];
+    place.at(i, 3) = at[i];
+  }
+  V3 soft = lighting.ambient(g.sector) + lighting.bouncedBelow(g.sector, g.eye, direction(standingFrame(g.up), {0, 0, -1}));
+  soft = soft * 0.8f + V3{.12f, .12f, .12f};  // never quite lost in the dark
+  if (g.sinceShot < 0.06f) soft = soft + V3{.3f, .24f, .13f} * (1 - g.sinceShot / 0.06f);
+  const V3 steel{.5f, .52f, .58f}, dark{.3f, .31f, .35f}, wood{.55f, .3f, .16f}, skin{.75f, .5f, .36f}, cloth{.32f, .27f, .22f};
+  auto part = [&](std::vector<Bone> bones, V3 tint, Layer layer = kSkin) { tube(out, lighting, g.sector, soft, place, bones, tint, layer); };
+
+  part({{{0, 0, 0}, .0095f}, {{.135f, 0, 0}, .0085f}, {{.1351f, 0, 0}, .0045f}, {{.12f, 0, 0}, .0045f}}, steel);  // barrel and muzzle
+  part({{{.128f, 0, .009f}, .001f}, {{.129f, 0, .016f}, .0022f}, {{.118f, 0, .009f}, .001f}}, steel);              // front sight
+  part({{{.004f, -.009f, -.0105f}, .001f}, {{.006f, -.009f, -.0105f}, .0052f}, {{.095f, -.009f, -.0105f}, .0052f}, {{.1f, -.009f, -.0105f}, .001f}}, dark);  // ejector rod
+  // Cylinder: a drum with six flutes, turning one chamber a shot.
+  const V3 axle{0, 0, -.0125f};
+  part({{axle + V3{-.043f, 0, 0}, .001f}, {axle + V3{-.0429f, 0, 0}, .0205f}, {axle + V3{-.004f, 0, 0}, .0205f}, {axle + V3{-.002f, 0, 0}, .018f}, {axle + V3{-.0019f, 0, 0}, .001f}}, steel);
+  float settle = std::min(g.sinceShot / 0.18f, 1.0f) - 1;
+  for (int i = 0; i < 6; ++i) {
+    float a = (float(i + g.turned) + smooth(settle + 1) - 1) * 1.04719755f;
+    V3 rim{0, std::sin(a) * .0195f, std::cos(a) * .0195f};
+    part({{axle + rim + V3{-.028f, 0, 0}, .0005f}, {axle + rim + V3{-.024f, 0, 0}, .0035f}, {axle + rim + V3{-.0015f, 0, 0}, .0045f}, {axle + rim + V3{-.0014f, 0, 0}, .0005f}}, dark * 0.6f);
+  }
+  // Frame: top strap, recoil shield, and the strap under the cylinder.
+  part({{{.004f, 0, .0105f}, .0035f}, {{-.02f, 0, .0115f}, .004f}, {{-.046f, 0, .011f}, .0045f}, {{-.054f, 0, .004f}, .006f}}, dark);
+  part({{{-.044f, 0, -.012f}, .0235f}, {{-.05f, 0, -.013f}, .0215f}, {{-.058f, 0, -.017f}, .012f}, {{-.063f, 0, -.02f}, .004f}}, dark);
+  part({{{.004f, 0, -.022f}, .0045f}, {{-.002f, 0, -.034f}, .0055f}, {{-.03f, 0, -.036f}, .0055f}, {{-.056f, 0, -.032f}, .007f}}, dark);
+  // Hammer: back after each shot until it is cocked again.
+  float cocked = g.reload >= 0 ? 0 : smooth((g.sinceShot - 0.1f) * 6);
+  V3 spur{-.062f - .012f * cocked, 0, .013f - .008f * cocked};
+  part({{{-.052f, 0, -.006f}, .0045f}, {spur, .0035f}, {spur + V3{-.012f, 0, .003f}, .0022f}}, steel);
+  // Trigger and guard.
+  part({{{-.032f, 0, -.038f}, .0018f}, {{-.031f, 0, -.05f}, .0016f}, {{-.026f, 0, -.056f}, .001f}}, steel);
+  part({{{-.012f, 0, -.038f}, .0022f}, {{-.014f, 0, -.056f}, .0022f}, {{-.026f, 0, -.064f}, .0022f}, {{-.04f, 0, -.058f}, .0022f}, {{-.046f, 0, -.042f}, .0022f}}, steel);
+  // Grip.
+  part({{{-.054f, 0, -.02f}, .009f}, {{-.062f, 0, -.04f}, .0125f}, {{-.071f, 0, -.066f}, .013f}, {{-.085f, 0, -.09f}, .0155f}, {{-.09f, 0, -.1f}, .012f}, {{-.092f, 0, -.103f}, .001f}}, wood, kCrate);
+  // A hand around it: palm, three fingers, trigger finger, thumb, and the sleeve.
+  part({{{-.078f, -.012f, -.036f}, .012f}, {{-.088f, -.014f, -.06f}, .019f}, {{-.1f, -.012f, -.082f}, .02f}, {{-.135f, -.016f, -.1f}, .023f}, {{-.17f, -.022f, -.115f}, .024f}}, skin);
+  for (int i = 0; i < 3; ++i) {
+    float low = -.056f - .017f * float(i), back = -.006f * float(i);
+    part({{{-.082f + back, -.022f, low}, .008f}, {{-.058f + back, -.021f, low}, .0085f}, {{-.047f + back, -.004f, low}, .0085f}, {{-.052f + back, .013f, low}, .0082f}, {{-.068f + back, .019f, low}, .0065f}}, skin);
+  }
+  part({{{-.078f, -.02f, -.04f}, .0085f}, {{-.052f, -.017f, -.044f}, .0078f}, {{-.034f, -.007f, -.05f}, .007f}, {{-.028f, .002f, -.051f}, .005f}}, skin);
+  part({{{-.08f, .002f, -.03f}, .009f}, {{-.068f, .015f, -.022f}, .0085f}, {{-.05f, .017f, -.018f}, .0065f}}, skin);
+  part({{{-.158f, -.02f, -.109f}, .026f}, {{-.165f, -.021f, -.112f}, .033f}, {{-.25f, -.035f, -.15f}, .042f}, {{-.42f, -.06f, -.23f}, .05f}}, cloth, kOrganic);
+
+  if (g.sinceShot < 0.05f) appendSpark(out, point(place, {.165f, 0, 0}), 0.022f * (1 - 0.6f * g.sinceShot / 0.05f), {1.6f, 1.1f, .5f});
+}
+
 // Original stand-in figures, not the 1997 characters.
 void appendFigure(std::vector<Vertex>& out, const Lighting& lighting, const Figure& f) {
   M4 place = f.place;
@@ -318,6 +383,7 @@ void appendFigure(std::vector<Vertex>& out, const Lighting& lighting, const Figu
 SceneGeometry buildScene(const Map& map, LightOptions options) {
   std::vector<V3> ambient;
   for (const Sector& s : map.sectors) ambient.push_back(themeOf(s.theme).ambient * kAmbient);
+  if (map.prototype) ambient[size_t(map.prototypeSector)] = {.02f, .02f, .02f};
   SceneGeometry g{Lighting(map, ambient, options), {}, {}, {}, {}, {}, {}};
   auto record = [&](auto&& emit) {
     Range r{uint32_t(g.vertices.size()), 0};
@@ -340,7 +406,7 @@ SceneGeometry buildScene(const Map& map, LightOptions options) {
     Theme t = themeOf(sector.theme);
     bool mirrored = std::any_of(map.mirrors.begin(), map.mirrors.end(), [&](auto& m) { return m.sector == s; });
     g.rooms.push_back(record([&] {
-      if (map.prototype) {
+      if (s == map.prototypeSector) {
         for (const auto& v : map.prototype->vertices) g.vertices.push_back({v.position, v.uvLayer, {v.lightColumns, v.lightRows, 0}, {v.lightX, v.lightY}});
         return;
       }

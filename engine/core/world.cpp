@@ -470,6 +470,13 @@ void World::substep(float dt, const Input& input) {
     if (events.size() > fizzled && events.back() == "mine fizzled") mines.pop_back();
   }
 
+  // The 1995 level floats in open sky. Nothing in it has a floor this low.
+  if (player.sector == map.prototypeSector && player.grounded && !playerDead() &&
+      player.feet().z < map.sectors[size_t(player.sector)].box.min.z + 0.05f) {
+    events.push_back("fell out of the world");
+    hurtPlayer(kPlayerHealth, {}, false);
+  }
+
   for (size_t i = 0; i < guards.size(); ++i) updateGuard(int(i), dt);
   updateBolts(dt);
 
@@ -489,14 +496,14 @@ void World::step95(float dt, const Input& input) {
   for (; pending95_ >= Blocks95::kTick; pending95_ -= Blocks95::kTick) {
     V3 r = player.right(), f = player.forward();
     velocity95_ = velocity95_ + (r * input.strafe + f * input.forward + cross(r, f) * input.rise) * step;
-    V3 eye = player.eye * Prototype95::kUnits;
+    V3 eye = player.eye * Prototype95::kExactUnits;
     if (ghost95) {
       eye = eye + velocity95_;
     } else {
       if (gravity95) velocity95_.z -= Blocks95::kGravity;
       map.prototype->blocks.move(eye, velocity95_);
     }
-    player.eye = eye * (1 / Prototype95::kUnits);
+    player.eye = eye * (1 / Prototype95::kExactUnits);
     if (!gravity95 || ghost95) velocity95_ = {};  // no drift without gravity
   }
 }
@@ -507,7 +514,7 @@ void World::jump95() {
 
 void World::step(float dt, const Input& input) {
   dt = std::clamp(dt, 0.0f, 0.1f);  // a long stall must not become one huge move
-  if (map.prototype) return step95(dt, input);
+  if (map.exact95) return step95(dt, input);
   int n = std::max(1, int(std::ceil(dt / kMaxStep)));
   for (int i = 0; i < n; ++i) substep(dt / float(n), input);
 }

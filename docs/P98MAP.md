@@ -51,3 +51,9 @@ The first two maps predate this document, and two fields had no written meaning.
 ## Current limits
 
 Sectors are axis-aligned boxes that brushes fill in, and portals are axis-aligned squares on the box. Creatures ignore portals and brushes and always use -Z as down. Walls broken by the player do not leave debris, and triggers only log an event.
+
+## Building on the 1995 map
+
+    base demo4
+
+Must come right after `version`. Adds the room `demo4`, which is the original 1995 map in metres with z up, read from the player's own files. `rip`, `guard`, `light`, `trigger` and more rooms can follow. Without a `spawn` line the player starts where the 1995 program does. Lights added here do not brighten the original walls, whose light is baked in.

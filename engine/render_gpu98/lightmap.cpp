@@ -292,6 +292,10 @@ V3 Lighting::total(int surface, V3 p) const {
 }
 
 V3 Lighting::bouncedBelow(int sector, V3 p, V3 down) const {
+  if (sector == map_.prototypeSector) {  // the light baked in 1995 is all there is
+    float b = map_.prototype->lightBelow(p, down);
+    return {b, b, b};
+  }
   SurfaceHit h = trace(sector, p, down);
   return h.surface < 0 ? V3{} : lightAt(surfaces_[size_t(h.surface)], h.position, false);
 }

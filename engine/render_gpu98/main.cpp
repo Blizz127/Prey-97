@@ -19,10 +19,14 @@
 namespace {
 
 const char* kUsage = R"(usage: prey_gpu98 [options]
-  --scene=NAME        map from game/maps (e3_97, ch01_earth_opening, portal_lab,
-                      gravity_lab, service_deck, rip_lab, combat_lab)
+  --scene=NAME        map from game/maps. demo4_97, the 1997-98 game in the real 1995
+                      map, is the default if the original files are found. Made-up
+                      places: e3_97, ch01_earth_opening, portal_lab, gravity_lab,
+                      service_deck, rip_lab, combat_lab
+  --assets95=DIR      the original 1995 files (default: $PREY_ASSET_ROOT, then
+                      assets/1995_original next to the game)
   --map=FILE          load a .p98map file directly
-  --prototype95-root=DIR  show the real 1995 map from its original files: DEMO4.BSP,
+  --prototype95-root=DIR  the 1995 game itself, without anything newer: DEMO4.BSP,
                       DEMO4.BIN and MACT.WAD, with its own movement. Space rises,
                       C sinks, G turns gravity on (then space jumps), V walks
                       through walls
@@ -42,6 +46,7 @@ const char* kUsage = R"(usage: prey_gpu98 [options]
     --push=X,Y,Z      then move the player that far, through any portal
     --wait=SECONDS    let time pass first, for things that move
     --mines=YAW,YAW   throw two mines from there in these directions, then wait 1 s
+    --shots=N         fire N times, one after another
     --walk=SECONDS    simulate holding forward before the capture
 controls: WASD run, shift sprint (no firing), alt walk, mouse look, space jump,
           left mouse fire (or restart when dead),
@@ -50,9 +55,9 @@ controls: WASD run, shift sprint (no firing), alt walk, mouse look, space jump,
 )";
 
 struct Options {
-  std::string scene{"e3_97"}, map, prototypeRoot, demo, capture, pose, push, mines, sounds;
+  std::string scene, map, prototypeRoot, assets95, demo, capture, pose, push, mines, sounds;
   bool check{}, dither{true}, hud{};
-  int demoFrame{0}, portalDepth{3}, bounces{3}, internalHeight{0}, width{1280}, height{720}, volume{70};
+  int demoFrame{0}, portalDepth{3}, bounces{3}, internalHeight{0}, width{1280}, height{720}, volume{70}, shots{};
   float walk{}, wait{};
 };
 
@@ -76,6 +81,7 @@ Options parseArgs(int argc, char** argv) {
     if (a == "--scene") o.scene = value;
     else if (a == "--map") o.map = value;
     else if (a == "--prototype95-root") o.prototypeRoot = value;
+    else if (a == "--assets95") o.assets95 = value;
     else if (a == "--demo95") o.demo = value;
     else if (a == "--demo95-frame") o.demoFrame = integer(value, 0, 10000000, "--demo95-frame");
     else if (a == "--check") o.check = true;
@@ -89,6 +95,7 @@ Options parseArgs(int argc, char** argv) {
     else if (a == "--push") o.push = value;
     else if (a == "--mines") o.mines = value;
     else if (a == "--wait") o.wait = float(integer(value, 0, 600, "--wait"));
+    else if (a == "--shots") o.shots = integer(value, 0, 60, "--shots");
     else if (a == "--walk") o.walk = float(integer(value, 0, 600, "--walk"));
     else if (a == "--portal-depth") o.portalDepth = integer(value, 0, 8, "--portal-depth");
     else if (a == "--light-bounces") o.bounces = integer(value, 0, 8, "--light-bounces");
@@ -117,6 +124,20 @@ std::string scenePath(const std::string& scene, const char* argv0) {
   for (fs::path root : {fs::path("."), fs::absolute(argv0, ignored).parent_path(), fs::path(PREY_SOURCE_DIR)})
     if (fs::exists(root / file, ignored)) return (root / file).string();
   throw std::runtime_error("unknown scene: " + scene);
+}
+
+// Empty if the original files are not there.
+std::string findAssets95(const Options& o, const char* argv0) {
+  namespace fs = std::filesystem;
+  if (!o.assets95.empty()) return o.assets95;
+  std::error_code ignored;
+  std::vector<fs::path> places;
+  if (const char* set = std::getenv("PREY_ASSET_ROOT")) places.push_back(set);
+  for (fs::path root : {fs::path("."), fs::absolute(argv0, ignored).parent_path(), fs::path(PREY_SOURCE_DIR)})
+    places.push_back(root / "assets/1995_original");
+  for (const fs::path& p : places)
+    if (!p.empty() && fs::exists(p / "DEMO4.BSP", ignored)) return p.string();
+  return {};
 }
 
 [[maybe_unused]] void applyPose(prey::World& world, const std::string& pose) {
@@ -196,7 +217,7 @@ int play(prey::World& world, const Options& o, prey::RenderOptions render, const
     ~Window() { SDL_DestroyWindow(w); }
   } window;
   if (!window.w) throw std::runtime_error(std::string("create window: ") + SDL_GetError());
-  const bool viewer = world.map.prototype != nullptr;  // no weapon, meters or sound
+  const bool viewer = world.map.exact95;  // no weapon, meters or sound
   if (viewer) render.crosshair = false;
   prey::Renderer renderer(window.w, world, lightOptions(o));
   printLighting(renderer);
@@ -261,8 +282,12 @@ int play(prey::World& world, const Options& o, prey::RenderOptions render, const
 int main(int argc, char** argv) {
   try {
     Options o = parseArgs(argc, argv);
+    const std::string assets = findAssets95(o, argv[0]);
+    if (o.scene.empty()) o.scene = assets.empty() ? "combat_lab" : "demo4_97";
     std::string path = !o.prototypeRoot.empty() ? o.prototypeRoot + "/DEMO4.BSP" : o.map.empty() ? scenePath(o.scene, argv[0]) : o.map;
-    prey::Map loaded = o.prototypeRoot.empty() ? prey::loadMap(path) : prey::loadPrototypeMap(o.prototypeRoot);
+    prey::Base95 base;
+    if (!assets.empty()) base = [&] { return prey::loadPrototypeMap(assets, false); };
+    prey::Map loaded = o.prototypeRoot.empty() ? prey::loadMap(path, base) : prey::loadPrototypeMap(o.prototypeRoot);
     prey::World world(std::move(loaded));
     const prey::Map& m = world.map;
     std::cout << "map " << path << ": " << m.sectors.size() << " sectors, " << m.portals.size() << " portals, "
@@ -294,13 +319,17 @@ int main(int argc, char** argv) {
       if (!(in >> d.x >> c1 >> d.y >> c2 >> d.z)) throw std::runtime_error("--push needs X,Y,Z");
       world.push(d);
     }
+    for (int i = 0; i < o.shots; ++i) {  // the capture catches the last one as it goes off
+      while (i && world.time < world.player.readyAt) world.step(1 / 60.f, {});
+      world.pullTrigger();
+    }
     for (int i = 0; i < int(o.walk * 60); ++i) world.step(1 / 60.f, {1, 0, false});
     printEvents(world);
     prey::RenderOptions render;
     render.portalDepth = o.portalDepth;
     render.internalHeight = o.internalHeight;
     render.dither16 = o.dither;
-    if (m.prototype) render.dither16 = false;  // it already has only 256 colours
+    if (m.exact95) render.dither16 = false;  // it already has only 256 colours
     std::vector<prey::CameraPose> demo;
     if (!o.demo.empty()) {
       demo = prey::loadPrototypeDemo(o.demo);

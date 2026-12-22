@@ -2,20 +2,84 @@
 #include "prototype_adapter.hpp"
 
 #include <algorithm>
+#include <functional>
 #include <numeric>
 
 #include "formats.hpp"
 
 namespace prey {
 namespace {
-constexpr double kScale = 1.0 / Prototype95::kUnits;
-V3 scaled(V v) { return {float(v.x * kScale), float(v.y * kScale), float(v.z * kScale)}; }
+V3 scaled(V v, double units) { return {float(v.x / units), float(v.y / units), float(v.z / units)}; }
 V3 plain(V v) { return {float(v.x), float(v.y), float(v.z)}; }
 }  // namespace
 
-Map loadPrototypeMap(const std::string& root) {
+// Every solid of the tree as a convex brush, cut off at the edge of the room.
+static void addBrushes(Map& m, const Blocks95& tree, float units) {
+  std::vector<Plane> path;
+  const Box& room = m.sectors[0].box;
+  for (int i = 0; i < 3; ++i) {
+    V3 n;
+    n[i] = 1;
+    path.push_back({n, room.max[i]});
+    path.push_back({-n, -room.min[i]});
+  }
+  std::function<void(int)> visit = [&](int at) {
+    const Blocks95::Node& n = tree.nodes[size_t(at)];
+    path.push_back({n.normal, -n.d / units});
+    if (n.back >= 0) {
+      visit(n.back);
+    } else if (auto faces = neededPlanes(path); faces.size() >= 4) {
+      Brush b;
+      b.solid = makeSolid(std::move(faces));
+      b.materials.assign(b.solid.faces.size(), "auto");
+      m.brushes.push_back(std::move(b));
+    }
+    path.back() = {-n.normal, n.d / units};
+    if (n.front >= 0) visit(n.front);
+    path.pop_back();
+  };
+  visit(0);
+}
+
+// Parts of the 1995 map were compiled as open space although a floor or wall is drawn there,
+// so its own program lets you fall through. Put a thin plate behind every such polygon.
+static void addPlates(Map& m, const Bsp& bsp, float units) {
+  constexpr float kThick = 0.1f;
+  const Blocks95& tree = m.prototype->blocks;
+  for (const Poly& p : bsp.polys) {
+    std::vector<V3> c;
+    for (int id : p.v) c.push_back(scaled({bsp.x[size_t(id)], bsp.y[size_t(id)], bsp.z[size_t(id)]}, units));
+    V3 n, middle;
+    for (size_t i = 0; i < c.size(); ++i) {
+      n = n + cross(c[i] - c[0], c[(i + 1) % c.size()] - c[0]);
+      middle = middle + c[i] * (1 / float(c.size()));
+    }
+    if (length(n) < 2e-4f) continue;
+    n = normalize(n);
+    bool hollow = false;
+    for (size_t i = 0; i <= c.size() && !hollow; ++i) {
+      V3 at = i < c.size() ? c[i] + (middle - c[i]) * 0.1f : middle;
+      hollow = tree.touching((at - n * 0.02f) * units, 0) < 0;
+    }
+    if (!hollow) continue;
+    std::vector<Plane> faces{{n, dot(n, middle)}, {-n, kThick - dot(n, middle)}};
+    for (size_t i = 0; i < c.size(); ++i) {
+      V3 side = cross(c[(i + 1) % c.size()] - c[i], n);
+      if (length(side) > 1e-4f) faces.push_back({normalize(side), dot(normalize(side), c[i])});
+    }
+    faces = neededPlanes(std::move(faces));
+    if (faces.size() < 4) continue;
+    Brush b;
+    b.solid = makeSolid(std::move(faces));
+    b.materials.assign(b.solid.faces.size(), "auto");
+    m.brushes.push_back(std::move(b));
+  }
+}
+
+Map loadPrototypeMap(const std::string& root, bool exact) {
   auto src = loadPrototype95(root);
   auto out = std::make_shared<Prototype95>();
+  out->units = exact ? Prototype95::kExactUnits : Prototype95::kGameUnits;
 
   std::map<std::string, int> layer;
   std::vector<std::string> names{"PREY22"};  // the sky
@@ -70,7 +134,7 @@ Map loadPrototypeMap(const std::string& root) {
       double u, v;
       src.uv(p, at, u, v);
       const Shade& s = shade(int(i));
-      fan.push_back({scaled(at), {float(u), float(v), float(layer.at(p.tex))}, float(corner[i].first), float(corner[i].second),
+      fan.push_back({scaled(at, out->units), {float(u), float(v), float(layer.at(p.tex))}, float(corner[i].first), float(corner[i].second),
                      float(s.w - 1), float(s.h - 1)});
     }
     for (size_t k = 1; k + 1 < fan.size(); ++k)
@@ -84,22 +148,28 @@ Map loadPrototypeMap(const std::string& root) {
   Box bounds{out->vertices[0].position, out->vertices[0].position};
   for (const auto& v : out->vertices)
     for (int i = 0; i < 3; ++i) {
-      bounds.min[i] = std::min(bounds.min[i], v.position[i] - 1);
-      bounds.max[i] = std::max(bounds.max[i], v.position[i] + 1);
+      bounds.min[i] = std::min(bounds.min[i], v.position[i]);
+      bounds.max[i] = std::max(bounds.max[i], v.position[i]);
     }
-  m.sectors.push_back({"demo4_bsp", "slate", bounds, {0, 0, 1}});
-  m.spawnSector = 0;
+  m.sectors.push_back({"demo4", "slate", bounds, {0, 0, 1}});
+  m.spawnSector = m.prototypeSector = 0;
+  m.exact95 = exact;
   Camera95 c = startCamera(src.bsp);
-  m.spawnEye = scaled(c.eye);
+  m.spawnEye = scaled(c.eye, out->units);
   m.spawnYaw = float(std::atan2(c.forward.y, c.forward.x));
   m.spawnPitch = float(std::asin(std::clamp(c.forward.z, -1.0, 1.0)));
+  const float units = out->units;
   m.prototype = std::move(out);
+  if (!exact) {
+    addBrushes(m, m.prototype->blocks, units);
+    addPlates(m, src.bsp, units);
+  }
   return m;
 }
 
 std::vector<CameraPose> loadPrototypeDemo(const std::string& path) {
   std::vector<CameraPose> out;
-  for (const Camera95& c : loadDemo(path)) out.push_back({scaled(c.eye), plain(c.forward), plain(c.right)});
+  for (const Camera95& c : loadDemo(path)) out.push_back({scaled(c.eye, Prototype95::kExactUnits), plain(c.forward), plain(c.right)});
   return out;
 }
 

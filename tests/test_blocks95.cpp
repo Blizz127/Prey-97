@@ -50,8 +50,9 @@ int main() {
     Map m;
     m.sectors.push_back({"m", "slate", {{-100, -100, -100}, {100, 100, 100}}, {0, 0, 1}});
     m.spawnSector = 0;
-    m.spawnEye = V3{20480, 0, 20480} * (1 / Prototype95::kUnits);
+    m.spawnEye = V3{20480, 0, 20480} * (1 / Prototype95::kExactUnits);
     m.prototype = proto;
+    m.exact95 = true;
     return World(std::move(m));
   };
   for (int rate : {30, 144}) {
@@ -97,5 +98,50 @@ int main() {
     V3 got = walk(m.prototype->blocks, zUp(t[0]), zUp(t[1]), 120);
     CHECK(length(got - zUp(t[2])) < 5);
   }
+
+  // The same map as ground for the 1997-98 game: its brushes fill exactly the solid space.
+  // (One of the 676 solids has no thickness.)
+  Map game = loadPrototypeMap(root, false);
+  CHECK(game.brushes.size() >= 675 && !game.exact95);
+  const Blocks95& tree = game.prototype->blocks;
+  const Box& room = game.sectors[0].box;
+  uint32_t seed = 7;
+  auto pick = [&](float lo, float hi) {
+    seed = seed * 1664525u + 1013904223u;
+    return lo + (hi - lo) * float(seed >> 8) / 16777216.0f;
+  };
+  int wrong = 0;
+  for (int i = 0; i < 40000; ++i) {
+    V3 p{pick(room.min.x, room.max.x), pick(room.min.y, room.max.y), pick(room.min.z, room.max.z)};
+    bool filled = false;
+    for (size_t k = 0; k < 675; ++k) filled = filled || penetrates(game.brushes[k].solid, {}, p, 0);
+    wrong += filled != (tree.touching(p * game.prototype->units, 0) >= 0);
+  }
+  CHECK(wrong == 0);
+  // This floor is drawn but not solid in the 1995 data. The newer game must not drop you.
+  CHECK(tree.touching(V3{20.3f, 24.7f, 3.0f} * game.prototype->units, 0) < 0);
+  World upgraded(game);
+  upgraded.player.eye = {20.3f, 24.7f, 5.2f};
+  for (int i = 0; i < 240; ++i) upgraded.step(1 / 120.0f, {});
+  CHECK(upgraded.player.grounded && std::abs(upgraded.player.feet().z - 3.072f) < 0.01f);
+
+  // The shipped level on top of it: guards stand on real floors, and its portals work.
+  World play(loadMap(PREY_MAP_DIR "/demo4_97.p98map", [&] { return loadPrototypeMap(root, false); }));
+  for (int i = 0; i < 240; ++i) play.step(1 / 120.0f, {});
+  CHECK(play.guards.size() == 7 && play.rips.size() == 2 && !play.playerDead());
+  for (const Guard& g : play.guards) CHECK(g.grounded && g.state == Guard::kStasis);
+  const Rip in = play.rips[0], out = play.rips[1];
+  play.player.eye = in.frame.center + in.frame.normal * 1.5f;
+  play.player.eye.z = in.frame.center.z - in.half + kEyeHeight + 0.05f;
+  play.player.yaw = std::atan2(-in.frame.normal.y, -in.frame.normal.x);
+  for (int i = 0; i < 180; ++i) play.step(1 / 120.0f, {1, 0});
+  CHECK(play.portalCrossings == 1 && length(play.player.eye - out.frame.center) < 4);
+  // One shot must not wake the whole station.
+  play.restart();
+  play.player.eye = {26.4f, 30.0f, 4.8f};
+  play.fire();
+  int awake = 0;
+  for (const Guard& g : play.guards) awake += g.state != Guard::kStasis;
+  CHECK(awake == 1);
   return finish("blocks95");
 }

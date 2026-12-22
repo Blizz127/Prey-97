@@ -179,7 +179,7 @@ class World {
   std::vector<Bolt> bolts;
   std::vector<Impact> impacts;
   // For the crosshair and screen: when the last shot landed, and when it hurt.
-  float hitTime{-100}, hurtTime{-100}, diedTime{-100};
+  float hitTime{-100}, hurtTime{-100}, diedTime{-100}, shotTime{-100};
   bool lastHitHead{}, lastHurtViaPortal{};
   std::vector<int> wallHealth;
   std::vector<bool> triggerFired;

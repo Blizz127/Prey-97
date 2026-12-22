@@ -49,7 +49,8 @@ class Renderer {
   void createResources(const World& world, LightOptions light);
   SDL_GPUShader* shader(SDL_GPUShaderStage stage, const uint32_t* spirv, size_t bytes, const char* msl,
                         int samplers, int uniforms);
-  SDL_GPUGraphicsPipeline* worldPipeline(Pass pass, bool flipped);
+  // `prototype`: surfaces of the 1995 map, which have their own textures and light.
+  SDL_GPUGraphicsPipeline* worldPipeline(Pass pass, bool flipped, bool prototype);
   SDL_GPUGraphicsPipeline* postPipeline(SDL_GPUTextureFormat format);
   void upload(SDL_GPUCommandBuffer* cmd, SDL_GPUBuffer* buffer, const void* data, uint32_t size, bool cycle);
   void ensureTargets(int width, int height);
@@ -59,6 +60,7 @@ class Renderer {
   void drawView(const World& world, const View& view);
   void drawThrough(const World& world, const View& outer, const View& inner, SDL_GPUBuffer* buffer, Range mask);
   void buildMovingParts(const World& world);
+  void draw95(const View& view, Range range, bool sky);
   void draw(Pass pass, const View& view, SDL_GPUBuffer* buffer, Range range, float alpha = 1, float brightness = 1);
   void setScissor(const Rect& r);
   static bool projectBounds(const View& view, const V3 (&corners)[4], Rect& out);
@@ -66,14 +68,15 @@ class Renderer {
   SDL_Window* window_{};
   SDL_GPUDevice* device_{};
   SDL_GPUTextureFormat depthFormat_{};
-  SDL_GPUGraphicsPipeline* pipelines_[kPassCount][2]{};
+  SDL_GPUGraphicsPipeline *pipelines_[kPassCount][2]{}, *pipelines95_[2]{};
   SDL_GPUGraphicsPipeline *windowPost_{}, *capturePost_{};
-  SDL_GPUSampler *textureSampler_{}, *sceneSampler_{}, *lightSampler_{};
-  SDL_GPUTexture *textures_{}, *lightMap_{}, *colors_{}, *color_{}, *depth_{};
+  SDL_GPUSampler *textureSampler_{}, *texelSampler_{}, *sceneSampler_{}, *lightSampler_{};
+  SDL_GPUTexture *textures_{}, *lightMap_{}, *textures95_{}, *light95_{}, *colors95_{}, *color_{}, *depth_{};
   SDL_GPUBuffer *staticVertices_{}, *movingVertices_{};
   std::optional<SceneGeometry> scene_;
-  bool prototype_{};  // drawing the 1995 map
-  struct { float right[4], down[4], forward[4], params[4]; } sky_{};
+  int sky95_{};
+  int sector95_{-1};  // the room that is the 1995 map
+  float fullSize95_{};  // depth to which its full-size textures are used
   // Rebuilt every frame.
   struct Body {
     int sector{};
@@ -83,6 +86,8 @@ class Renderer {
   std::vector<Vertex> moving_;
   std::vector<Range> creatures_, rims_, mines_, guards_;
   std::vector<Body> sparks_;
+  Range gun_;
+  bool showGun_{};
   std::vector<std::array<Range, 2>> ripMasks_;  // for a viewer behind and in front of the normal
   std::vector<Body> bodies_;
   uint32_t movingCapacity_{};

@@ -31,6 +31,8 @@ struct Solid {
 // one of them does not contribute a face.
 Solid makeSolid(std::vector<Plane> faces);
 Solid makeSolid(const Box& box);
+// The planes that really shape the solid; drops repeated ones and slivers.
+std::vector<Plane> neededPlanes(std::vector<Plane> faces);
 
 struct Hit {
   float t{1};  // fraction of the motion that is free

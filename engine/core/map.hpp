@@ -1,6 +1,7 @@
 // .p98map loader. The format is documented in docs/P98MAP.md.
 #pragma once
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <istream>
 #include <string>
@@ -73,7 +74,11 @@ struct RipSpawn {
 // The 1995 map, ready to draw. It has its own textures, light and colours.
 struct Prototype95 {
   static constexpr int kTextureSize = 64, kLightWidth = 1024;
-  static constexpr float kUnits = 1024;  // map units to one of ours; keeps the huge map within depth range
+  // Map units to one of ours. As the 1995 program: 1024, which only keeps numbers handy. As
+  // the ground for the 1997-98 game: 6000, which makes the program's body (eye 10,200 units
+  // above the ground) exactly as tall as ours.
+  static constexpr float kExactUnits = 1024, kGameUnits = 6000;
+  float units{kExactUnits};
   struct Vertex {
     V3 position, uvLayer;                  // uv in texels
     float lightX{}, lightY{};              // where this polygon's brightness blocks start
@@ -86,6 +91,9 @@ struct Prototype95 {
   int lightHeight{};
   std::vector<uint8_t> colors;                              // RGBA8, 256 colours x 32 brightnesses
   Blocks95 blocks;                                          // what stops you, in map units
+
+  // Brightness of the ground under a point: 1 leaves colours alone. 0 where there is only sky.
+  float lightBelow(V3 p, V3 down) const;
 };
 
 struct CameraPose { V3 eye, forward, right; };
@@ -101,7 +109,9 @@ struct Map {
   std::vector<DestructibleWall> walls;
   std::vector<Brush> brushes;
   std::vector<CreatureSpawn> creatures;
-  std::shared_ptr<const Prototype95> prototype;  // set: only this is drawn, and the player flies
+  std::shared_ptr<const Prototype95> prototype;  // the 1995 map, if this one contains it
+  int prototypeSector{-1};                       // which room it is
+  bool exact95{};                                // nothing but the 1995 game, with its own movement
   int spawnSector{-1};
   V3 spawnEye;
   float spawnYaw{}, spawnPitch{};
@@ -110,7 +120,9 @@ struct Map {
 };
 
 // Both throw std::runtime_error with "<source>:<line>: message".
-Map parseMap(std::istream& in, const std::string& source);
-Map loadMap(const std::string& path);
+// `base95` supplies the room that the line "base demo4" asks for.
+using Base95 = std::function<Map()>;
+Map parseMap(std::istream& in, const std::string& source, const Base95& base95 = {});
+Map loadMap(const std::string& path, const Base95& base95 = {});
 
 }  // namespace prey
