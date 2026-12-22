@@ -57,7 +57,7 @@ unarmed
 # --- outside the base
 sector outside slate 0 0 0 46 36 15
 look outside none desert none
-sky outside  .010 .014 .040  .10 .07 .09  .08 .08 .13  .36 .41 .70
+sky outside  .010 .014 .040  .15 .10 .10  .13 .11 .15  .78 .84 1.20
 box outside 0 9 0 30 14.5 0.02 asphalt
 box outside 24 14.5 0 30 30 0.02 asphalt
 box outside 3 10.9 0.5 8 12.7 0.72 truck_paint

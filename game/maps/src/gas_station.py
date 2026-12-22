@@ -74,7 +74,7 @@ bed_cloth - .8 .8 1 cloth .5 .46 .40
 fence - 1.6 .8 1 planks .55 .45 .36''')
 say(f'look {R} none desert none')
 say('unarmed')
-say(f'sky {R}  .010 .014 .042  .13 .07 .075  .08 .08 .13  .36 .41 .70')
+say(f'sky {R}  .010 .014 .042  .19 .10 .08  .14 .11 .14  .85 .88 1.22')
 
 
 def tube(x0, y0, x1, y1, z, r, g, b, radius, wide=.16, out_=(0, 0, -1)):

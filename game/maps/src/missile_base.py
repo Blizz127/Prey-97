@@ -89,7 +89,7 @@ def glow(x, y, z, r, g, b, radius):
 # ------------------------------------------------------------------ outside
 say('\n# --- outside the base')
 room('outside', 'slate', 0, 0, 0, 46, 36, 15, 'none', 'desert', 'none')
-say('sky outside  .010 .014 .040  .10 .07 .09  .08 .08 .13  .36 .41 .70')
+say('sky outside  .010 .014 .040  .15 .10 .10  .13 .11 .15  .78 .84 1.20')
 go('outside', 0)
 box(0, 9, 0, 30, 14.5, .02, 'asphalt')
 box(24, 14.5, 0, 30, 30, .02, 'asphalt')

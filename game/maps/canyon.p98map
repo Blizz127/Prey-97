@@ -15,7 +15,7 @@ material frame - 1 .5 1 metal .40 .41 .44
 material drum_paint - 0 0 1 metal .30 .42 .34
 look canyon none desert none
 unarmed
-sky canyon  .012 .016 .050  .12 .08 .12  .10 .10 .17  .74 .80 1.25
+sky canyon  .012 .016 .050  .12 .08 .12  .12 .10 .15  1.85 1.62 1.32
 
 # --- the walls of the canyon
 brush canyon 0.992192 0 0.124717 7.782258 cliff  -1 0 0 -0.0005 cliff  0 1 0 5 cliff  0 -1 0 -0 cliff  0 0 1 14.259 cliff  0 0 -1 0 cliff

@@ -34,7 +34,7 @@ frame - 1 .5 1 metal .40 .41 .44
 drum_paint - 0 0 1 metal .30 .42 .34''')
 say(f'look {R} none desert none')
 say('unarmed')
-say(f'sky {R}  .012 .016 .050  .12 .08 .12  .10 .10 .17  .74 .80 1.25')
+say(f'sky {R}  .012 .016 .050  .12 .08 .12  .12 .10 .15  1.85 1.62 1.32')
 
 say('\n# --- the walls of the canyon')
 random.seed(77)
