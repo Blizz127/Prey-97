@@ -966,7 +966,7 @@ void Renderer::buildMovingParts(const World& world) {
       for (const Vertex& v : {at(-x, y0), at(x, y0), at(x, y1), at(-x, y0), at(x, y1), at(-x, y1)}) moving_.push_back(v);
     });
     text_ = record([&] {
-      if (hints) appendText(moving_, "Press SPACE twice to skip", -textWidth("Press SPACE twice to skip", .045f, aspect) / 2, -.86f, .045f, aspect, V3{.62f, .60f, .52f} * hint_);
+      if (hints) appendText(moving_, "Press SPACE twice to skip", -textWidth("Press SPACE twice to skip", .045f, aspect) / 2, .64f, .045f, aspect, V3{.62f, .60f, .52f} * hint_);
       for (size_t i = 0; i < lines.size(); ++i) appendText(moving_, lines[i], -textWidth(lines[i], high, aspect) / 2, top - high * 1.5f * float(i), high, aspect, V3{1, .95f, .8f} * fade);
     });
   }
@@ -1080,6 +1080,7 @@ void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const 
   for (const Gas& g : world.gas) gas_.push_back(g.level);
   dark_ = world.dark();
   bob_ = options.bob;
+  hint_ = options.skipHint;
   rich_ = options.rich && !world.map.exact95;
   skySector_ = world.map.sky.sector;
   haze_ = world.map.sky.low * .8f;
