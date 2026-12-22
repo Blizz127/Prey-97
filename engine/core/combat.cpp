@@ -123,7 +123,7 @@ RayHit World::fire() {
 void World::pullTrigger() {
   if (player.sprinting || playerDead() || player.rounds == 0 || time < player.readyAt) return;
   --player.rounds;
-  player.readyAt = time + (player.rounds ? kShotInterval : kReloadTime);
+  player.readyAt = time + (player.rounds ? (player.fastFire ? kShotInterval * 0.5f : kShotInterval) : kReloadTime);
   fire();
   if (player.rounds == 0) emitOwn(Sound::kReload, 0.7f);
 }

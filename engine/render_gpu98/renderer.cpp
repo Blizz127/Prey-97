@@ -566,7 +566,7 @@ void Renderer::renderFrame(SDL_GPUCommandBuffer* cmd, const World& world, const 
                       options.crosshair ? std::clamp(1 - (world.time - world.hurtTime) * 2.5f, 0.0f, 1.0f) : 0.0f,
                       options.crosshair && world.playerDead() ? std::clamp(world.time - world.diedTime, 0.0f, 1.0f) : 0.0f,
                       std::exp(-world.heart * 5) * (health > 0 ? 1.0f : 0.0f),
-                      world.reloading() ? std::clamp(1 - (p.readyAt - world.time) / kReloadTime, 0.0f, 1.0f) : 0.0f, 0, 0};
+                      world.reloading() ? std::clamp(1 - (p.readyAt - world.time) / kReloadTime, 0.0f, 1.0f) : 0.0f, 1.0f, 0};
   SDL_PushGPUFragmentUniformData(cmd, 0, params, sizeof params);
   SDL_DrawGPUPrimitives(pass_, 3, 1, 0, 0);
   SDL_EndGPURenderPass(pass_);

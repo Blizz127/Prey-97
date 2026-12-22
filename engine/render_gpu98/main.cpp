@@ -211,6 +211,7 @@ int play(prey::World& world, const Options& o, prey::RenderOptions render) {
       if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
         if (e.key.key == SDLK_ESCAPE) running = false;
         if (e.key.key == SDLK_F1) render.dither16 = !render.dither16;
+        if (e.key.key == SDLK_F2) { world.player.fastFire = !world.player.fastFire; world.events.push_back(world.player.fastFire ? "fast fire on" : "fast fire off"); }
       }
     }
     const bool* k = SDL_GetKeyboardState(nullptr);

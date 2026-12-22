@@ -25,6 +25,18 @@ void main() {
       vec3 full = mix(vec3(0.75, 0.1, 0.05), vec3(0.35, 0.7, 0.4), hud.x) * (0.65 + 0.6 * more.x);
       c = frame ? vec3(0.5) : (q.x - 9.0) / 82.0 < hud.x ? full : c * 0.35;
     }
+    // [reconstructed] 1997-style revolver silhouette. It is deliberately
+    // low-resolution and flat shaded, with no modern material treatment.
+    if (more.z > 0.5 && q.x >= 122.0 && q.x < 218.0 && q.y >= 8.0 && q.y < 82.0) {
+      float bx = q.x - 122.0;
+      float by = q.y - 8.0;
+      bool barrel = by < 18.0 && bx > 28.0 && bx < 92.0;
+      bool cylinder = (bx - 28.0) * (bx - 28.0) + (by - 29.0) * (by - 29.0) < 22.0 * 22.0;
+      bool grip = bx > 38.0 && bx < 70.0 && by > 38.0 && by < 72.0;
+      bool guard = (bx - 27.0) * (bx - 27.0) + (by - 43.0) * (by - 43.0) < 15.0 * 15.0 && by > 38.0;
+      if (barrel || cylinder || grip || guard) c = vec3(0.12, 0.13, 0.15);
+      if (barrel && by < 5.0) c = vec3(0.45, 0.46, 0.42);
+    }
     float s = params.x / unit - q.x - 8.0;                    // from the right
     if (q.y >= 8.0 && q.y < 16.0 && s >= 0.0 && s < 48.0 && mod(s, 8.0) < 5.0) {
       float slot = floor(s / 8.0);

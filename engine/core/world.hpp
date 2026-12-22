@@ -55,7 +55,7 @@ struct Player {
   // up always matches the room: gravity belongs to rooms, not to the player.
   M4 frame;
   float yaw{}, pitch{};
-  bool grounded{}, sprinting{};
+  bool grounded{}, sprinting{}, fastFire{};
   float health{kPlayerHealth};
   int rounds{kCylinder};
   float readyAt{};  // when the revolver can fire next
